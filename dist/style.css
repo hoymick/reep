@@ -437,3 +437,20 @@ dialog > p { margin-top: .45rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.chain-fields { display: grid; gap: .6rem; width: 100%; justify-items: start; }
+.chain-result { margin-top: 1rem; }
+.chain-result dl { margin: 0; width: 100%; display: grid; grid-template-columns: max-content minmax(0,1fr); gap: .35rem .9rem; }
+.chain-result dd { margin: 0; overflow-wrap: anywhere; font-family: var(--numbers); }
+.chain-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.chain-status { margin-top: .8rem; }
+#chain-request { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+#chain-request button { margin: .5rem .5rem 0 0; }
+#chain-receipt-link a, .notice a { text-decoration: underline; text-underline-offset: .15em; }
+.request-share { margin-inline-start: .6rem; }
+@media (max-width: 520px) { .chain-result dl { grid-template-columns: 1fr; } }
+#research .section-heading a { margin-top: .75rem; }
+.watch-row { width: 100%; min-width: 0; overflow-wrap: anywhere; padding: .75rem 0; border-top: 1px solid var(--rule); }
+.watch-row h3 { margin: 0; }
+.watch-row a { text-decoration: underline; }
+.watch-row p { margin-block: .35rem; }

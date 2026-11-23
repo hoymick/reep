@@ -1,3 +1,6 @@
+import { mountWatchlist } from "./watchlist.mjs";
+import { mountOnchain } from "./onchain.mjs";
+import { formatBNB, rpc } from "./chain.mjs";
 import { AGENT_ID, BNB_RPC, balanceCall, answerQuestion, parseAmount, simulateSettlement } from "./flow.mjs";
 
 const byId = id => document.getElementById(id);
@@ -93,6 +96,10 @@ function renderDraft() {
             saveRequests();
             message("Demo request created. Open Preview payment to try the Agent ID check.");
         }),
+        button("Review on-chain", "secondary", () => {
+            byId("chain-amount").value = draftAmount;
+            location.hash = "onchain";
+        }),
         button("Discard", "secondary", () => {
             draftAmount = null;
             renderDraft();
@@ -156,12 +163,21 @@ async function checkAccount(account) {
     const revision = ++accountRevision;
     connect.classList.toggle("numeric", Boolean(account));
     if (!account) {
+        byId("connected-balance").hidden = true;
         connect.textContent = "Connect wallet";
         identity.textContent = "Connect a wallet to check its Agent ID on BNB Chain.";
         return;
     }
     connect.textContent = account.slice(0, 6) + "…" + account.slice(-4);
     identity.textContent = "Checking Agent ID on BNB Chain…";
+    const balance = byId("connected-balance");
+    balance.hidden = false;
+    balance.textContent = "Checking BNB balance…";
+    rpc("eth_getBalance", [account, "latest"]).then(value => {
+        if (revision === accountRevision) balance.textContent = formatBNB(value) + " BNB";
+    }).catch(() => {
+        if (revision === accountRevision) balance.textContent = "BNB balance unavailable.";
+    });
     try {
         const response = await fetch(BNB_RPC, {
             method: "POST",
@@ -325,11 +341,13 @@ const screens = {
     assistant: "Ask REEP",
     research: "Research",
     wallet: "Wallet",
-    walkthrough: "Walkthrough"
+    walkthrough: "Walkthrough",
+    onchain: "On-chain payments",
+    watchlist: "Watchlist"
 };
 function showScreen() {
     const route = location.hash.slice(1);
-    const activeScreen = Object.hasOwn(screens, route) ? route : "overview";
+    const activeScreen = route.startsWith("request-") ? "onchain" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
     for (const link of document.querySelectorAll("[data-screen]")) {
         if (link.dataset.screen === activeScreen) link.setAttribute("aria-current", "page");
@@ -379,3 +397,6 @@ appearance.addEventListener("change", () => {
     try { localStorage.setItem("reep.appearance", appearance.value); } catch {}
 });
 applyAppearance();
+
+mountOnchain();
+mountWatchlist();
