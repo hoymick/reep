@@ -154,6 +154,7 @@ byId("pay").addEventListener("click", () => {
 
 async function checkAccount(account) {
     const revision = ++accountRevision;
+    connect.classList.toggle("numeric", Boolean(account));
     if (!account) {
         connect.textContent = "Connect wallet";
         identity.textContent = "Connect a wallet to check its Agent ID on BNB Chain.";
@@ -344,6 +345,10 @@ function showScreen() {
     if (openedFromMini) byId("prompt").focus();
     window.scrollTo(0, 0);
 }
+document.querySelector(".skip-link").addEventListener("click", event => {
+    event.preventDefault();
+    byId("main-content").focus();
+});
 window.addEventListener("hashchange", showScreen);
 showScreen();
 byId("overview-example").addEventListener("click", () => {

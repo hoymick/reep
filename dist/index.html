@@ -1,91 +1,131 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101113">
-<meta name="description" content="REEP is an Agent ID payments workspace for BNB Chain.">
-<title>REEP | Payment requests on BNB Chain</title>
-<link rel="stylesheet" href="style.css">
-<script type="module" src="app.mjs"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B0B0B">
+  <meta name="description" content="REEP is an Agent ID payments workspace for BNB Chain.">
+  <title>REEP | Payment requests on BNB Chain</title>
+  <link rel="preload" href="fonts/luckiest-guy.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
 </head>
 <body>
-<aside class="sidebar">
-  <a class="brand" href="#overview" aria-label="REEP home"><span class="mark" aria-hidden="true">✦</span> REEP <span class="network-tag">BNB</span></a>
-  <a class="profile" href="#wallet"><span class="id-icon">.ai</span><span><strong>Your wallet</strong><small>Agent ID profile</small></span></a>
-  <nav aria-label="Main navigation">
-    <a href="#overview" data-screen="overview"><span aria-hidden="true">⌂</span>Overview</a>
-    <a href="#apps" data-screen="apps"><span aria-hidden="true">▦</span>REEP Apps</a>
-    <a href="#assistant" data-screen="assistant"><span aria-hidden="true">✧</span>Ask REEP</a>
-    <a href="#research" data-screen="research"><span aria-hidden="true">◎</span>Research</a>
-    <a href="#wallet" data-screen="wallet"><span aria-hidden="true">◈</span>Wallet</a>
-  </nav>
-  <div class="sidebar-bottom"><a class="help" href="#walkthrough">How does REEP work?<strong>Open the walkthrough</strong></a><label for="appearance">Appearance</label><select id="appearance"><option value="auto">Auto · day / night</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
-</aside>
-<div class="workspace">
-<header class="top"><div class="wrap bar">
-  <div class="breadcrumb"><span>REEP workspace</span><strong id="current-screen">Overview</strong></div>
-  <div class="header-actions"><a class="quiet walkthrough-link" href="#walkthrough" data-screen="walkthrough">Walkthrough</a><button id="connect" class="secondary">Connect wallet</button></div>
-</div></header>
-<main class="wrap">
-  <section id="overview" data-view>
-    <div class="hero">
-      <div class="hero-content"><p class="eyebrow">BNB CHAIN WORKSPACE</p><h1>Your on-chain world.<br><em>Meet REEP.</em></h1>
-      <p>Draft BNB payment requests in chat, review what you’re sending, and check your wallet’s Agent ID.</p>
-      <div class="hero-actions"><a class="primary" href="#assistant">Ask REEP</a><a class="secondary" href="#walkthrough">Try the walkthrough</a></div></div>
-      <div class="companion" aria-hidden="true"><div class="orbit"><span class="spark">✦</span><span class="robot"><i></i><i></i></span><span class="companion-id">.ai</span></div></div>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap masthead">
+      <a class="brand" href="#overview" aria-label="REEP home">REEP<span aria-hidden="true">✦</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#overview" data-screen="overview">Overview</a>
+        <a href="#apps" data-screen="apps">REEP Apps</a>
+        <a href="#assistant" data-screen="assistant">Ask REEP</a>
+        <a href="#research" data-screen="research">Research</a>
+        <a href="#wallet" data-screen="wallet">Wallet</a>
+      </nav>
+      <button id="connect" class="primary">Connect wallet</button>
     </div>
-    <div class="summary">
-      <a href="#assistant"><small>Payment requests</small><strong id="overview-count">0</strong><span>Open your requests</span></a>
-      <a href="#wallet"><small>Wallet identity</small><strong>Agent ID</strong><span>Check your connected wallet</span></a>
-      <a href="#apps"><small>Ecosystem</small><strong>BNB Chain</strong><span>Explore apps and tools</span></a>
+  </header>
+
+  <main class="wrap" id="main-content" tabindex="-1">
+    <div class="workspace-bar">
+      <div class="breadcrumb"><span class="network"><span aria-hidden="true">◆</span> BNB Chain</span><span aria-hidden="true">/</span><strong id="current-screen">Overview</strong></div>
+      <a class="walkthrough-link" href="#walkthrough" data-screen="walkthrough">Walkthrough</a>
     </div>
-    <section class="overview-bottom panel"><h2>Start with a payment request</h2><p>Try a sample command and preview the payment flow with and without Agent ID.</p><a class="secondary" href="#assistant" id="overview-example">Request 0.01 BNB</a></section>
-  </section>
-  <section id="apps" data-view hidden><div class="section-heading"><h1>REEP Apps</h1><p>Apps and tools for exploring BNB Chain.</p></div><div class="resource-grid">
-    <article class="panel resource"><h2>BscScan</h2><p>Explore transactions, blocks, and contract source.</p><a class="secondary" href="https://bscscan.com/" target="_blank" rel="noopener noreferrer">Open BscScan</a></article>
-    <article class="panel resource"><h2>Agent ID</h2><p>Learn how to claim an Agent ID from Binance Wallet.</p><a class="secondary" href="https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf" target="_blank" rel="noopener noreferrer">Read the Agent ID guide</a></article>
-  </div></section>
-  <section id="research" data-view hidden><div class="section-heading"><h1>Research</h1><p>Open a BNB Chain token contract in BscScan to inspect available on-chain data.</p></div><form class="panel resource" id="research-form"><label for="contract-address">Token contract address</label><input id="contract-address" placeholder="0x…" pattern="0[xX][0-9a-fA-F]{40}" maxlength="42" required><button class="primary">Inspect on BscScan</button></form></section>
-  <section id="wallet" data-view hidden><div class="section-heading"><h1>Wallet</h1><p>Check whether your connected wallet holds an Agent ID on BNB Chain.</p></div><div class="panel resource identity"><span class="id-icon">.ai</span><div><h2>Agent ID</h2><p id="identity" role="status">Connect a wallet to check its Agent ID on BNB Chain.</p><button id="wallet-connect" class="secondary">Connect wallet</button></div></div></section>
-  <section id="walkthrough" data-view hidden><div class="section-heading"><h1>Walkthrough</h1><p>Try REEP’s payment flow using simulated BNB.</p></div><div class="panel resource"><ol class="steps"><li>Open Ask REEP and enter a BNB amount.</li><li>Review and create the demo request.</li><li>Preview payment and toggle the payer’s Agent ID to see both outcomes.</li></ol><a class="primary" href="#assistant">Open Ask REEP</a></div></section>
-  <section id="assistant" data-view hidden>
-  <div class="section-heading"><h1>Ask REEP</h1><p>Draft a BNB payment request with a chat command.</p></div>
-  <div class="notice"><strong>Demo mode</strong><span>Payment requests and settlement are simulated in this browser.</span></div>
-  <div class="grid">
-    <section class="panel" id="chat-panel" aria-labelledby="chat-title">
-      <header class="panel-head"><div><h2 id="chat-title">REEP assistant</h2><p>Ask a question or draft a request</p></div><button class="quiet" id="clear">Clear chat</button></header>
-      <div class="chat" id="chat" aria-live="polite"></div>
-      <div class="composer">
-        <button class="example" id="example">Request 0.01 BNB</button>
-        <form id="chat-form"><label class="sr-only" for="prompt">Your question or request</label><input id="prompt" autocomplete="off" maxlength="250" placeholder="Ask about Agent ID or BNB…" required><button class="primary">Send</button></form>
+
+    <section id="overview" data-view>
+      <div class="hero">
+        <div class="hero-content">
+          <p class="eyebrow"><span aria-hidden="true">✦</span> Your BNB Chain companion</p>
+          <h1>On-chain,<br><span class="hero-outline">meet REEP.</span></h1>
+          <p class="hero-description">Draft BNB payment requests in chat, check your wallet’s Agent ID, and explore BNB Chain from one workspace.</p>
+          <div class="hero-actions"><a class="primary" href="#assistant">Ask REEP</a><a class="secondary" href="#walkthrough">Try the walkthrough</a></div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-target"></div>
+          <span class="hero-spark spark-one">✦</span><span class="hero-spark spark-two">✧</span>
+          <div class="hero-mascot"><img src="art/reep-mascot.webp" width="678" height="760" alt="" fetchpriority="high"></div>
+          <span class="mascot-sticker">REEP<span>!</span></span>
+        </div>
+      </div>
+
+      <section class="dashboard" aria-labelledby="dashboard-title">
+        <div class="dashboard-heading"><h2 id="dashboard-title">Your workspace</h2><span class="tag">Payment demo</span></div>
+        <div class="summary">
+          <a href="#assistant"><span class="card-icon request-icon" aria-hidden="true"></span><small>Payment requests</small><strong id="overview-count">0</strong><span class="card-action">Open your requests</span></a>
+          <a href="#wallet"><span class="card-icon" aria-hidden="true">✦</span><small>Wallet identity</small><strong>Agent ID</strong><span class="card-action">Check your connected wallet</span></a>
+          <a href="#apps"><span class="card-icon" aria-hidden="true">◆</span><small>Ecosystem</small><strong>BNB Chain</strong><span class="card-action">Explore apps and tools</span></a>
+        </div>
+        <section class="overview-bottom panel">
+          <div><h2>Start with a payment request</h2><p>Try a sample command and preview the payment flow with and without Agent ID.</p></div>
+          <a class="secondary numeric" href="#assistant" id="overview-example">Request 0.01 BNB</a>
+        </section>
+      </section>
+    </section>
+
+    <section id="apps" data-view hidden>
+      <div class="section-heading"><h1>REEP Apps</h1><p>Apps and tools for exploring BNB Chain.</p></div>
+      <div class="resource-grid">
+        <article class="panel resource"><span class="card-icon scan-icon" aria-hidden="true"></span><h2>BscScan</h2><p>Explore transactions, blocks, and contract source.</p><a class="secondary" href="https://bscscan.com/" target="_blank" rel="noopener noreferrer">Open BscScan</a></article>
+        <article class="panel resource"><span class="card-icon" aria-hidden="true">✦</span><h2>Agent ID</h2><p>Learn how to claim an Agent ID from Binance Wallet.</p><a class="secondary" href="https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf" target="_blank" rel="noopener noreferrer">Read the Agent ID guide</a></article>
       </div>
     </section>
-    <section class="panel" aria-labelledby="request-title">
-      <header class="panel-head"><div><h2 id="request-title">Your requests</h2><p id="request-count">0 requests</p></div><span class="currency">BNB</span></header>
-      <div id="draft" class="draft" hidden></div>
-      <div id="requests" class="requests"></div>
-
+    <section id="research" data-view hidden>
+      <div class="section-heading"><h1>Research</h1><p>Open a BNB Chain token contract in BscScan to inspect available on-chain data.</p></div>
+      <form class="panel resource research-form" id="research-form">
+        <label for="contract-address">Token contract address</label>
+        <input class="numeric" id="contract-address" placeholder="0x…" pattern="0[xX][0-9a-fA-F]{40}" maxlength="42" required>
+        <button class="primary">Inspect on BscScan</button>
+      </form>
     </section>
-  </div>
+    <section id="wallet" data-view hidden>
+      <div class="section-heading"><h1>Wallet</h1><p>Check whether your connected wallet holds an Agent ID on BNB Chain.</p></div>
+      <div class="panel resource identity"><span class="card-icon" aria-hidden="true">✦</span><div><h2>Agent ID</h2><p id="identity" role="status">Connect a wallet to check its Agent ID on BNB Chain.</p><button id="wallet-connect" class="secondary">Connect wallet</button></div></div>
+    </section>
+    <section id="walkthrough" data-view hidden>
+      <div class="section-heading"><h1>Walkthrough</h1><p>Try REEP’s payment flow using simulated BNB.</p></div>
+      <div class="panel resource"><ol class="steps"><li>Open Ask REEP and enter a BNB amount.</li><li>Review and create the demo request.</li><li>Preview payment and toggle the payer’s Agent ID to see both outcomes.</li></ol><a class="primary" href="#assistant">Open Ask REEP</a></div>
+    </section>
+    <section id="assistant" data-view hidden>
+      <div class="section-heading"><h1>Ask REEP</h1><p>Ask about Agent ID or draft a BNB payment request.</p></div>
+      <div class="notice"><strong>Demo mode</strong><span>Payment requests and settlement are simulated in this browser.</span></div>
+      <div class="grid">
+        <section class="panel" id="chat-panel" aria-labelledby="chat-title">
+          <header class="panel-head"><div><h2 id="chat-title">REEP assistant</h2><p>Ask a question or draft a request</p></div><button class="quiet" id="clear">Clear chat</button></header>
+          <div class="chat" id="chat" aria-live="polite"></div>
+          <div class="composer">
+            <button class="example numeric" id="example">Request 0.01 BNB</button>
+            <form id="chat-form"><label class="sr-only" for="prompt">Your question or request</label><input id="prompt" autocomplete="off" maxlength="250" placeholder="Ask about Agent ID or BNB…" required><button class="primary">Send</button></form>
+          </div>
+        </section>
+        <section class="panel request-panel" aria-labelledby="request-title">
+          <header class="panel-head"><div><h2 id="request-title">Your requests</h2><p id="request-count">0 requests</p></div><span class="currency">BNB</span></header>
+          <div id="draft" class="draft" hidden></div>
+          <div id="requests" class="requests"></div>
+        </section>
+      </div>
+    </section>
+
+    <footer class="workspace-footer">
+      <a class="footer-brand" href="#overview" aria-label="REEP home">REEP<span aria-hidden="true">✦</span></a>
+      <div class="appearance-control"><label for="appearance">Appearance</label><select id="appearance"><option value="auto">Auto · day / night</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    </footer>
+  </main>
+
+  <button class="mini-launcher" id="mini-toggle" type="button" aria-label="REEP quick chat" aria-describedby="mini-hint" aria-expanded="false" aria-controls="mini-chat">
+    <span class="mini-face" aria-hidden="true"><span class="mini-antenna"></span><span class="robot"><span class="robot-screen"><i></i><i></i></span></span><span class="spark">✦</span></span>
+    <span class="mini-label" aria-hidden="true">REEP</span>
+  </button>
+  <span id="mini-hint" class="sr-only">Tap to open chat. Drag or use the arrow keys to move REEP.</span>
+  <section class="mini-chat" id="mini-chat" aria-label="Quick chat with REEP" hidden>
+    <div class="mini-toolbar"><a href="#assistant">Open full chat</a><button class="quiet" id="mini-close" type="button">Close</button></div>
+    <div id="mini-slot"></div>
   </section>
-</main>
-</div>
-<button class="mini-launcher" id="mini-toggle" type="button" aria-label="REEP quick chat" aria-describedby="mini-hint" aria-expanded="false" aria-controls="mini-chat">
-  <span class="mini-face" aria-hidden="true"><span class="robot"><i></i><i></i></span><span class="spark">✦</span></span>
-  <span class="mini-label" aria-hidden="true">REEP</span>
-</button>
-<span id="mini-hint" class="sr-only">Tap to open chat. Drag or use the arrow keys to move REEP.</span>
-<section class="mini-chat" id="mini-chat" aria-label="Quick chat with REEP" hidden>
-  <div class="mini-toolbar"><a href="#assistant">Open full chat</a><button class="quiet" id="mini-close" type="button">Close</button></div>
-  <div id="mini-slot"></div>
-</section>
-<dialog id="preview">
-  <h2>Preview settlement</h2>
-  <p id="preview-description"></p>
-  <label class="checkbox"><input type="checkbox" id="verified" checked> Payer holds an Agent ID in this demo</label>
-  <p id="payment-error" role="alert"></p>
-  <form method="dialog" class="dialog-actions"><button class="secondary" value="cancel">Cancel</button><button type="button" class="primary" id="pay">Simulate payment</button></form>
-</dialog>
+  <dialog id="preview" aria-labelledby="preview-title">
+    <h2 id="preview-title">Preview settlement</h2>
+    <p id="preview-description"></p>
+    <label class="checkbox"><input type="checkbox" id="verified" checked> Payer holds an Agent ID in this demo</label>
+    <p id="payment-error" role="alert"></p>
+    <form method="dialog" class="dialog-actions"><button class="secondary" value="cancel">Cancel</button><button type="button" class="primary" id="pay">Simulate payment</button></form>
+  </dialog>
 </body>
 </html>
