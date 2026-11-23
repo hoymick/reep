@@ -2,7 +2,7 @@ const apps = [
     {id:"markets",name:"BNB Markets",category:"Research",description:"Read BNB Chain pool prices, liquidity and hourly charts.",href:"#markets"},
     {id:"swap",name:"PancakeSwap V2",category:"Trading",description:"Get a direct-pool quote and review a BNB-to-token swap in REEP.",href:"#swap"},
     {id:"watchlist",name:"Watchlist",category:"Research",description:"Track public wallets and token contracts on this device.",href:"#watchlist"},
-    {id:"staking",name:"BNB Staking",category:"Staking",description:"Open the official BNB Chain site to review validators and staking terms.",href:"https://www.bnbchain.org/en/bnb-staking"},
+    {id:"staking",name:"BNB Staking",category:"Staking",description:"Review a native BNB delegation to a validator in REEP.",href:"#stake"},
     {id:"bscscan",name:"BscScan",category:"Explorer",description:"Explore transactions, blocks and verified contracts.",href:"https://bscscan.com/"},
     {id:"agent",name:"Agent ID",category:"Wallet",description:"Learn how Binance Wallet users can claim an Agent ID.",href:"https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf"}
 ];

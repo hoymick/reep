@@ -1,4 +1,6 @@
 import { ADDRESS, HASH, MAINNET, rpc } from "./chain.mjs";
+const STAKE_HUB = "0x0000000000000000000000000000000000002002";
+const delegatedTopic = "0x24d7bda8602b916d64417f0dbfe2e2e88ec9b1157bd9f596dfdb91ba26624e04";
 const ROUTER = "0x10ed43c718714eb63d5aa57b78b54704e256024e";
 const WBNB = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c";
 const transferTopic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
@@ -84,6 +86,23 @@ export async function prepareTransfer({from, recipient, amount, token = null}, r
     return {transaction,recipient,amount,units:units.toString(),token,gas};
 }
 
+export async function prepareStake({from, validator, amount}, read = rpc) {
+    from = address(from);
+    validator = address(validator);
+    const units = tokenUnits(amount,18);
+    const [minimum, info] = await Promise.all([
+        read("eth_call", [{to:STAKE_HUB,data:"0x38409988"},"latest"]),
+        read("eth_call", [{to:STAKE_HUB,data:"0xcbb04d9d"+uintWord(validator)},"latest"])
+    ]);
+    if (!/^0x[0-9a-f]{64}$/i.test(minimum ?? "") || !/^0x[0-9a-f]{192}$/i.test(info ?? "")) throw Error("Validator or delegation settings are unavailable.");
+    const [created,jailed] = info.slice(2).match(/.{64}/g).map(value=>BigInt("0x"+value));
+    if (!created || jailed) throw Error("Choose a registered validator that is not jailed.");
+    if (units < BigInt(minimum)) throw Error("The current minimum delegation is " + formatUnits(BigInt(minimum),18) + " BNB.");
+    const transaction = {from,to:STAKE_HUB,value:asQuantity(units),data:"0x982ef0a7"+uintWord(validator)+uintWord(0)};
+    const gas = await read("eth_estimateGas",[transaction]);
+    return {transaction,recipient:validator,validator,amount,units:units.toString(),gas};
+}
+
 export async function confirmTransfer(review, hash, read = rpc) {
     if (!HASH.test(hash)) throw Error("The transaction hash is invalid.");
     const [receipt,sent] = await Promise.all([read("eth_getTransactionReceipt",[hash]),read("eth_getTransactionByHash",[hash])]);
@@ -96,6 +115,12 @@ export async function confirmTransfer(review, hash, read = rpc) {
     }
     if (receipt.status === "0x0") return "reverted";
     if (receipt.status !== "0x1") throw Error("Unexpected receipt status.");
+    if (review.validator) {
+        const matched = receipt.logs.some(log => same(log.address,STAKE_HUB) && same(log.topics[0],delegatedTopic)
+            && same(log.topics[1],"0x"+uintWord(review.validator)) && same(log.topics[2],"0x"+uintWord(expected.from))
+            && /^0x[0-9a-f]{128}$/i.test(log.data ?? "") && BigInt("0x"+log.data.slice(66)) === BigInt(review.units));
+        return matched ? "confirmed" : "unconfirmed-amount";
+    }
     if (review.token) {
         if (review.minimum !== undefined) {
             const recipient = "0x"+uintWord(review.recipient);
@@ -170,7 +195,11 @@ export function mountSend() {
     }
 
     function showReview() {
-        const fields = review.minimum !== undefined ? {
+        const fields = review.validator ? {
+            Network:"BNB Smart Chain mainnet", Action:"Delegate stake", Sender:review.transaction.from, Validator:review.validator,
+            Contract:review.transaction.to, "Amount staked":review.amount+" BNB", "Delegate voting power":"No",
+            "Estimated gas units":BigInt(review.gas).toString()
+        } : review.minimum !== undefined ? {
             Network:"BNB Smart Chain mainnet", Route:"PancakeSwap V2 direct pool", Router:review.transaction.to,
             Recipient:review.recipient, "Input BNB":review.amount, "Output token":review.token,
             "Quoted output":review.quoted, "Minimum received":review.minOutput, "Slippage limit":(review.slippage/100)+"%",
@@ -200,18 +229,22 @@ export function mountSend() {
     function showAssetFields() {
         const kind = el("kind").value;
         const swap = kind === "swap";
-        el("token-field").hidden = kind === "native";
-        el("token").required = kind !== "native";
+        const stake = kind === "stake";
+        const token = kind === "token" || swap;
+        el("token-field").hidden = !token;
+        el("token").required = token;
+        el("validator-note").hidden = !stake;
+        el("recipient-label").textContent = stake ? "Validator operator address" : "Recipient address";
         el("recipient-field").hidden = swap;
         el("recipient").required = !swap;
         el("slippage-field").hidden = !swap;
         el("quote").hidden = !swap;
-        el("prepare").textContent = swap ? "Review swap" : "Review transfer";
+        el("prepare").textContent = stake ? "Review delegation" : swap ? "Review swap" : "Review transfer";
     }
     el("kind").addEventListener("change",showAssetFields);
     function openSwapRoute() {
-        if (location.hash === "#swap") {
-            el("kind").value = "swap";
+        if (location.hash === "#swap" || location.hash === "#stake") {
+            el("kind").value = location.hash.slice(1);
             showAssetFields();
         }
     }
@@ -235,13 +268,14 @@ export function mountSend() {
             const kind = el("kind").value;
             const recipient = el("recipient").value.trim();
             const amount = el("amount").value.trim();
-            const token = kind === "native" ? null : el("token").value.trim();
+            const token = kind === "token" || kind === "swap" ? el("token").value.trim() : null;
             if (kind !== "swap") address(recipient);
             if (token !== null) address(token);
             const {from} = await walletAccount(true);
             review = kind === "swap"
                 ? await prepareSwap({from,amount,token,slippage:Number(el("slippage").value)})
-                : await prepareTransfer({from,recipient,amount,token});
+                : kind === "stake" ? await prepareStake({from,validator:recipient,amount})
+                    : await prepareTransfer({from,recipient,amount,token});
             showReview();
             report("Review the asset, recipient and amount before opening your wallet.");
         });
@@ -286,7 +320,7 @@ export function mountSend() {
         if (!review || !hash) return;
         const state = await confirmTransfer(review,hash);
         if (state === "pending") return report("Confirmation is pending. Check the same receipt again.");
-        const message = review.minimum !== undefined
+        const message = review.validator ? "The reviewed BNB delegation was confirmed." : review.minimum !== undefined
             ? "The reviewed swap was confirmed with at least the minimum output."
             : "The reviewed transfer was confirmed.";
         report({confirmed:message,reverted:"The transaction reverted.",
