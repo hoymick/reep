@@ -1,4 +1,4 @@
-import { AGENT_ID, BNB_RPC, balanceCall, parseAmount, simulateSettlement } from "./flow.mjs";
+import { AGENT_ID, BNB_RPC, balanceCall, answerQuestion, parseAmount, simulateSettlement } from "./flow.mjs";
 
 const byId = id => document.getElementById(id);
 const storageKey = "reep.demo.requests.v1";
@@ -110,12 +110,18 @@ byId("chat-form").addEventListener("submit", event => {
     input.value = "";
     const amount = parseAmount(command);
     if (!amount) {
-        message("Try “Request 0.01 BNB” with a positive amount in BNB.");
+        message(answerQuestion(command));
         return;
     }
     draftAmount = amount;
     renderDraft();
     message("Your draft is ready. Review the amount and confirm to create a demo request.");
+    if (!miniChat.hidden) {
+        const link = element("a", "Review payment draft", "message-link");
+        link.href = "#assistant";
+        chat.lastElementChild.append(link);
+        chat.scrollTop = chat.scrollHeight;
+    }
 });
 
 byId("example").addEventListener("click", () => {
@@ -127,7 +133,7 @@ byId("clear").addEventListener("click", () => {
     chat.replaceChildren();
     draftAmount = null;
     renderDraft();
-    message("What amount would you like to request? Try “Request 0.01 BNB.”");
+    message("Ask me about REEP, Agent ID, or BNB Chain. You can also type “Request 0.01 BNB.”");
 });
 
 byId("pay").addEventListener("click", () => {
@@ -200,6 +206,34 @@ wallet?.on?.("accountsChanged", ([account]) => void checkAccount(account));
 renderRequests();
 byId("clear").click();
 
+const miniChat = byId("mini-chat");
+const miniToggle = byId("mini-toggle");
+const chatPanel = byId("chat-panel");
+const fullChatHome = chatPanel.parentElement;
+
+function setMiniChat(open, restoreFocus = false) {
+    miniChat.hidden = !open;
+    miniToggle.hidden = open || location.hash === "#assistant";
+    miniToggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+        byId("mini-slot").append(chatPanel);
+        chat.scrollTop = chat.scrollHeight;
+        byId("prompt").focus();
+    } else {
+        fullChatHome.prepend(chatPanel);
+        if (restoreFocus) miniToggle.focus();
+    }
+}
+
+miniToggle.addEventListener("click", () => setMiniChat(true));
+byId("mini-close").addEventListener("click", () => setMiniChat(false, true));
+miniChat.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+        event.preventDefault();
+        setMiniChat(false, true);
+    }
+});
+
 const screens = {
     overview: "Overview",
     apps: "REEP Apps",
@@ -217,6 +251,10 @@ function showScreen() {
         else link.removeAttribute("aria-current");
     }
     byId("current-screen").textContent = screens[activeScreen];
+    const openedFromMini = activeScreen === "assistant" && !miniChat.hidden;
+    if (activeScreen === "assistant") setMiniChat(false);
+    else if (miniChat.hidden) miniToggle.hidden = false;
+    if (openedFromMini) byId("prompt").focus();
     window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", showScreen);

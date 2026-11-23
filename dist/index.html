@@ -53,12 +53,12 @@
   <div class="section-heading"><h1>Ask REEP</h1><p>Draft a BNB payment request with a chat command.</p></div>
   <div class="notice"><strong>Demo mode</strong><span>Payment requests and settlement are simulated in this browser.</span></div>
   <div class="grid">
-    <section class="panel" aria-labelledby="chat-title">
-      <header class="panel-head"><div><h2 id="chat-title">Payment assistant</h2><p>Draft a request with a chat command</p></div><button class="quiet" id="clear">Clear chat</button></header>
+    <section class="panel" id="chat-panel" aria-labelledby="chat-title">
+      <header class="panel-head"><div><h2 id="chat-title">REEP assistant</h2><p>Ask a question or draft a request</p></div><button class="quiet" id="clear">Clear chat</button></header>
       <div class="chat" id="chat" aria-live="polite"></div>
       <div class="composer">
         <button class="example" id="example">Request 0.01 BNB</button>
-        <form id="chat-form"><label class="sr-only" for="prompt">Payment command</label><input id="prompt" autocomplete="off" maxlength="100" placeholder="e.g. Request 0.01 BNB" required><button class="primary">Send</button></form>
+        <form id="chat-form"><label class="sr-only" for="prompt">Your question or request</label><input id="prompt" autocomplete="off" maxlength="250" placeholder="Ask about Agent ID or BNB…" required><button class="primary">Send</button></form>
       </div>
     </section>
     <section class="panel" aria-labelledby="request-title">
@@ -71,6 +71,11 @@
   </section>
 </main>
 </div>
+<button class="mini-launcher" id="mini-toggle" type="button" aria-expanded="false" aria-controls="mini-chat"><span aria-hidden="true">✦</span> Ask REEP</button>
+<section class="mini-chat" id="mini-chat" aria-label="Quick chat with REEP" hidden>
+  <div class="mini-toolbar"><a href="#assistant">Open full chat</a><button class="quiet" id="mini-close" type="button">Close</button></div>
+  <div id="mini-slot"></div>
+</section>
 <dialog id="preview">
   <h2>Preview settlement</h2>
   <p id="preview-description"></p>
