@@ -26,10 +26,20 @@ export function mountDeployment() {
         try { localStorage.setItem(storageKey, value); } catch { /* Keep the in-page lock. */ }
     }
 
+    function clearSubmissionLock() {
+        localStorage.removeItem(storageKey);
+        pendingUnknown = false;
+        review = undefined;
+        el("no-transaction").checked = false;
+        el("details").hidden = true;
+    }
+
     function updateControls() {
         el("prepare").disabled = busy || Boolean(submittedHash) || pendingUnknown;
         el("send").disabled = busy || !review || Boolean(submittedHash) || pendingUnknown;
         el("check").disabled = busy;
+        el("recovery").hidden = !pendingUnknown || Boolean(submittedHash);
+        el("retry").disabled = busy || !pendingUnknown || Boolean(submittedHash) || !el("no-transaction").checked;
     }
 
     async function loadArtifact() {
@@ -51,7 +61,7 @@ export function mountDeployment() {
         updateControls();
         try { await action(); }
         catch (error) {
-            status(error.code === 4001 ? "The wallet request was cancelled." : error.message || "The deployment action could not be completed.");
+            status(Number(error.code) === 4001 ? "The wallet request was cancelled." : error.message || "The deployment action could not be completed.");
         } finally {
             busy = false;
             updateControls();
@@ -71,9 +81,11 @@ export function mountDeployment() {
     el("prepare").addEventListener("click", () => run(async () => {
         review = undefined;
         el("details").hidden = true;
+        status("Checking the connected wallet…");
         const {account} = await chainAccount(true);
         const compiled = await loadArtifact();
         const tx = {from: account, data: compiled.input, value: "0x0"};
+        status("Estimating deployment gas on BNB Smart Chain…");
         const [gas, gasPrice, balance] = await Promise.all([
             rpc("eth_estimateGas", [tx]), rpc("eth_gasPrice", []), rpc("eth_getBalance", [account, "latest"])
         ]);
@@ -97,7 +109,7 @@ export function mountDeployment() {
         try {
             hash = await provider.request({method: "eth_sendTransaction", params: [review]});
         } catch (error) {
-            if (error.code !== 4001) throw Error("The wallet did not return a hash. Check its activity and enter the deployment hash before retrying.");
+            if (Number(error.code) !== 4001) throw Error("The wallet did not return a transaction hash. Check wallet activity before retrying.");
             pendingUnknown = false;
             try { localStorage.removeItem(storageKey); } catch { /* Keep the current page state. */ }
             throw error;
@@ -146,6 +158,19 @@ export function mountDeployment() {
         });
     });
 
-    if (pendingUnknown || submittedHash) status("Check the existing deployment hash before preparing another deployment.");
+    el("no-transaction").addEventListener("change",updateControls);
+    el("retry").addEventListener("click", () => {
+        if (busy || !pendingUnknown || submittedHash || !el("no-transaction").checked) return;
+        try {
+            clearSubmissionLock();
+            status("Ready to estimate gas again. No new transaction has been sent.");
+        } catch {
+            status("Browser storage prevented resetting the attempt. Check your browser’s storage settings.");
+        }
+        updateControls();
+    });
+
+    if (submittedHash) status("Check the receipt for the submitted deployment using the hash above.");
+    else if (pendingUnknown) status("REEP did not receive a deployment hash. Check your wallet activity to recover the attempt.");
     updateControls();
 }

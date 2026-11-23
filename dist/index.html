@@ -239,6 +239,12 @@
           <p>Use Solidity Standard JSON Input and compiler v0.8.35+commit.47b9dedd. The payment app activates after the verified address is configured.</p>
         </section>
       </div>
+      <section id="deploy-recovery" class="panel resource chain-result" hidden>
+        <h2>Recover the previous wallet attempt</h2>
+        <p>Check activity in the same wallet on BNB Smart Chain mainnet, including pending transactions. If you find the deployment, enter its hash above and check the receipt.</p>
+        <label><input id="deploy-no-transaction" type="checkbox"> I checked that the deployment wasn’t submitted, and I closed any pending wallet approval prompt.</label>
+        <button id="deploy-retry" class="secondary" type="button" disabled>Enable a new gas estimate</button>
+      </section>
       <p id="deploy-status" class="chain-status" role="status"></p>
     </section>
     <section id="walkthrough" data-view hidden>
