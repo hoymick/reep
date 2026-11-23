@@ -1,0 +1,199 @@
+import { AGENT_ID, BNB_RPC, balanceCall, parseAmount, simulateSettlement } from "./flow.mjs";
+
+const byId = id => document.getElementById(id);
+const storageKey = "reep.demo.requests.v1";
+const chat = byId("chat");
+const draft = byId("draft");
+const preview = byId("preview");
+const identity = byId("identity");
+const connect = byId("connect");
+const wallet = window.ethereum;
+let requests = [];
+let draftAmount = null;
+let paymentId = null;
+let accountRevision = 0;
+
+try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+    if (Array.isArray(saved)) {
+        requests = saved.filter(item => item && typeof item.id === "string"
+            && typeof item.amount === "string" && parseAmount(item.amount + " BNB") !== null
+            && typeof item.paid === "boolean");
+    }
+} catch {
+    // Demo remains available with in-memory state when browser storage is unavailable.
+}
+
+function saveRequests() {
+    try {
+        localStorage.setItem(storageKey, JSON.stringify(requests));
+    } catch {
+        byId("request-count").textContent += " · This session only";
+    }
+}
+
+function element(tag, content, className) {
+    const node = document.createElement(tag);
+    node.textContent = content;
+    if (className) node.className = className;
+    return node;
+}
+
+function button(label, className, action) {
+    const node = element("button", label, className);
+    node.type = "button";
+    node.addEventListener("click", action);
+    return node;
+}
+
+function message(text, user = false) {
+    chat.append(element("p", text, user ? "message user" : "message"));
+    chat.scrollTop = chat.scrollHeight;
+}
+
+function renderRequests() {
+    const list = byId("requests");
+    list.replaceChildren();
+    const count = requests.length;
+    byId("request-count").textContent = `${count} demo request${count === 1 ? "" : "s"}`;
+    if (!count) {
+        list.append(element("p", "Your requests will appear here after you confirm a draft.", "empty"));
+        return;
+    }
+    for (const request of requests) {
+        const details = element("div", "");
+        details.append(element("strong", request.amount + " BNB"), element("p", request.paid ? "Paid in demo" : "Awaiting demo payment"));
+        const row = element("div", "", "request");
+        row.append(details);
+        if (!request.paid) {
+            row.append(button("Preview payment", "secondary", () => {
+                paymentId = request.id;
+                byId("preview-description").textContent = `Review the ${request.amount} BNB demo payment before simulating settlement.`;
+                byId("payment-error").textContent = "";
+                byId("verified").checked = true;
+                preview.showModal();
+            }));
+        }
+        list.append(row);
+    }
+}
+
+function renderDraft() {
+    draft.hidden = draftAmount === null;
+    draft.replaceChildren();
+    if (draft.hidden) return;
+    const actions = element("div", "", "draft-actions");
+    actions.append(
+        button("Create demo request", "primary", () => {
+            requests.unshift({ id: crypto.randomUUID(), amount: draftAmount, paid: false });
+            draftAmount = null;
+            renderDraft();
+            renderRequests();
+            saveRequests();
+            message("Demo request created. Open Preview payment to try the Agent ID check.");
+        }),
+        button("Discard", "secondary", () => {
+            draftAmount = null;
+            renderDraft();
+        })
+    );
+    draft.append(element("strong", draftAmount + " BNB"), element("p", "Draft · Payment requires an Agent ID"), actions);
+}
+
+byId("chat-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const input = byId("prompt");
+    const command = input.value.trim();
+    if (!command) return;
+    message(command, true);
+    input.value = "";
+    const amount = parseAmount(command);
+    if (!amount) {
+        message("Try “Request 0.01 BNB” with a positive amount in BNB.");
+        return;
+    }
+    draftAmount = amount;
+    renderDraft();
+    message("Your draft is ready. Review the amount and confirm to create a demo request.");
+});
+
+byId("example").addEventListener("click", () => {
+    byId("prompt").value = "Request 0.01 BNB";
+    byId("prompt").focus();
+});
+
+byId("clear").addEventListener("click", () => {
+    chat.replaceChildren();
+    draftAmount = null;
+    renderDraft();
+    message("What amount would you like to request? Try “Request 0.01 BNB.”");
+});
+
+byId("pay").addEventListener("click", () => {
+    const index = requests.findIndex(request => request.id === paymentId);
+    if (index === -1) {
+        byId("payment-error").textContent = "This demo request is no longer available.";
+        return;
+    }
+    try {
+        requests[index] = simulateSettlement(requests[index], byId("verified").checked);
+        preview.close();
+        renderRequests();
+        saveRequests();
+    } catch (error) {
+        byId("payment-error").textContent = error.message;
+    }
+});
+
+async function checkAccount(account) {
+    const revision = ++accountRevision;
+    if (!account) {
+        connect.textContent = "Connect wallet";
+        identity.textContent = "Connect a wallet to check its Agent ID on BNB Chain.";
+        return;
+    }
+    connect.textContent = account.slice(0, 6) + "…" + account.slice(-4);
+    identity.textContent = "Checking Agent ID on BNB Chain…";
+    try {
+        const response = await fetch(BNB_RPC, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                jsonrpc: "2.0",
+                id: 1,
+                method: "eth_call",
+                params: [{ to: AGENT_ID, data: balanceCall(account) }, "latest"]
+            }),
+            signal: AbortSignal.timeout(12000)
+        });
+        if (!response.ok) throw new Error("RPC unavailable");
+        const { result } = await response.json();
+        if (!/^0x[0-9a-f]{64}$/i.test(result ?? "")) throw new Error("Invalid Agent ID response");
+        if (revision !== accountRevision) return;
+        identity.textContent = BigInt(result) > 0n
+            ? "This wallet holds an Agent ID on BNB Chain."
+            : "This wallet does not hold an Agent ID on BNB Chain.";
+    } catch {
+        if (revision === accountRevision) identity.textContent = "Agent ID check unavailable. Select your wallet to retry.";
+    }
+}
+
+connect.addEventListener("click", async () => {
+    if (!wallet?.request) {
+        identity.textContent = "Open REEP in a browser with a compatible wallet extension to check Agent ID.";
+        return;
+    }
+    connect.disabled = true;
+    try {
+        const [account] = await wallet.request({ method: "eth_requestAccounts" });
+        await checkAccount(account);
+    } catch (error) {
+        identity.textContent = error.code === 4001 ? "Wallet connection cancelled." : "Could not connect to your wallet.";
+    } finally {
+        connect.disabled = false;
+    }
+});
+
+wallet?.on?.("accountsChanged", ([account]) => void checkAccount(account));
+renderRequests();
+byId("clear").click();

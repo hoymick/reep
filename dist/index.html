@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101113">
+<meta name="description" content="REEP is an Agent ID payments workspace for BNB Chain.">
+<title>REEP | Payment requests on BNB Chain</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="./" aria-label="REEP home"><span class="mark" aria-hidden="true">R</span> REEP<span class="dot">.</span></a>
+  <div class="header-actions"><span class="chain"><span aria-hidden="true">◆</span> BNB Chain</span><button id="connect" class="secondary">Connect wallet</button></div>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <div class="hero-content"><p class="eyebrow">AGENT ID PAYMENTS</p><h1>Request a payment<span class="dot">.</span></h1>
+    <p>Draft a request in chat. Choose an amount in BNB and preview how an Agent ID holder would pay it.</p></div>
+    <div class="hero-art" aria-hidden="true"><span>.ai</span></div>
+  </section>
+  <div class="notice"><strong>Demo mode</strong><span>Payment requests and settlement are simulated in this browser.</span></div>
+  <div class="grid">
+    <section class="panel" aria-labelledby="chat-title">
+      <header class="panel-head"><div><h2 id="chat-title">Payment assistant</h2><p>Draft a request with a chat command</p></div><button class="quiet" id="clear">Clear chat</button></header>
+      <div class="chat" id="chat" aria-live="polite"></div>
+      <div class="composer">
+        <button class="example" id="example">Request 0.01 BNB</button>
+        <form id="chat-form"><label class="sr-only" for="prompt">Payment command</label><input id="prompt" autocomplete="off" maxlength="100" placeholder="e.g. Request 0.01 BNB" required><button class="primary">Send</button></form>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="request-title">
+      <header class="panel-head"><div><h2 id="request-title">Your requests</h2><p id="request-count">0 requests</p></div><span class="currency">BNB</span></header>
+      <div id="draft" class="draft" hidden></div>
+      <div id="requests" class="requests"></div>
+      <div class="identity"><span class="id-icon">.ai</span><div><strong>Agent ID</strong><p id="identity" role="status">Connect a wallet to check its Agent ID on BNB Chain.</p></div></div>
+    </section>
+  </div>
+</main>
+<dialog id="preview">
+  <h2>Preview settlement</h2>
+  <p id="preview-description"></p>
+  <label class="checkbox"><input type="checkbox" id="verified" checked> Payer holds an Agent ID in this demo</label>
+  <p id="payment-error" role="alert"></p>
+  <form method="dialog" class="dialog-actions"><button class="secondary" value="cancel">Cancel</button><button type="button" class="primary" id="pay">Simulate payment</button></form>
+</dialog>
+</body>
+</html>
