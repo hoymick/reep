@@ -4,7 +4,7 @@ REEP is a BNB Chain payments workspace. The first version previews an Agent IDâ€
 
 ## Run the website
 
-Serve `dist/` over localhost or HTTPS. Open the site, enter `Request 0.01 BNB`, create the demo request, and preview the payment. Toggle Agent ID eligibility in the preview to exercise both outcomes. The chat uses command parsing. Demo requests are local to the browser.
+Serve `dist/` over localhost or HTTPS. From Overview, open Ask REEP, enter `Request 0.01 BNB`, create the demo request, and preview the payment. Toggle Agent ID eligibility in the preview to exercise both outcomes. The chat uses command parsing. Demo requests are local to the browser.
 
 The wallet button requests access to a browser wallet address and uses BNB Chain's public RPC for a read-only Agent ID balance check. Live Agentic Wallet compatibility needs verification. Demo payments never send transactions.
 

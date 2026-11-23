@@ -55,6 +55,7 @@ function renderRequests() {
     const list = byId("requests");
     list.replaceChildren();
     const count = requests.length;
+    byId("overview-count").textContent = count;
     byId("request-count").textContent = `${count} demo request${count === 1 ? "" : "s"}`;
     if (!count) {
         list.append(element("p", "Your requests will appear here after you confirm a draft.", "empty"));
@@ -179,6 +180,7 @@ async function checkAccount(account) {
 }
 
 connect.addEventListener("click", async () => {
+    if (location.hash !== "#wallet") location.hash = "wallet";
     if (!wallet?.request) {
         identity.textContent = "Open REEP in a browser with a compatible wallet extension to check Agent ID.";
         return;
@@ -197,3 +199,53 @@ connect.addEventListener("click", async () => {
 wallet?.on?.("accountsChanged", ([account]) => void checkAccount(account));
 renderRequests();
 byId("clear").click();
+
+const screens = {
+    overview: "Overview",
+    apps: "REEP Apps",
+    assistant: "Ask REEP",
+    research: "Research",
+    wallet: "Wallet",
+    walkthrough: "Walkthrough"
+};
+function showScreen() {
+    const route = location.hash.slice(1);
+    const activeScreen = Object.hasOwn(screens, route) ? route : "overview";
+    for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
+    for (const link of document.querySelectorAll("[data-screen]")) {
+        if (link.dataset.screen === activeScreen) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+    }
+    byId("current-screen").textContent = screens[activeScreen];
+    window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", showScreen);
+showScreen();
+byId("overview-example").addEventListener("click", () => {
+    byId("prompt").value = "Request 0.01 BNB";
+});
+byId("wallet-connect").addEventListener("click", () => connect.click());
+byId("research-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const address = byId("contract-address").value;
+    if (!/^0x[0-9a-f]{40}$/i.test(address)) return;
+    window.open("https://bscscan.com/token/" + address, "_blank", "noopener,noreferrer");
+});
+
+const appearance = byId("appearance");
+try {
+    const savedAppearance = localStorage.getItem("reep.appearance");
+    if (["auto", "light", "dark"].includes(savedAppearance)) appearance.value = savedAppearance;
+} catch {
+    // Keep the default when browser storage is unavailable.
+}
+function applyAppearance() {
+    const hour = new Date().getHours();
+    const automaticTheme = hour >= 7 && hour < 19 ? "light" : "dark";
+    document.documentElement.dataset.theme = appearance.value === "auto" ? automaticTheme : appearance.value;
+}
+appearance.addEventListener("change", () => {
+    applyAppearance();
+    try { localStorage.setItem("reep.appearance", appearance.value); } catch {}
+});
+applyAppearance();
