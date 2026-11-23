@@ -20,6 +20,7 @@
         <a href="#apps" data-screen="apps">REEP Apps</a>
         <a href="#assistant" data-screen="assistant">Ask REEP</a>
         <a href="#research" data-screen="research">Research</a>
+        <a href="#markets" data-screen="markets">Markets</a>
         <a href="#wallet" data-screen="wallet">Wallet</a>
       </nav>
       <button id="connect" class="primary">Connect wallet</button>
@@ -69,12 +70,37 @@
         <article class="panel resource"><span class="card-icon" aria-hidden="true">✦</span><h2>Agent ID</h2><p>Learn how to claim an Agent ID from Binance Wallet.</p><a class="secondary" href="https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf" target="_blank" rel="noopener noreferrer">Read the Agent ID guide</a></article>
       </div>
     </section>
+    <section id="markets" data-view hidden>
+      <div class="section-heading"><h1>Markets</h1><p>Explore BNB Chain pools and look up markets by token contract address.</p></div>
+      <div class="resource-grid">
+        <div class="panel resource">
+          <h2>BNB Chain pools</h2>
+          <button type="button" class="secondary" id="market-trending">Load trending pools</button>
+          <form id="market-search" class="chain-fields">
+            <label for="market-address">Token contract address</label>
+            <input id="market-address" class="numeric" placeholder="0x…" maxlength="42" required>
+            <button class="primary">Find pools</button>
+          </form>
+          <p id="market-status" role="status"></p>
+          <div id="market-pools" class="market-pools"></div>
+          <p><a href="https://www.geckoterminal.com/bsc" target="_blank" rel="noopener noreferrer">Market data by GeckoTerminal</a></p>
+        </div>
+        <div class="panel resource">
+          <h2 id="market-chart-title">Pool chart</h2>
+          <p id="market-chart-status" role="status">Choose a pool to view its hourly closes.</p>
+          <canvas id="market-chart" width="640" height="260" hidden aria-label="Hourly USD price chart"></canvas>
+        </div>
+      </div>
+    </section>
     <section id="research" data-view hidden>
       <div class="section-heading"><h1>Research</h1><p>Open a BNB Chain token contract in BscScan to inspect available on-chain data.</p><a class="secondary" href="#watchlist">Open watchlist</a></div>
       <form class="panel resource research-form" id="research-form">
         <label for="contract-address">Token contract address</label>
         <input class="numeric" id="contract-address" placeholder="0x…" pattern="0[xX][0-9a-fA-F]{40}" maxlength="42" required>
         <button class="primary">Inspect on BscScan</button>
+        <button class="secondary" id="research-checks" type="button">Run on-chain checks</button>
+        <p id="research-status" role="status"></p>
+        <ul id="research-results"></ul>
       </form>
     </section>
     <section id="watchlist" data-view hidden>
@@ -98,7 +124,7 @@
     </section>
     <section id="onchain" data-view hidden>
       <div class="section-heading"><h1>On-chain payments</h1><p>Verify Agent ID, review a request, and confirm the transaction in your own wallet.</p></div>
-      <div class="notice"><strong>BNB Smart Chain</strong><span id="chain-deployment">Waiting for the verified mainnet contract.</span></div>
+      <div class="notice"><strong>BNB Smart Chain</strong><span id="chain-deployment">Waiting for the verified mainnet contract.</span><a href="#deploy">Set up deployment</a></div>
       <div id="chain-workspace" hidden>
         <div class="resource-grid">
           <form id="chain-create" class="panel resource">
@@ -135,6 +161,37 @@
         </section>
       </div>
       <p id="chain-status" class="chain-status" role="status"></p>
+    </section>
+    <section id="deploy" data-view hidden>
+      <div class="section-heading"><h1>Deploy REEP</h1><p>Review deployment of the payment request contract on BNB Smart Chain mainnet. The deploying wallet pays gas.</p></div>
+      <div class="resource-grid">
+        <section class="panel resource">
+          <h2>1. Review deployment</h2>
+          <p>The bytecode uses the official Agent ID contract. The deployment sends 0 BNB and has no admin role.</p>
+          <button class="secondary" id="deploy-prepare" type="button">Connect wallet and estimate gas</button>
+          <div id="deploy-details" hidden>
+            <p id="deploy-account" class="numeric"></p>
+            <p id="deploy-estimate" class="numeric"></p>
+            <p>Compiler <span id="deploy-compiler"></span> · Shanghai · optimizer 200 runs</p>
+          </div>
+          <button class="primary" id="deploy-send" type="button" disabled>Review deployment in wallet</button>
+        </section>
+        <section class="panel resource">
+          <h2>2. Check and verify</h2>
+          <form id="deploy-receipt" class="chain-fields">
+            <label for="deploy-hash">Deployment transaction hash</label>
+            <input id="deploy-hash" class="numeric" maxlength="66" required>
+            <button id="deploy-check" class="secondary">Check deployment receipt</button>
+          </form>
+          <div id="deploy-confirmed" hidden>
+            <p id="deploy-contract-address" class="numeric"></p>
+            <a id="deploy-explorer" href="https://bscscan.com" target="_blank" rel="noopener noreferrer">Open contract on BscScan</a>
+          </div>
+          <a class="secondary" href="deploy/standard-input.json" download>Download BscScan verification input</a>
+          <p>Use Solidity Standard JSON Input and compiler v0.8.35+commit.47b9dedd. The payment app activates after the verified address is configured.</p>
+        </section>
+      </div>
+      <p id="deploy-status" class="chain-status" role="status"></p>
     </section>
     <section id="walkthrough" data-view hidden>
       <div class="section-heading"><h1>Walkthrough</h1><p>Try REEP’s payment flow using simulated BNB.</p></div>

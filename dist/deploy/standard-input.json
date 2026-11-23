@@ -1,0 +1,24 @@
+{
+  "language": "Solidity",
+  "sources": {
+    "ReepRequests.sol": {
+      "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.24;\n\ninterface IAgentId {\n    function balanceOf(address holder) external view returns (uint256);\n}\n\n/// @notice Requests settle directly to the requesting wallet in native BNB.\ncontract ReepRequests {\n    struct Request {\n        address payable recipient;\n        uint128 amount;\n        uint64 expiresAt;\n        bool closed;\n        address payer;\n    }\n\n    IAgentId public immutable agentId;\n    mapping(uint256 => Request) public requests;\n    uint256 public requestCount;\n\n    error AgentIdRequired();\n    error InvalidRequest();\n    error Unavailable();\n    error WrongAmount();\n    error PayoutFailed();\n    error Unauthorized();\n\n    event RequestCreated(uint256 indexed id, address indexed recipient, uint128 amount, uint64 expiresAt);\n    event RequestPaid(uint256 indexed id, address indexed payer);\n    event RequestCancelled(uint256 indexed id);\n\n    constructor(address agentIdContract) {\n        if (agentIdContract.code.length == 0) revert InvalidRequest();\n        agentId = IAgentId(agentIdContract);\n    }\n\n    function create(uint128 amount, uint64 expiresAt) external returns (uint256 id) {\n        if (agentId.balanceOf(msg.sender) == 0) revert AgentIdRequired();\n        if (amount == 0 || expiresAt <= block.timestamp) revert InvalidRequest();\n\n        id = ++requestCount;\n        requests[id] = Request(payable(msg.sender), amount, expiresAt, false, address(0));\n        emit RequestCreated(id, msg.sender, amount, expiresAt);\n    }\n\n    function pay(uint256 id) external payable {\n        Request storage request = requests[id];\n        if (request.recipient == address(0) || request.closed || request.expiresAt <= block.timestamp) revert Unavailable();\n        if (msg.sender == request.recipient) revert Unauthorized();\n        if (agentId.balanceOf(msg.sender) == 0) revert AgentIdRequired();\n        if (msg.value != request.amount) revert WrongAmount();\n\n        request.closed = true;\n        request.payer = msg.sender;\n        (bool success,) = request.recipient.call{value: msg.value}(\"\");\n        if (!success) revert PayoutFailed();\n        emit RequestPaid(id, msg.sender);\n    }\n\n    function cancel(uint256 id) external {\n        Request storage request = requests[id];\n        if (request.recipient != msg.sender) revert Unauthorized();\n        if (request.closed) revert Unavailable();\n\n        request.closed = true;\n        emit RequestCancelled(id);\n    }\n}\n"
+    }
+  },
+  "settings": {
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "evmVersion": "shanghai",
+    "outputSelection": {
+      "*": {
+        "*": [
+          "evm.bytecode.object",
+          "evm.deployedBytecode.object",
+          "evm.deployedBytecode.immutableReferences"
+        ]
+      }
+    }
+  }
+}

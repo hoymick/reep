@@ -1,3 +1,5 @@
+import { mountDeployment } from "./deploy.mjs";
+import { mountMarketTools } from "./markets.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
 import { formatBNB, rpc } from "./chain.mjs";
@@ -343,7 +345,9 @@ const screens = {
     wallet: "Wallet",
     walkthrough: "Walkthrough",
     onchain: "On-chain payments",
-    watchlist: "Watchlist"
+    watchlist: "Watchlist",
+    markets: "Markets",
+    deploy: "Deploy REEP"
 };
 function showScreen() {
     const route = location.hash.slice(1);
@@ -400,3 +404,6 @@ applyAppearance();
 
 mountOnchain();
 mountWatchlist();
+
+mountDeployment();
+mountMarketTools();
