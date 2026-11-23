@@ -1,4 +1,4 @@
-import { chooseWallet, mountWalletPicker, onWalletAccount, switchToMainnet } from "./wallet.mjs";
+import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
 import { mountSend } from "./send.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
@@ -6,7 +6,7 @@ import { mountDeployment } from "./deploy.mjs";
 import { mountMarketTools } from "./markets.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
-import { formatBNB, rpc } from "./chain.mjs";
+import { MAINNET, formatBNB, rpc } from "./chain.mjs";
 import { AGENT_ID, BNB_RPC, balanceCall, answerQuestion, parseAmount } from "./flow.mjs";
 
 const byId = id => document.getElementById(id);
@@ -14,6 +14,8 @@ const chat = byId("chat");
 const identity = byId("identity");
 const connect = byId("connect");
 let accountRevision = 0;
+let networkRevision = 0;
+let connectedAccount;
 
 function element(tag, content, className) {
     const node = document.createElement(tag);
@@ -102,26 +104,63 @@ async function checkAccount(account) {
     }
 }
 
+const walletSwitch = byId("wallet-switch");
+const walletNetworkStatus = byId("wallet-network-status");
+const walletConnect = byId("wallet-connect");
+const connectedWallet = byId("connected-wallet");
+
+function showWalletNetwork(chainId) {
+    ++networkRevision;
+    if (!connectedAccount) {
+        walletSwitch.hidden = true;
+        walletNetworkStatus.textContent = "";
+        return;
+    }
+    const known = typeof chainId === "string" && /^(?:0x[0-9a-f]+|\d+)$/i.test(chainId);
+    const onMainnet = known && BigInt(chainId) === BigInt(MAINNET);
+    walletSwitch.hidden = onMainnet;
+    walletNetworkStatus.textContent = onMainnet ? "BNB Smart Chain mainnet"
+        : known ? "Switch to BNB Smart Chain mainnet before sending transactions."
+            : "Wallet network could not be read. Check the selected network in your wallet.";
+}
+
+async function refreshWalletNetwork() {
+    const provider = selectedProvider();
+    const revision = ++networkRevision;
+    if (!connectedAccount || !provider) return showWalletNetwork();
+    walletSwitch.hidden = true;
+    walletNetworkStatus.textContent = "Checking wallet network…";
+    let chainId;
+    try { chainId = await provider.request({method:"eth_chainId"}); } catch { /* Show an unknown network. */ }
+    if (revision === networkRevision) showWalletNetwork(chainId);
+}
+
 mountWalletPicker();
 onWalletAccount(account => {
-    byId("wallet-switch").hidden = !account;
-    if (!account) byId("wallet-network-status").textContent = "";
+    connectedAccount = account;
+    walletConnect.textContent = account ? "Change wallet" : "Connect wallet";
+    connectedWallet.hidden = !account;
+    connectedWallet.textContent = account ? "Connected via " + selectedWalletName() + " · " + account : "";
+    void refreshWalletNetwork();
     void checkAccount(account);
 });
+onWalletNetwork(showWalletNetwork);
 connect.addEventListener("click", async () => {
     const session = await chooseWallet();
     if (session) location.hash = "wallet";
 });
-byId("wallet-switch").addEventListener("click", async event => {
-    const action = event.currentTarget;
-    action.disabled = true;
+walletSwitch.addEventListener("click", async () => {
+    const provider = selectedProvider();
+    walletSwitch.disabled = true;
     try {
         await switchToMainnet();
-        byId("wallet-network-status").textContent = "Wallet set to BNB Smart Chain mainnet.";
+        if (provider === selectedProvider()) await refreshWalletNetwork();
     } catch (error) {
-        byId("wallet-network-status").textContent = error.code === 4001 ? "Network change cancelled." : "Select BNB Smart Chain mainnet in your wallet.";
+        if (provider === selectedProvider() && connectedAccount && !walletSwitch.hidden) {
+            walletNetworkStatus.textContent = error.code === 4001 ? "Network change cancelled." : "Select BNB Smart Chain mainnet in your wallet.";
+        }
     } finally {
-        action.disabled = false;
+        walletSwitch.disabled = false;
     }
 });
 byId("clear").click();

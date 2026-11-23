@@ -3,12 +3,21 @@ import { ADDRESS, MAINNET } from "./chain.mjs";
 const providers = new Map();
 const boundProviders = new WeakSet();
 const listeners = new Set();
+const networkListeners = new Set();
 let active;
 let pending;
 let connecting = false;
 
 export function selectedProvider() {
     return active?.provider;
+}
+
+export function selectedWalletName() {
+    return active?.name;
+}
+
+export function onWalletNetwork(listener) {
+    networkListeners.add(listener);
 }
 
 export function onWalletAccount(listener) {
@@ -51,6 +60,11 @@ function bindAccountUpdates(provider) {
     boundProviders.add(provider);
     provider.on?.("accountsChanged", accounts => {
         if (selectedProvider() === provider) notify(ADDRESS.test(accounts?.[0] ?? "") ? accounts[0] : undefined);
+    });
+    provider.on?.("chainChanged", chainId => {
+        if (selectedProvider() === provider) {
+            for (const listener of networkListeners) listener(chainId);
+        }
     });
     provider.on?.("disconnect", () => {
         if (selectedProvider() !== provider) return;

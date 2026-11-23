@@ -456,3 +456,5 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .wallet-picker-links { display: flex; flex-wrap: wrap; gap: .5rem .9rem; margin-block: .8rem; }
 .wallet-picker-links a { text-decoration: underline; text-underline-offset: .15rem; }
 #wallet .secondary { margin-block-start: .5rem; }
+
+#connected-wallet { overflow-wrap: anywhere; font-weight: 700; }
