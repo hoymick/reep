@@ -1,3 +1,4 @@
+import { chooseWallet, mountWalletPicker, onWalletAccount, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
 import { mountSend } from "./send.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
@@ -12,7 +13,6 @@ const byId = id => document.getElementById(id);
 const chat = byId("chat");
 const identity = byId("identity");
 const connect = byId("connect");
-const wallet = window.ethereum;
 let accountRevision = 0;
 
 function element(tag, content, className) {
@@ -102,24 +102,28 @@ async function checkAccount(account) {
     }
 }
 
+mountWalletPicker();
+onWalletAccount(account => {
+    byId("wallet-switch").hidden = !account;
+    if (!account) byId("wallet-network-status").textContent = "";
+    void checkAccount(account);
+});
 connect.addEventListener("click", async () => {
-    if (location.hash !== "#wallet") location.hash = "wallet";
-    if (!wallet?.request) {
-        identity.textContent = "Open REEP in a browser with a compatible wallet extension to check Agent ID.";
-        return;
-    }
-    connect.disabled = true;
+    const session = await chooseWallet();
+    if (session) location.hash = "wallet";
+});
+byId("wallet-switch").addEventListener("click", async event => {
+    const action = event.currentTarget;
+    action.disabled = true;
     try {
-        const [account] = await wallet.request({ method: "eth_requestAccounts" });
-        await checkAccount(account);
+        await switchToMainnet();
+        byId("wallet-network-status").textContent = "Wallet set to BNB Smart Chain mainnet.";
     } catch (error) {
-        identity.textContent = error.code === 4001 ? "Wallet connection cancelled." : "Could not connect to your wallet.";
+        byId("wallet-network-status").textContent = error.code === 4001 ? "Network change cancelled." : "Select BNB Smart Chain mainnet in your wallet.";
     } finally {
-        connect.disabled = false;
+        action.disabled = false;
     }
 });
-
-wallet?.on?.("accountsChanged", ([account]) => void checkAccount(account));
 byId("clear").click();
 
 const miniChat = byId("mini-chat");

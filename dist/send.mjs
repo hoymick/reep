@@ -1,3 +1,4 @@
+import { selectedProvider, walletForReview } from "./wallet.mjs";
 import { ADDRESS, HASH, MAINNET, rpc } from "./chain.mjs";
 const STAKE_HUB = "0x0000000000000000000000000000000000002002";
 const delegatedTopic = "0x24d7bda8602b916d64417f0dbfe2e2e88ec9b1157bd9f596dfdb91ba26624e04";
@@ -185,12 +186,12 @@ export function mountSend() {
     }
 
     async function walletAccount(requestAccess) {
-        const provider = window.ethereum;
+        const provider = requestAccess ? (await walletForReview()).provider : selectedProvider();
         if (!provider?.request) throw Error("Open REEP in a browser with a compatible wallet extension.");
         if (BigInt(await provider.request({method:"eth_chainId"})) !== BigInt(MAINNET)) {
             throw Error("Select BNB Smart Chain mainnet in your wallet.");
         }
-        const accounts = await provider.request({method:requestAccess ? "eth_requestAccounts" : "eth_accounts"});
+        const accounts = await provider.request({method:"eth_accounts"});
         return {provider, from:address(accounts?.[0])};
     }
 

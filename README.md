@@ -20,7 +20,7 @@ Before activating live payments, validate the end-to-end flow with an Agent ID w
 4. Put the verified deployment address in `dist/deployment.mjs` and publish. The interface checks chain ID and the configured Agent ID binding before preparing actions.
 5. Test with two different Agent ID wallets. Create a low-value request, share its link, then pay from the second wallet. Each wallet owner reviews and approves separately. Confirm the original transaction hash against the REEP receipt and contract events. Also check rejection without Agent ID.
 
-The browser path uses the injected wallet. For external Agentic Wallets, REEP can export exact reviewed transaction details and verify a supplied hash. Use an external signing path only if it requires the wallet owner to confirm the specific transaction. Agentic Wallet signing compatibility has yet to be checked with real Agent ID wallets. No web pairing or wallet secrets are required by REEP.
+The browser path uses the wallet selected in REEP’s picker. REEP supports EIP-6963 discovery and a fallback for older injected wallets. On mobile, users can copy the REEP URL and open it inside their wallet’s browser. For external Agentic Wallets, REEP can export exact reviewed transaction details and verify a supplied hash. Use an external signing path only if it requires the wallet owner to confirm the specific transaction. Agentic Wallet signing compatibility has yet to be checked with real Agent ID wallets. No web pairing or wallet secrets are required by REEP.
 
 ## Porti feature parity
 

@@ -23,7 +23,7 @@
         <a href="#markets" data-screen="markets">Markets</a>
         <a href="#wallet" data-screen="wallet">Wallet</a>
       </nav>
-      <button id="connect" class="primary">Connect wallet</button>
+      <button id="connect" class="primary" aria-haspopup="dialog">Connect wallet</button>
     </div>
   </header>
 
@@ -123,7 +123,7 @@
     </section>
     <section id="wallet" data-view hidden>
       <div class="section-heading"><h1>Wallet</h1><p>Check whether your connected wallet holds an Agent ID on BNB Chain.</p></div>
-      <div class="panel resource identity"><span class="card-icon" aria-hidden="true">✦</span><div><h2>Agent ID</h2><p id="identity" role="status">Connect a wallet to check its Agent ID on BNB Chain.</p><p id="connected-balance" class="numeric" hidden></p><button id="wallet-connect" class="secondary">Connect wallet</button> <a class="secondary" href="#send">Send BNB or tokens</a></div></div>
+      <div class="panel resource identity"><span class="card-icon" aria-hidden="true">✦</span><div><h2>Agent ID</h2><p id="identity" role="status">Connect a wallet to check its Agent ID on BNB Chain.</p><p id="connected-balance" class="numeric" hidden></p><p id="wallet-network-status" role="status"></p><button id="wallet-connect" class="secondary" aria-haspopup="dialog">Connect wallet</button> <button id="wallet-switch" class="secondary" hidden>Switch to BNB Chain</button> <a class="secondary" href="#send">Send BNB or tokens</a></div></div>
     </section>
     <section id="send" data-view hidden>
       <div class="section-heading"><h1>Send or swap</h1><p>Review transfers, swaps and validator delegations on BNB Smart Chain mainnet.</p></div>
@@ -274,5 +274,18 @@
     <div class="mini-toolbar"><a href="#assistant">Open full chat</a><button class="quiet" id="mini-close" type="button">Close</button></div>
     <div id="mini-slot"></div>
   </section>
+  <dialog id="wallet-picker" aria-labelledby="wallet-picker-title">
+    <div class="wallet-picker-heading"><h2 id="wallet-picker-title">Connect a wallet</h2><form method="dialog"><button class="quiet" type="submit">Close</button></form></div>
+    <p>Choose a BNB Smart Chain wallet. REEP will ask for access only after you select it.</p>
+    <div id="wallet-options" class="wallet-picker-options"></div>
+    <p id="wallet-none">No wallet extension detected. Install a wallet, reload REEP, and select it here. On mobile, open this page in your wallet’s in-app browser.</p>
+    <div class="wallet-picker-links">
+      <a href="https://metamask.io/download/" target="_blank" rel="noopener noreferrer">Get MetaMask</a>
+      <a href="https://trustwallet.com/download" target="_blank" rel="noopener noreferrer">Get Trust Wallet</a>
+      <a href="https://web3.binance.com/" target="_blank" rel="noopener noreferrer">Get Binance Wallet</a>
+    </div>
+    <button id="wallet-copy-site" class="quiet" type="button">Copy REEP link</button>
+    <p id="wallet-picker-status" class="chain-status" role="status"></p>
+  </dialog>
 </body>
 </html>

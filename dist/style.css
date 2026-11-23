@@ -447,3 +447,12 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .app-filters { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin-block: .65rem 1rem; }
 .app-filters input[type="search"] { width: min(19rem,100%); }
 .app-pin-filter { display: inline-flex; align-items: center; gap: .35rem; }
+#wallet-picker { width: min(30rem,calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.2rem; overflow: auto; border: 3px solid var(--ink); border-radius: 1rem; background: var(--surface); color: var(--text); box-shadow: 5px 5px 0 var(--lime); }
+#wallet-picker::backdrop { background: #0b0b0bb5; }
+.wallet-picker-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .65rem; }
+.wallet-picker-options { display: grid; gap: .65rem; margin-block: .8rem; }
+.wallet-picker-options:empty { display: none; }
+.wallet-picker-options button { justify-content: flex-start; overflow-wrap: anywhere; }
+.wallet-picker-links { display: flex; flex-wrap: wrap; gap: .5rem .9rem; margin-block: .8rem; }
+.wallet-picker-links a { text-decoration: underline; text-underline-offset: .15rem; }
+#wallet .secondary { margin-block-start: .5rem; }

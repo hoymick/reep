@@ -1,3 +1,4 @@
+import { selectedProvider, walletForReview } from "./wallet.mjs";
 import { ADDRESS, HASH, MAINNET, checkDeployment, formatBNB, rpc } from "./chain.mjs";
 
 export function mountDeployment() {
@@ -58,11 +59,11 @@ export function mountDeployment() {
     }
 
     async function chainAccount(requestAccess) {
-        const provider = window.ethereum;
+        const provider = requestAccess ? (await walletForReview()).provider : selectedProvider();
         if (!provider?.request) throw Error("Open this page in a browser with an injected BNB-compatible wallet.");
         const chain = await provider.request({method: "eth_chainId"});
         if (BigInt(chain) !== BigInt(MAINNET)) throw Error("Select BNB Smart Chain mainnet in your wallet.");
-        const [account] = await provider.request({method: requestAccess ? "eth_requestAccounts" : "eth_accounts"});
+        const [account] = await provider.request({method: "eth_accounts"});
         if (!ADDRESS.test(account ?? "")) throw Error("Connect the wallet that will pay the deployment fee.");
         return {account, provider};
     }

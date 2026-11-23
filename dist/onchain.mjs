@@ -1,4 +1,5 @@
-import { ADDRESS, MAINNET, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, requestId, toWei } from "./chain.mjs";
+import { selectedProvider, walletForReview } from "./wallet.mjs";
+import { MAINNET, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, requestId, toWei } from "./chain.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
 
 export function mountOnchain() {
@@ -118,9 +119,8 @@ export function mountOnchain() {
     }
 
     el("connect").addEventListener("click", () => run(async () => {
-        const accounts = await window.ethereum?.request?.({method: "eth_requestAccounts"});
-        if (!ADDRESS.test(accounts?.[0] ?? "")) throw Error("No compatible browser wallet is connected.");
-        el("sender").value = accounts[0];
+        const {account} = await walletForReview();
+        el("sender").value = account;
         report("Wallet address selected.");
     }));
 
@@ -134,7 +134,7 @@ export function mountOnchain() {
     });
 
     el("approve").addEventListener("click", () => run(async () => {
-        const provider = window.ethereum;
+        const provider = selectedProvider();
         if (!review || submittedHash || !provider?.request) throw Error("Use a compatible browser wallet or copy the review to your external wallet.");
         // Obtain chain and account without modifying wallet controls.
         const [chain, accounts] = await Promise.all([
