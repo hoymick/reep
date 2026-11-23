@@ -210,22 +210,106 @@ const miniChat = byId("mini-chat");
 const miniToggle = byId("mini-toggle");
 const chatPanel = byId("chat-panel");
 const fullChatHome = chatPanel.parentElement;
+const avatarInset = 12;
+let avatarPosition;
+let avatarDrag;
+let suppressAvatarClick = false;
 
-function setMiniChat(open, restoreFocus = false) {
+function clampPosition(value, size, viewport) {
+    return Math.max(avatarInset, Math.min(value, viewport - size - avatarInset));
+}
+
+function placeMiniChat() {
+    if (miniChat.hidden) return;
+    const avatar = miniToggle.getBoundingClientRect();
+    const { width, height } = miniChat.getBoundingClientRect();
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = document.documentElement.clientHeight;
+    const gap = 10;
+    const preferredLeft = avatar.left - width - gap;
+    const preferredRight = avatar.right + gap;
+    let left = avatar.right - width;
+    let top = avatar.top - height - gap;
+    if (preferredLeft >= avatarInset || preferredRight + width <= viewportWidth - avatarInset) {
+        left = preferredLeft >= avatarInset ? preferredLeft : preferredRight;
+        top = avatar.bottom - height;
+    } else if (top < avatarInset) {
+        top = avatar.bottom + gap;
+    }
+    miniChat.style.left = clampPosition(left, width, viewportWidth) + "px";
+    miniChat.style.top = clampPosition(top, height, viewportHeight) + "px";
+    miniChat.style.right = "auto";
+    miniChat.style.bottom = "auto";
+}
+
+function moveAvatar(x, y) {
+    avatarPosition = {
+        x: clampPosition(x, miniToggle.offsetWidth, document.documentElement.clientWidth),
+        y: clampPosition(y, miniToggle.offsetHeight, document.documentElement.clientHeight)
+    };
+    miniToggle.style.left = avatarPosition.x + "px";
+    miniToggle.style.top = avatarPosition.y + "px";
+    miniToggle.style.right = "auto";
+    miniToggle.style.bottom = "auto";
+    placeMiniChat();
+}
+
+function setMiniChat(open, restoreFocus = false, focusInput = true) {
     miniChat.hidden = !open;
-    miniToggle.hidden = open || location.hash === "#assistant";
+    miniToggle.hidden = location.hash === "#assistant";
     miniToggle.setAttribute("aria-expanded", String(open));
     if (open) {
         byId("mini-slot").append(chatPanel);
+        placeMiniChat();
         chat.scrollTop = chat.scrollHeight;
-        byId("prompt").focus();
+        if (focusInput) byId("prompt").focus();
     } else {
         fullChatHome.prepend(chatPanel);
         if (restoreFocus) miniToggle.focus();
     }
 }
 
-miniToggle.addEventListener("click", () => setMiniChat(true));
+miniToggle.addEventListener("click", event => {
+    if (suppressAvatarClick && event.detail !== 0) return;
+    setMiniChat(miniChat.hidden, !miniChat.hidden, event.pointerType !== "touch");
+});
+miniToggle.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    suppressAvatarClick = false;
+    const { left, top } = miniToggle.getBoundingClientRect();
+    avatarDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, left, top };
+    miniToggle.setPointerCapture(event.pointerId);
+});
+miniToggle.addEventListener("pointermove", event => {
+    if (avatarDrag?.id !== event.pointerId) return;
+    const dx = event.clientX - avatarDrag.x;
+    const dy = event.clientY - avatarDrag.y;
+    if (!suppressAvatarClick && Math.hypot(dx, dy) < 5) return;
+    suppressAvatarClick = true;
+    miniToggle.classList.add("is-dragging");
+    moveAvatar(avatarDrag.left + dx, avatarDrag.top + dy);
+});
+miniToggle.addEventListener("lostpointercapture", () => {
+    avatarDrag = undefined;
+    miniToggle.classList.remove("is-dragging");
+});
+const avatarDirections = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+miniToggle.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !miniChat.hidden) {
+        setMiniChat(false, true);
+        return;
+    }
+    if (!Object.hasOwn(avatarDirections, event.key)) return;
+    event.preventDefault();
+    const [dx, dy] = avatarDirections[event.key];
+    const { left, top } = miniToggle.getBoundingClientRect();
+    moveAvatar(left + dx * 20, top + dy * 20);
+});
+window.addEventListener("resize", () => {
+    if (avatarPosition && !miniToggle.hidden) moveAvatar(avatarPosition.x, avatarPosition.y);
+    else placeMiniChat();
+});
+new ResizeObserver(placeMiniChat).observe(miniChat);
 byId("mini-close").addEventListener("click", () => setMiniChat(false, true));
 miniChat.addEventListener("keydown", event => {
     if (event.key === "Escape") {
@@ -253,7 +337,10 @@ function showScreen() {
     byId("current-screen").textContent = screens[activeScreen];
     const openedFromMini = activeScreen === "assistant" && !miniChat.hidden;
     if (activeScreen === "assistant") setMiniChat(false);
-    else if (miniChat.hidden) miniToggle.hidden = false;
+    else if (miniChat.hidden) {
+        miniToggle.hidden = false;
+        if (avatarPosition) moveAvatar(avatarPosition.x, avatarPosition.y);
+    }
     if (openedFromMini) byId("prompt").focus();
     window.scrollTo(0, 0);
 }

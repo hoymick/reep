@@ -71,7 +71,11 @@
   </section>
 </main>
 </div>
-<button class="mini-launcher" id="mini-toggle" type="button" aria-expanded="false" aria-controls="mini-chat"><span aria-hidden="true">✦</span> Ask REEP</button>
+<button class="mini-launcher" id="mini-toggle" type="button" aria-label="REEP quick chat" aria-describedby="mini-hint" aria-expanded="false" aria-controls="mini-chat">
+  <span class="mini-face" aria-hidden="true"><span class="robot"><i></i><i></i></span><span class="spark">✦</span></span>
+  <span class="mini-label" aria-hidden="true">REEP</span>
+</button>
+<span id="mini-hint" class="sr-only">Tap to open chat. Drag or use the arrow keys to move REEP.</span>
 <section class="mini-chat" id="mini-chat" aria-label="Quick chat with REEP" hidden>
   <div class="mini-toolbar"><a href="#assistant">Open full chat</a><button class="quiet" id="mini-close" type="button">Close</button></div>
   <div id="mini-slot"></div>
