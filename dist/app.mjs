@@ -1,41 +1,18 @@
+import { mountSend } from "./send.mjs";
+import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountMarketTools } from "./markets.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
 import { formatBNB, rpc } from "./chain.mjs";
-import { AGENT_ID, BNB_RPC, balanceCall, answerQuestion, parseAmount, simulateSettlement } from "./flow.mjs";
+import { AGENT_ID, BNB_RPC, balanceCall, answerQuestion, parseAmount } from "./flow.mjs";
 
 const byId = id => document.getElementById(id);
-const storageKey = "reep.demo.requests.v1";
 const chat = byId("chat");
-const draft = byId("draft");
-const preview = byId("preview");
 const identity = byId("identity");
 const connect = byId("connect");
 const wallet = window.ethereum;
-let requests = [];
-let draftAmount = null;
-let paymentId = null;
 let accountRevision = 0;
-
-try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
-    if (Array.isArray(saved)) {
-        requests = saved.filter(item => item && typeof item.id === "string"
-            && typeof item.amount === "string" && parseAmount(item.amount + " BNB") !== null
-            && typeof item.paid === "boolean");
-    }
-} catch {
-    // Demo remains available with in-memory state when browser storage is unavailable.
-}
-
-function saveRequests() {
-    try {
-        localStorage.setItem(storageKey, JSON.stringify(requests));
-    } catch {
-        byId("request-count").textContent += " · This session only";
-    }
-}
 
 function element(tag, content, className) {
     const node = document.createElement(tag);
@@ -44,70 +21,11 @@ function element(tag, content, className) {
     return node;
 }
 
-function button(label, className, action) {
-    const node = element("button", label, className);
-    node.type = "button";
-    node.addEventListener("click", action);
-    return node;
-}
-
 function message(text, user = false) {
-    chat.append(element("p", text, user ? "message user" : "message"));
+    const node = element("p", text, user ? "message user" : "message");
+    chat.append(node);
     chat.scrollTop = chat.scrollHeight;
-}
-
-function renderRequests() {
-    const list = byId("requests");
-    list.replaceChildren();
-    const count = requests.length;
-    byId("overview-count").textContent = count;
-    byId("request-count").textContent = `${count} demo request${count === 1 ? "" : "s"}`;
-    if (!count) {
-        list.append(element("p", "Your requests will appear here after you confirm a draft.", "empty"));
-        return;
-    }
-    for (const request of requests) {
-        const details = element("div", "");
-        details.append(element("strong", request.amount + " BNB"), element("p", request.paid ? "Paid in demo" : "Awaiting demo payment"));
-        const row = element("div", "", "request");
-        row.append(details);
-        if (!request.paid) {
-            row.append(button("Preview payment", "secondary", () => {
-                paymentId = request.id;
-                byId("preview-description").textContent = `Review the ${request.amount} BNB demo payment before simulating settlement.`;
-                byId("payment-error").textContent = "";
-                byId("verified").checked = true;
-                preview.showModal();
-            }));
-        }
-        list.append(row);
-    }
-}
-
-function renderDraft() {
-    draft.hidden = draftAmount === null;
-    draft.replaceChildren();
-    if (draft.hidden) return;
-    const actions = element("div", "", "draft-actions");
-    actions.append(
-        button("Create demo request", "primary", () => {
-            requests.unshift({ id: crypto.randomUUID(), amount: draftAmount, paid: false });
-            draftAmount = null;
-            renderDraft();
-            renderRequests();
-            saveRequests();
-            message("Demo request created. Open Preview payment to try the Agent ID check.");
-        }),
-        button("Review on-chain", "secondary", () => {
-            byId("chain-amount").value = draftAmount;
-            location.hash = "onchain";
-        }),
-        button("Discard", "secondary", () => {
-            draftAmount = null;
-            renderDraft();
-        })
-    );
-    draft.append(element("strong", draftAmount + " BNB"), element("p", "Draft · Payment requires an Agent ID"), actions);
+    return node;
 }
 
 byId("chat-form").addEventListener("submit", event => {
@@ -122,43 +40,22 @@ byId("chat-form").addEventListener("submit", event => {
         message(answerQuestion(command));
         return;
     }
-    draftAmount = amount;
-    renderDraft();
-    message("Your draft is ready. Review the amount and confirm to create a demo request.");
-    if (!miniChat.hidden) {
-        const link = element("a", "Review payment draft", "message-link");
-        link.href = "#assistant";
-        chat.lastElementChild.append(link);
-        chat.scrollTop = chat.scrollHeight;
-    }
-});
-
-byId("example").addEventListener("click", () => {
-    byId("prompt").value = "Request 0.01 BNB";
-    byId("prompt").focus();
+    const reply = message(REEP_CONTRACT
+        ? `Drafted ${amount} BNB. Review the details before approving in your wallet.`
+        : `Drafted ${amount} BNB. Requests will be available after the verified mainnet contract is configured.`);
+    const link = element("a", REEP_CONTRACT ? "Review on-chain" : "View activation status", "message-link");
+    link.href = "#onchain";
+    link.addEventListener("click", () => {
+        byId("chain-amount").value = amount;
+        if (!miniChat.hidden) setMiniChat(false);
+    });
+    reply.append(link);
+    chat.scrollTop = chat.scrollHeight;
 });
 
 byId("clear").addEventListener("click", () => {
     chat.replaceChildren();
-    draftAmount = null;
-    renderDraft();
-    message("Ask me about REEP, Agent ID, or BNB Chain. You can also type “Request 0.01 BNB.”");
-});
-
-byId("pay").addEventListener("click", () => {
-    const index = requests.findIndex(request => request.id === paymentId);
-    if (index === -1) {
-        byId("payment-error").textContent = "This demo request is no longer available.";
-        return;
-    }
-    try {
-        requests[index] = simulateSettlement(requests[index], byId("verified").checked);
-        preview.close();
-        renderRequests();
-        saveRequests();
-    } catch (error) {
-        byId("payment-error").textContent = error.message;
-    }
+    message("Ask me about Agent ID, BNB Chain, or how to request a payment. For a draft, type “Request” followed by an amount in BNB.");
 });
 
 async function checkAccount(account) {
@@ -222,7 +119,6 @@ connect.addEventListener("click", async () => {
 });
 
 wallet?.on?.("accountsChanged", ([account]) => void checkAccount(account));
-renderRequests();
 byId("clear").click();
 
 const miniChat = byId("mini-chat");
@@ -343,11 +239,12 @@ const screens = {
     assistant: "Ask REEP",
     research: "Research",
     wallet: "Wallet",
-    walkthrough: "Walkthrough",
+    walkthrough: "Payment guide",
     onchain: "On-chain payments",
     watchlist: "Watchlist",
     markets: "Markets",
-    deploy: "Deploy REEP"
+    deploy: "Deploy REEP",
+    send: "Send assets"
 };
 function showScreen() {
     const route = location.hash.slice(1);
@@ -373,9 +270,6 @@ document.querySelector(".skip-link").addEventListener("click", event => {
 });
 window.addEventListener("hashchange", showScreen);
 showScreen();
-byId("overview-example").addEventListener("click", () => {
-    byId("prompt").value = "Request 0.01 BNB";
-});
 byId("wallet-connect").addEventListener("click", () => connect.click());
 byId("research-form").addEventListener("submit", event => {
     event.preventDefault();
@@ -402,8 +296,13 @@ appearance.addEventListener("change", () => {
 });
 applyAppearance();
 
+for (const tag of document.querySelectorAll("[data-payment-status]")) {
+    tag.textContent = REEP_CONTRACT ? "Mainnet" : "Awaiting activation";
+}
 mountOnchain();
 mountWatchlist();
 
 mountDeployment();
 mountMarketTools();
+
+mountSend();

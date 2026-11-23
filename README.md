@@ -1,12 +1,10 @@
 # REEP
 
-REEP is a BNB Chain payments workspace. The first version previews an Agent ID–gated, native BNB payment request.
+REEP is a BNB Chain payments workspace. It uses Agent ID to gate native BNB payment requests on BNB Smart Chain mainnet.
 
 ## Run the website
 
-Serve `dist/` over localhost or HTTPS. From Overview, open Ask REEP, enter `Request 0.01 BNB`, create the demo request, and preview the payment. Toggle Agent ID eligibility in the preview to exercise both outcomes. The chat uses command parsing. Demo requests are local to the browser.
-
-The wallet button requests access to a browser wallet address and uses BNB Chain's public RPC for a read-only Agent ID balance check. Live Agentic Wallet compatibility needs verification. Demo payments never send transactions.
+Serve `dist/` over localhost or HTTPS. Open Ask REEP to draft a payment request or use On-chain payments to look up an existing request. The wallet screen reads the connected wallet’s BNB balance and Agent ID using the mainnet RPC. Transaction controls require the verified mainnet contract to be configured.
 
 ## Contract
 
@@ -30,9 +28,9 @@ The browser path uses the injected wallet. For external Agentic Wallets, REEP ca
 | --- | --- |
 | Workspace, appearance, draggable companion, clear chat | Available. Chat is rule-based and drafts commands locally. Model inference, image input and Porti's embedded tools remain to be implemented. |
 | Wallet and identity | Browser wallet connection, native BNB balance and read-only Agent ID. Wallet-authenticated profiles, roles and X linking remain to be implemented. |
-| Payments and receipts | Mainnet review, shareable request lookup, wallet confirmation handoff and receipt matching implemented. Mainnet contract deployment, verification and real wallet acceptance are pending. Demo remains available. |
+| Payments and receipts | Mainnet review, shareable request lookup, wallet confirmation handoff and receipt matching implemented. Mainnet contract deployment, verification and real wallet acceptance are pending. |
 | Watchlist and research | Local watches, BscScan links, GeckoTerminal pool search and hourly charts, and limited contract evidence. Indexed activity, comprehensive risk indicators and recurring alerts remain to be implemented. |
-| Other transaction workflows | Direct wallet transfers, swaps, cross-chain delivery, staking and onramp need BNB-compatible providers, separate reviews and settlement verification. |
+| Other transaction workflows | Direct BNB and token transfers have wallet review and receipt checks on mainnet. Funded browser acceptance is pending. Swaps, cross-chain delivery, staking and onramp still need provider integrations. |
 | Apps and social | BscScan and Agent ID resource links. App adapters and pins, private friends, groups and media need implementation and deployment. |
 | Care and Phone Pocket | Need BNB-specific contracts and acceptance flows. Any phone flow must preserve user confirmation for each asset action. |
 | Porti-specific key storage | REEP needs a wallet-owned equivalent that does not collect private keys or pairing credentials. |

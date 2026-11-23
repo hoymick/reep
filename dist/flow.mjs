@@ -15,12 +15,6 @@ export function balanceCall(account) {
     return `0x70a08231${account.slice(2).toLowerCase().padStart(64, "0")}`;
 }
 
-export function simulateSettlement(request, hasAgentId) {
-    if (request.paid) throw new Error("This request is already paid.");
-    if (!hasAgentId) throw new Error("Payment blocked. The payer needs an Agent ID.");
-    return { ...request, paid: true };
-}
-
 export function answerQuestion(command) {
     const question = command.toLowerCase();
     if (/agent\s*id|\.ai\b/.test(question)) {
@@ -32,14 +26,14 @@ export function answerQuestion(command) {
     if (/wallet|connect/.test(question)) {
         return "Open Wallet and select Connect wallet. REEP can check the connected address for Agent ID without requesting a payment or transaction signature.";
     }
-    if (/payment|pay\b|request|demo|walkthrough/.test(question)) {
-        return "Try “Request 0.01 BNB.” Review the draft, create the demo request, then select Preview payment. All payments in this demo are simulated.";
+    if (/payment|pay\b|request|walkthrough/.test(question)) {
+        return "Enter “Request” followed by an amount in BNB. Review the draft and approve the request in your wallet after mainnet payments are activated.";
     }
     if (/bnb|binance|chain/.test(question)) {
-        return "BNB is the native token used for fees on BNB Smart Chain. REEP currently lets you draft and simulate payment requests denominated in BNB.";
+        return "BNB is the native token used for fees on BNB Smart Chain. REEP currently lets you draft payment requests denominated in BNB.";
     }
     if (/reep|help|^h(?:i|ello)\b/.test(question)) {
-        return "REEP helps you draft BNB payment requests and check Agent ID. You can ask me how to claim an Agent ID, connect your wallet, or try a demo payment.";
+        return "REEP helps you draft BNB payment requests and check Agent ID. You can ask me how to claim an Agent ID, connect your wallet, or draft a payment request.";
     }
-    return "I can answer questions about REEP, Agent ID, wallet connection, or demo payments. Try “What is Agent ID?”";
+    return "I can answer questions about REEP, Agent ID, wallet connection, or payment requests. Try “What is Agent ID?”";
 }
