@@ -64,8 +64,14 @@ function render() {
     if (!dialog?.open || connecting) return;
     const list = document.getElementById("wallet-options");
     list.replaceChildren();
-    document.getElementById("wallet-none").hidden = Boolean(providers.size);
+    const options = new Map();
     for (const entry of providers.values()) {
+        const key = entry.name.toLowerCase();
+        const existing = options.get(key);
+        if (!existing || (!existing.announced && entry.announced)) options.set(key,entry);
+    }
+    document.getElementById("wallet-none").hidden = Boolean(options.size);
+    for (const entry of options.values()) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "secondary";
