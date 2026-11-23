@@ -1,3 +1,4 @@
+import { mountAppCatalog } from "./apps.mjs";
 import { mountSend } from "./send.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
@@ -244,11 +245,11 @@ const screens = {
     watchlist: "Watchlist",
     markets: "Markets",
     deploy: "Deploy REEP",
-    send: "Send assets"
+    send: "Send or swap"
 };
 function showScreen() {
     const route = location.hash.slice(1);
-    const activeScreen = route.startsWith("request-") ? "onchain" : Object.hasOwn(screens, route) ? route : "overview";
+    const activeScreen = route === "swap" ? "send" : route.startsWith("request-") ? "onchain" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
     for (const link of document.querySelectorAll("[data-screen]")) {
         if (link.dataset.screen === activeScreen) link.setAttribute("aria-current", "page");
@@ -306,3 +307,5 @@ mountDeployment();
 mountMarketTools();
 
 mountSend();
+
+mountAppCatalog();

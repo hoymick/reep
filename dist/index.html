@@ -65,10 +65,13 @@
 
     <section id="apps" data-view hidden>
       <div class="section-heading"><h1>REEP Apps</h1><p>Apps and tools for exploring BNB Chain.</p></div>
-      <div class="resource-grid">
-        <article class="panel resource"><span class="card-icon scan-icon" aria-hidden="true"></span><h2>BscScan</h2><p>Explore transactions, blocks, and contract source.</p><a class="secondary" href="https://bscscan.com/" target="_blank" rel="noopener noreferrer">Open BscScan</a></article>
-        <article class="panel resource"><span class="card-icon" aria-hidden="true">✦</span><h2>Agent ID</h2><p>Learn how to claim an Agent ID from Binance Wallet.</p><a class="secondary" href="https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf" target="_blank" rel="noopener noreferrer">Read the Agent ID guide</a></article>
+      <div class="app-filters">
+        <label for="app-search">Search apps</label>
+        <input id="app-search" type="search" placeholder="Markets, staking, explorer…" maxlength="80">
+        <label class="app-pin-filter"><input id="app-pinned-only" type="checkbox"> Pinned only</label>
       </div>
+      <div id="app-catalog" class="resource-grid"></div>
+      <p id="app-status" class="chain-status" role="status"></p>
     </section>
     <section id="markets" data-view hidden>
       <div class="section-heading"><h1>Markets</h1><p>Explore BNB Chain pools and look up markets by token contract address.</p></div>
@@ -123,27 +126,35 @@
       <div class="panel resource identity"><span class="card-icon" aria-hidden="true">✦</span><div><h2>Agent ID</h2><p id="identity" role="status">Connect a wallet to check its Agent ID on BNB Chain.</p><p id="connected-balance" class="numeric" hidden></p><button id="wallet-connect" class="secondary">Connect wallet</button> <a class="secondary" href="#send">Send BNB or tokens</a></div></div>
     </section>
     <section id="send" data-view hidden>
-      <div class="section-heading"><h1>Send assets</h1><p>Review a direct transfer on BNB Smart Chain mainnet.</p></div>
+      <div class="section-heading"><h1>Send or swap</h1><p>Review transfers and BNB-to-token swaps on BNB Smart Chain mainnet.</p></div>
       <div class="resource-grid">
         <form id="send-form" class="panel resource">
-          <h2>Prepare a transfer</h2>
+          <h2>Prepare a transaction</h2>
           <label for="send-kind">Asset</label>
-          <select id="send-kind"><option value="native">BNB</option><option value="token">Custom token</option></select>
+          <select id="send-kind"><option value="native">BNB</option><option value="token">Custom token transfer</option><option value="swap">Swap BNB to token</option></select>
           <div id="send-token-field" class="chain-fields" hidden>
             <label for="send-token">Token contract address</label>
             <input class="numeric" id="send-token" placeholder="0x…" maxlength="42">
           </div>
-          <label for="send-recipient">Recipient address</label>
-          <input class="numeric" id="send-recipient" placeholder="0x…" maxlength="42" required>
+          <div id="send-recipient-field" class="chain-fields">
+            <label for="send-recipient">Recipient address</label>
+            <input class="numeric" id="send-recipient" placeholder="0x…" maxlength="42" required>
+          </div>
+          <div id="send-slippage-field" class="chain-fields" hidden>
+            <label for="send-slippage">Maximum slippage</label>
+            <select id="send-slippage"><option value="50">0.5%</option><option value="100">1%</option><option value="200">2%</option></select>
+            <p>Trading carries risk. Quotes can change. This route checks a single PancakeSwap V2 pool and may not support tokens with transfer fees.</p>
+          </div>
           <label for="send-amount">Amount</label>
           <input class="numeric" id="send-amount" inputmode="decimal" maxlength="95" required>
           <button class="primary" id="send-prepare">Review transfer</button>
+          <button class="secondary" id="send-quote" type="button" hidden>Get current quote</button>
           <p>Direct transfers are separate from Agent ID payment requests. Verify the recipient and any custom token contract.</p>
         </form>
         <section id="send-review" class="panel resource chain-result" hidden>
-          <h2>Transfer review</h2>
+          <h2>Transaction review</h2>
           <dl id="send-details"></dl>
-          <button class="primary" id="send-confirm" type="button">Review transfer in wallet</button>
+          <button class="primary" id="send-confirm" type="button">Review transaction in wallet</button>
         </section>
       </div>
       <section id="send-receipt" class="panel resource chain-result" hidden>

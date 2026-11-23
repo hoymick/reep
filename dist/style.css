@@ -444,3 +444,6 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #send .chain-result { margin-top: 0; }
 #send-receipt { margin-top: 1rem !important; }
 #send-explorer { text-decoration: underline; }
+.app-filters { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin-block: .65rem 1rem; }
+.app-filters input[type="search"] { width: min(19rem,100%); }
+.app-pin-filter { display: inline-flex; align-items: center; gap: .35rem; }
