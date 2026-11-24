@@ -1,3 +1,4 @@
+import { addAgenticPreview, agenticAddress, agenticPreviewCommand } from "./agentic.mjs";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
 import { MAINNET, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, requestId, toWei } from "./chain.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
@@ -6,6 +7,12 @@ export function mountOnchain() {
     const el = id => document.getElementById("chain-" + id);
     const report = message => { el("status").textContent = message; };
     const contract = REEP_CONTRACT;
+    const sender = el("sender");
+    sender.value = agenticAddress();
+    sender.labels[0].textContent = "Wallet address for this action";
+    el("connect").textContent = "Use browser wallet instead";
+    addEventListener("reep-agentic-address", () => { sender.value = agenticAddress(); });
+    const agenticPreview = addAgenticPreview(el("copy").parentElement);
     const controls = [...el("workspace").querySelectorAll("button")];
     el("sender").required = false;
     el("create").querySelector("button[type=submit], button:not([type])").textContent = "Create request";
@@ -86,19 +93,16 @@ export function mountOnchain() {
     }
 
     async function startAction(kind, data) {
-        const sender = el("sender");
-        let provider = selectedProvider();
-        if (!sender.value.trim()) {
-            const session = await walletForReview();
-            sender.value = session.account;
-            provider = session.provider;
-        }
+        const provider = selectedProvider();
+        if (!sender.value.trim()) throw Error("Enter your Agentic Wallet address or choose a browser wallet.");
         if (!sender.reportValidity()) throw Error("Enter a valid wallet address.");
 
         const accounts = kind !== "cancel" && provider
             ? await provider.request({method: "eth_accounts"}) : [];
         const direct = accounts?.[0]?.toLowerCase() === sender.value.trim().toLowerCase();
         await showReview(kind, data);
+        el("approve").hidden = !direct && !provider;
+        agenticPreview.details.open = !direct;
         if (direct) await submitToWallet(provider);
     }
 
@@ -110,6 +114,7 @@ export function mountOnchain() {
         const from = el("sender").value.trim();
         review = await prepareAction({contract, from, kind, ...data});
         transactionJson.value = JSON.stringify({chainId: 56, ...review.transaction});
+        agenticPreview.command.value = agenticPreviewCommand(review.transaction);
         manualCopy.open = false;
         submittedHash = undefined;
         confirmedHash = undefined;
@@ -247,7 +252,7 @@ export function mountOnchain() {
 
     if (contract) {
         el("workspace").hidden = false;
-        el("deployment").textContent = "Confirm once in your connected wallet. REEP checks the receipt automatically. BNB gas fees apply.";
+        el("deployment").textContent = "Use your Agentic Wallet address to prepare a request or payment. Sign through Binance, then check the receipt.";
         addEventListener("hashchange", openSharedRequest);
         openSharedRequest();
     }
