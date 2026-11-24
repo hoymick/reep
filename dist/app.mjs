@@ -127,6 +127,46 @@ const validAddress = /^0x[0-9a-f]{40}$/i;
 const namedRecipient = /^[a-z0-9]{3,15}\.ai$/i;
 let choices;
 let guided;
+let modelHistory = [];
+let modelRequest;
+const aiNote = element("p", "General questions use Cloudflare AI. Wallet actions open a separate review.", "chat-ai-note");
+byId("chat-form").after(aiNote);
+
+async function askModel(command) {
+    if (modelRequest) {
+        modelRequest.controller.abort();
+        modelRequest.reply.textContent = "Previous answer cancelled.";
+    }
+    const reply = message("Thinking…");
+    const controller = new AbortController();
+    const active = {controller,reply};
+    modelRequest = active;
+    try {
+        const response = await fetch("/api/ask", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({prompt:command,history:modelHistory}),
+            signal:AbortSignal.any([controller.signal,AbortSignal.timeout(24000)])
+        });
+        const result = await response.json();
+        if (modelRequest !== active || !reply.isConnected) return;
+        if (!response.ok || typeof result.answer !== "string" || !result.answer.trim()) {
+            throw Error(typeof result.error === "string" ? result.error : "AI answers are unavailable.");
+        }
+        reply.textContent = result.answer;
+        modelHistory = [...modelHistory,{role:"user",content:command},
+            {role:"assistant",content:result.answer.slice(0,850)}].slice(-6);
+    } catch (error) {
+        if (modelRequest === active && reply.isConnected) {
+            const fallback = answerQuestion(command);
+            const reason = error.message?.includes("model") || error.message?.includes("allocation")
+                ? error.message : "AI answers are temporarily unavailable.";
+            reply.textContent = reason + " " + fallback;
+        }
+    } finally {
+        if (modelRequest === active) modelRequest = undefined;
+        if (chat.lastElementChild === reply) chat.scrollTop = chat.scrollHeight;
+    }
+}
 
 function clearChoices() {
     choices?.remove();
@@ -312,7 +352,7 @@ byId("chat-form").addEventListener("submit", event => {
         void replyToAddress(command);
         return;
     }
-    message(answerQuestion(command));
+    void askModel(command);
 });
 
 promptInput.addEventListener("paste", event => {
@@ -326,6 +366,9 @@ promptInput.addEventListener("paste", event => {
 
 byId("clear").addEventListener("click", () => {
     clearChoices();
+    modelRequest?.controller.abort();
+    modelRequest = undefined;
+    modelHistory = [];
     chat.replaceChildren();
     showChatMenu(false, "Hey, I’m REEP. What would you like to do?");
 });
