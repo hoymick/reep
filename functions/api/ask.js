@@ -1,4 +1,4 @@
-const model = "@cf/meta/llama-3.1-8b-instruct";
+const model = "@cf/ibm-granite/granite-4.0-h-micro";
 const system = [
     "You are REEP, a friendly assistant for BNB Smart Chain. Give concise explanations and ask a useful follow-up if needed.",
     "Explain REEP features or general blockchain concepts. You have no live prices, balances or external tools.",
@@ -47,8 +47,9 @@ export async function onRequestPost({request, env}) {
         if (!quota) return reply(429,{error:"REEP’s daily AI allocation is used up. The interactive action buttons are still available."});
         const result = await env.AI.run(model, {messages:[{role:"system",content:system},...prior,{role:"user",content:prompt}],
             max_tokens:230, temperature:0.4, stream:false});
-        if (typeof result?.response !== "string" || !result.response.trim()) return reply(502,{error:"The model did not return an answer."});
-        return reply(200,{answer:result.response.trim().slice(0,1500)});
+        const answer = result?.response ?? result?.choices?.[0]?.message?.content;
+        if (typeof answer !== "string" || !answer.trim()) return reply(502,{error:"The model did not return an answer."});
+        return reply(200,{answer:answer.trim().slice(0,1500)});
     } catch {
         return reply(503,{error:"Model answers are temporarily unavailable. The interactive action buttons still work."});
     }
