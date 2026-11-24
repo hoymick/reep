@@ -461,3 +461,5 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #wallet .secondary { margin-block-start: .5rem; }
 
 #connected-wallet { overflow-wrap: anywhere; font-weight: 700; }
+
+.chat-ai-note { margin: .35rem 0 0; font-size: .78rem; color: var(--muted, var(--text)); }
