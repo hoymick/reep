@@ -7,7 +7,7 @@ import { mountMarketTools } from "./markets.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
 import { MAINNET, formatBNB, rpc } from "./chain.mjs";
-import { AGENT_ID, BNB_RPC, balanceCall, answerQuestion, parseAmount } from "./flow.mjs";
+import { AGENT_ID, BNB_RPC, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment } from "./flow.mjs";
 
 const byId = id => document.getElementById(id);
 const chat = byId("chat");
@@ -31,6 +31,86 @@ function message(text, user = false) {
     return node;
 }
 
+function actionLink(reply, label, hash, fill = () => {}) {
+    const link = element("a", label, "message-link");
+    link.href = hash;
+    link.addEventListener("click", event => {
+        if (fill() === false) {
+            event.preventDefault();
+            return;
+        }
+        if (!miniChat.hidden) setMiniChat(false);
+    });
+    reply.append(link);
+    chat.scrollTop = chat.scrollHeight;
+}
+
+function openSendDraft(kind, amount, recipient, token = "") {
+    byId("send-kind").value = kind;
+    byId("send-amount").value = amount;
+    byId("send-recipient").value = recipient;
+    byId("send-token").value = token;
+    byId("send-form").dispatchEvent(new Event("reep-action-draft"));
+}
+
+async function answerAction({kind, args}) {
+    const [first, second, third] = args;
+    if (kind === "named-send") {
+        const reply = message("Checking the payment recipient and current BNB/USD price…");
+        try {
+            const draft = await draftNamedPayment(first, second, rpc);
+            if (!reply.isConnected) return;
+            const expires = Date.now() + 60000;
+            reply.textContent = `Send ${draft.amount} BNB (about ${first} USD) to ${draft.name}, ${draft.recipient}. Price used: ${draft.price} USD per BNB from GeckoTerminal. Network fees are separate.`;
+            actionLink(reply, "Review transfer", "#send", () => {
+                if (Date.now() > expires) {
+                    reply.textContent = "This USD estimate expired. Repeat the command for a fresh quote.";
+                    return false;
+                }
+                openSendDraft("native", draft.amount, draft.recipient);
+            });
+        } catch (error) {
+            reply.textContent = error.message || "The payment draft could not be prepared.";
+        }
+        return;
+    }
+    if (kind === "pay") {
+        actionLink(message("Open request #" + first + " to check the recipient and exact amount."), "Open payment request", "#request-" + first);
+        return;
+    }
+    if (["native","token","swap","sell","stake","unstake","claim"].includes(kind)) {
+        const swap = kind === "swap" || kind === "sell";
+        const amount = kind === "claim" ? "" : first;
+        const recipient = kind === "claim" ? first : kind === "token" ? third : swap ? "" : second;
+        const label = {native:"Review transfer",token:"Review token transfer",swap:"Review swap",sell:"Review swap",
+            stake:"Review staking",unstake:"Review unstake",claim:"Review claim"}[kind];
+        actionLink(message("I prepared a draft. Check the details on BNB Smart Chain before approving in your wallet."), label,
+            "#send", () => openSendDraft(kind, amount, recipient, kind === "token" || swap ? second : ""));
+        return;
+    }
+    if (kind.startsWith("watch-")) {
+        actionLink(message("I filled in the watchlist address. Save it to track changes on this device."), "Open watchlist", "#watchlist", () => {
+            byId("watch-kind").value = kind.slice(6);
+            byId("watch-address").value = first;
+        });
+        return;
+    }
+    const actions = {
+        research:["Open token research","#research","contract-address","research-checks"],
+        chart:["Open token pools","#markets","market-address","market-search"],
+        markets:["Open markets","#markets"],
+        apps:["Open REEP Apps","#apps"],
+        wallet:["Open wallet","#wallet"]
+    };
+    const [label, hash, field, control] = actions[kind];
+    actionLink(message(label + " to continue."), label, hash, () => {
+        if (!field) return;
+        byId(field).value = first;
+        if (kind === "chart") byId(control).requestSubmit();
+        else byId(control).click();
+    });
+}
+
 byId("chat-form").addEventListener("submit", event => {
     event.preventDefault();
     const input = byId("prompt");
@@ -40,7 +120,9 @@ byId("chat-form").addEventListener("submit", event => {
     input.value = "";
     const amount = parseAmount(command);
     if (!amount) {
-        message(answerQuestion(command));
+        const action = parseAction(command);
+        if (action) void answerAction(action);
+        else message(answerQuestion(command));
         return;
     }
     const reply = message(REEP_CONTRACT
@@ -58,7 +140,7 @@ byId("chat-form").addEventListener("submit", event => {
 
 byId("clear").addEventListener("click", () => {
     chat.replaceChildren();
-    message("Ask me about Agent ID, BNB Chain, or how to request a payment. For a draft, type “Request” followed by an amount in BNB.");
+    message("Ask me to request, pay, send, swap, stake, or research a token. Type “Help” for examples.");
 });
 
 async function checkAccount(account) {
