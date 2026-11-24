@@ -18,6 +18,12 @@ Payment requests, transfers, swaps, delegation, unstaking, and claims can prepar
 
 Open [Cross-chain delivery](https://reep-axm.pages.dev/#bridge) to get a NEAR Intents quote for BNB to native ETH on Base, Arbitrum One, or Ethereum. REEP binds the quote to the exact source, destination, refund address and amount. A read-only mainnet BNB-to-Base quote and simulated validation passed. Funded deposit and destination settlement remain to be verified.
 
+## Model-backed chat
+
+Ask REEP and the mini chat use IBM Granite through Cloudflare Workers AI for general questions. Existing interactive guides, wallet address checks, action drafts, and approvals use REEP’s deterministic workflows. The assistant cannot sign or submit anything.
+
+The production Pages project uses the `AI` binding and a dedicated D1 database named `reep-data`, bound as `REEP_DB`. Apply `migrations/0001_ai_usage.sql` before running the endpoint in a new environment. The endpoint allows 100 model requests per UTC day across the deployment and stores only daily usage counts. Chat context stays in the open page and is cleared with Clear chat.
+
 ## Run the website
 
 Serve `dist/` over localhost or HTTPS. Open Ask REEP to draft a payment request or use On-chain payments to look up an existing request. The wallet screen reads the connected wallet’s BNB balance and Agent ID using the mainnet RPC. The live site uses the verified mainnet deployment.
@@ -40,7 +46,7 @@ Create request and Pay each open one transaction approval when the connected bro
 
 | Area | REEP status |
 | --- | --- |
-| Workspace, appearance, draggable companion, clear chat | Available. Ask REEP and mini chat prepare wallet-owned drafts for payments, transfers, swaps, staking exits, research, and watches. Explicit USD-priced BNB payment commands can resolve a .ai recipient in the BNB mainnet registry and show the rounded BNB amount before wallet review. General model inference and image input remain pending. |
+| Workspace, appearance, draggable companion, clear chat | Available. Ask REEP and mini chat prepare wallet-owned drafts for payments, transfers, swaps, staking exits, research, and watches. Explicit USD-priced BNB payment commands can resolve a .ai recipient in the BNB mainnet registry and show the rounded BNB amount before wallet review. Model-backed text answers are live. Image input remains pending. |
 | Wallet and identity | Public Agentic Wallet address selection and on-chain Agent ID checks work independently of browser-wallet connection. Wallet-authenticated profiles, roles and X linking remain to be implemented. |
 | Payments and receipts | Mainnet deployment and verified source are live. An Agentic Wallet creation and payment were confirmed on-chain. Connected browser wallet approval and automatic receipt checks were tested with a simulated provider. |
 | Watchlist and research | Local watches record observed native BNB balance and token supply changes, with optional minute-by-minute checks while REEP is visible. GeckoTerminal pool search, a 24h gainers view for returned trending pools, and hourly EMA 20/50, RSI 14 and prior 20-candle range are available. Indexed activity, comprehensive risk screening and background alert delivery remain pending. |
