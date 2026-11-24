@@ -10,6 +10,14 @@ REEP is a BNB Chain payments workspace. It uses Agent ID to gate native BNB paym
 
 Two distinct Agent ID wallets created and paid Request #1 for 0.0000001 BNB on BNB Smart Chain mainnet (chain ID 56). The payment emitted `RequestPaid` and the request records the payer on-chain.
 
+## Use an Agentic Wallet
+
+Open [Wallet](https://reep-axm.pages.dev/#wallet) and enter your public Binance Agentic Wallet address. REEP checks Agent ID on BNB Smart Chain and remembers the address on this device. This address selection does not grant signing permission.
+
+Payment requests, transfers, swaps, delegation, unstaking, and claims can prepare an unsigned Binance CLI preview. Review each action in your own paired Binance CLI, authorize it yourself, then paste its transaction hash into REEP to verify the receipt. Browser-wallet signing remains available for compatible wallets.
+
+Open [Cross-chain delivery](https://reep-axm.pages.dev/#bridge) to get a NEAR Intents quote for BNB to native ETH on Base, Arbitrum One, or Ethereum. REEP binds the quote to the exact source, destination, refund address and amount. A read-only mainnet BNB-to-Base quote and simulated validation passed. Funded deposit and destination settlement remain to be verified.
+
 ## Run the website
 
 Serve `dist/` over localhost or HTTPS. Open Ask REEP to draft a payment request or use On-chain payments to look up an existing request. The wallet screen reads the connected wallet’s BNB balance and Agent ID using the mainnet RPC. The live site uses the verified mainnet deployment.
@@ -33,10 +41,10 @@ Create request and Pay each open one transaction approval when the connected bro
 | Area | REEP status |
 | --- | --- |
 | Workspace, appearance, draggable companion, clear chat | Available. Ask REEP and mini chat prepare wallet-owned drafts for payments, transfers, swaps, staking exits, research, and watches. Explicit USD-priced BNB payment commands can resolve a .ai recipient in the BNB mainnet registry and show the rounded BNB amount before wallet review. General model inference and image input remain pending. |
-| Wallet and identity | Browser wallet connection, native BNB balance and read-only Agent ID. Wallet-authenticated profiles, roles and X linking remain to be implemented. |
+| Wallet and identity | Public Agentic Wallet address selection and on-chain Agent ID checks work independently of browser-wallet connection. Wallet-authenticated profiles, roles and X linking remain to be implemented. |
 | Payments and receipts | Mainnet deployment and verified source are live. An Agentic Wallet creation and payment were confirmed on-chain. Connected browser wallet approval and automatic receipt checks were tested with a simulated provider. |
 | Watchlist and research | Local watches record observed native BNB balance and token supply changes, with optional minute-by-minute checks while REEP is visible. GeckoTerminal pool search, a 24h gainers view for returned trending pools, and hourly EMA 20/50, RSI 14 and prior 20-candle range are available. Indexed activity, comprehensive risk screening and background alert delivery remain pending. |
-| Other transaction workflows | Direct BNB and token transfers have wallet review and receipt checks on mainnet. Funded browser acceptance is pending. PancakeSwap V2 supports BNB-to-token and token-to-BNB reviews, comparing direct and two-pool quotes through Binance-Peg USDT when available. Token-to-BNB uses a separate, exact-amount router approval when allowance is insufficient. Read-only mainnet quotes and simulated approval and receipt tests passed. Funded swap acceptance, cross-chain delivery and onramp remain pending. Native StakeHub delegation, unstaking, and claims use explicit wallet reviews and check matching on-chain receipt events. Funded staking and exit acceptance remain pending. |
+| Other transaction workflows | Direct BNB and token transfers have wallet review and receipt checks on mainnet. Funded browser acceptance is pending. PancakeSwap V2 supports BNB-to-token and token-to-BNB reviews, comparing direct and two-pool quotes through Binance-Peg USDT when available. Token-to-BNB uses a separate, exact-amount router approval when allowance is insufficient. Read-only mainnet quotes and simulated approval and receipt tests passed. Funded swap acceptance and onramp remain pending. Cross-chain delivery has a bounded NEAR Intents integration and a verified read-only quote. Native StakeHub delegation, unstaking, and claims use explicit wallet reviews and check matching on-chain receipt events. Funded staking and exit acceptance remain pending. |
 | Apps and social | Searchable app catalog, local pins, REEP tools and native delegation and an official BNB staking exit handoff. Further read-only adapters, private friends, groups and media remain pending. |
 | Care and Phone Pocket | Need BNB-specific contracts and acceptance flows. Any phone flow must preserve user confirmation for each asset action. |
 | Porti-specific key storage | REEP needs a wallet-owned equivalent that does not collect private keys or pairing credentials. |
