@@ -4,6 +4,7 @@ const STAKE_HUB = "0x0000000000000000000000000000000000002002";
 const delegatedTopic = "0x24d7bda8602b916d64417f0dbfe2e2e88ec9b1157bd9f596dfdb91ba26624e04";
 const ROUTER = "0x10ed43c718714eb63d5aa57b78b54704e256024e";
 const WBNB = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c";
+const BSC_USDT = "0x55d398326f99059ff775485246999027b3197955";
 const transferTopic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const uintWord = value => BigInt(value).toString(16).padStart(64, "0");
 const asQuantity = value => "0x" + BigInt(value).toString(16);
@@ -40,17 +41,29 @@ export async function quoteSwap({amount, token, slippage}, read = rpc) {
     if (token === WBNB) throw Error("Use a pool token other than WBNB.");
     if (![50,100,200].includes(slippage)) throw Error("Choose a supported slippage limit.");
     const input = tokenUnits(amount,18);
-    const path = uintWord(2) + uintWord(WBNB) + uintWord(token);
-    const [result, decimals] = await Promise.all([
-        read("eth_call", [{to:ROUTER,data:"0xd06ca61f" + uintWord(input) + uintWord(64) + path},"latest"]),
-        tokenDecimals(token,read)
+    const routes = [[WBNB, token]];
+    if (token !== BSC_USDT) routes.push([WBNB, BSC_USDT, token]);
+    const [decimals, candidates] = await Promise.all([
+        tokenDecimals(token,read),
+        Promise.allSettled(routes.map(async route => {
+            const path = uintWord(route.length) + route.map(uintWord).join("");
+            const result = await read("eth_call", [{to:ROUTER,data:"0xd06ca61f" + uintWord(input) + uintWord(64) + path},"latest"]);
+            if (typeof result !== "string" || !/^0x[0-9a-f]+$/i.test(result) || result.length !== 2 + 64 * (2 + route.length)) {
+                throw Error("Invalid PancakeSwap V2 quote response.");
+            }
+            const [offset, length, first, ...amounts] = result.slice(2).match(/.{64}/g).map(value => BigInt("0x"+value));
+            if (offset !== 32n || length !== BigInt(route.length) || first !== input || amounts.some(value => value <= 0n)) {
+                throw Error("Invalid PancakeSwap V2 route amounts.");
+            }
+            return {route, path, output: amounts.at(-1)};
+        }))
     ]);
-    const words = /^0x[0-9a-f]{256}$/i.test(result ?? "") ? result.slice(2).match(/.{64}/g).map(value=>BigInt("0x"+value)) : [];
-    if (words[0] !== 32n || words[1] !== 2n || words[2] !== input || words[3] <= 0n) throw Error("A direct PancakeSwap V2 quote is unavailable.");
-    const output = words[3];
+    const available = candidates.filter(candidate => candidate.status === "fulfilled").map(candidate => candidate.value);
+    if (!available.length) throw Error("No PancakeSwap V2 quote is available on the checked routes.");
+    const {route, path, output} = available.reduce((best, quote) => quote.output > best.output ? quote : best);
     const minimum = output * BigInt(10000-slippage) / 10000n;
     if (minimum <= 0n) throw Error("The minimum output would be zero. Change the amount.");
-    return {token,path,input,minimum,quoted:formatUnits(output,decimals),minOutput:formatUnits(minimum,decimals)};
+    return {token,path,route,input,minimum,quoted:formatUnits(output,decimals),minOutput:formatUnits(minimum,decimals)};
 }
 
 export async function prepareSwap({from, amount, token, slippage}, read = rpc) {
@@ -60,7 +73,7 @@ export async function prepareSwap({from, amount, token, slippage}, read = rpc) {
     const data = "0x7ff36ab5" + uintWord(quote.minimum) + uintWord(128) + uintWord(from) + uintWord(expiry) + quote.path;
     const transaction = {from,to:ROUTER,data,value:asQuantity(quote.input)};
     const gas = await read("eth_estimateGas",[transaction]);
-    return {transaction,recipient:from,amount,token:quote.token,gas,expiry,slippage,
+    return {transaction,recipient:from,amount,token:quote.token,gas,expiry,slippage,route:quote.route,
         minimum:quote.minimum.toString(),quoted:quote.quoted,minOutput:quote.minOutput};
 }
 
@@ -141,6 +154,8 @@ export async function confirmTransfer(review, hash, read = rpc) {
 
 export function mountSend() {
     const el = id => document.getElementById("send-" + id);
+    const swapNotice = [...el("form").querySelectorAll("p")].find(item => item.textContent.includes("single PancakeSwap V2 pool"));
+    if (swapNotice) swapNotice.textContent = "Trading carries risk. REEP compares direct and eligible two-pool PancakeSwap V2 quotes by token output. Gas can differ by route. Tokens with transfer fees may be unsupported.";
     const storageKey = "reep.transfer.pending.v1";
     const report = message => { el("status").textContent = message; };
     let review;
@@ -201,7 +216,7 @@ export function mountSend() {
             Contract:review.transaction.to, "Amount staked":review.amount+" BNB", "Delegate voting power":"No",
             "Estimated gas units":BigInt(review.gas).toString()
         } : review.minimum !== undefined ? {
-            Network:"BNB Smart Chain mainnet", Route:"PancakeSwap V2 direct pool", Router:review.transaction.to,
+            Network:"BNB Smart Chain mainnet", Route:review.route?.length === 3 ? "PancakeSwap V2 via Binance-Peg USDT" : "PancakeSwap V2 direct pool", Router:review.transaction.to,
             Recipient:review.recipient, "Input BNB":review.amount, "Output token":review.token,
             "Quoted output":review.quoted, "Minimum received":review.minOutput, "Slippage limit":(review.slippage/100)+"%",
             "Expires at":new Date(review.expiry*1000).toLocaleTimeString(), "Estimated gas units":BigInt(review.gas).toString()
@@ -253,11 +268,12 @@ export function mountSend() {
     showAssetFields();
     openSwapRoute();
     el("quote").addEventListener("click", () => run(async () => {
-        report("Reading the PancakeSwap V2 pool…");
+        report("Checking direct and eligible two-pool PancakeSwap V2 routes…");
         const quote = await quoteSwap({amount:el("amount").value.trim(),token:el("token").value.trim(),
             slippage:Number(el("slippage").value)});
         report("Current quote: " + quote.quoted + " tokens. Minimum at this slippage: " + quote.minOutput
-            + " tokens. A fresh quote is required for wallet approval.");
+            + " tokens. " + (quote.route.length === 3 ? "Route via Binance-Peg USDT. " : "Direct route. ")
+            + "A fresh quote is required for wallet approval.");
     }));
     el("form").addEventListener("submit", event => {
         event.preventDefault();
