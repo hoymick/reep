@@ -1,6 +1,7 @@
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
 import { mountSend } from "./send.mjs";
+import { mountBridge } from "./bridge.mjs";
 import { mountAgenticAddress } from "./agentic.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
@@ -73,6 +74,15 @@ async function answerAction({kind, args}) {
         } catch (error) {
             reply.textContent = error.message || "The payment draft could not be prepared.";
         }
+        return;
+    }
+    if (kind === "bridge") {
+        actionLink(message("Review a cross-chain delivery quote. Only fund the exact deposit after you approve it in Binance."),
+            "Open cross-chain quote", "#bridge", () => {
+                byId("bridge-amount").value = first;
+                byId("bridge-chain").value = {base:"base",arbitrum:"arb",ethereum:"eth"}[second.toLowerCase()];
+                byId("bridge-recipient").value = third;
+            });
         return;
     }
     if (kind === "pay") {
@@ -376,7 +386,7 @@ const screens = {
 };
 function showScreen() {
     const route = location.hash.slice(1);
-    const activeScreen = ["swap","stake"].includes(route) ? "send" : route.startsWith("request-") ? "onchain" : Object.hasOwn(screens, route) ? route : "overview";
+    const activeScreen = ["swap","stake","bridge"].includes(route) ? "send" : route.startsWith("request-") ? "onchain" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
     for (const link of document.querySelectorAll("[data-screen]")) {
         if (link.dataset.screen === activeScreen) link.setAttribute("aria-current", "page");
@@ -390,7 +400,8 @@ function showScreen() {
         if (avatarPosition) moveAvatar(avatarPosition.x, avatarPosition.y);
     }
     if (openedFromMini) byId("prompt").focus();
-    window.scrollTo(0, 0);
+    if (route === "bridge" && byId("bridge-panel")) byId("bridge-panel").scrollIntoView();
+    else window.scrollTo(0, 0);
 }
 document.querySelector(".skip-link").addEventListener("click", event => {
     event.preventDefault();
@@ -434,5 +445,7 @@ mountDeployment();
 mountMarketTools();
 
 mountSend();
+mountBridge();
+if (location.hash === "#bridge") byId("bridge-panel").scrollIntoView();
 
 mountAppCatalog();
