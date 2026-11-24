@@ -1,5 +1,5 @@
 import { selectedProvider, walletForReview } from "./wallet.mjs";
-import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress } from "./agentic.mjs";
+import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs";
 import { ADDRESS, HASH, MAINNET, rpc } from "./chain.mjs";
 const STAKE_HUB = "0x0000000000000000000000000000000000002002";
 const undelegatedTopic = "0x3aace7340547de7b9156593a7652dc07ee900cea3fd8f82cb6c9d38b40829802";
@@ -254,7 +254,11 @@ export function mountSend() {
     const help = document.createElement("p");
     help.textContent = "Enter your Agentic Wallet address to prepare a Binance CLI preview. Leave it blank to use a browser wallet.";
     el("kind").previousElementSibling.before(signerLabel, signer, help);
-    addEventListener("reep-agentic-address", () => { signer.value = agenticAddress(); });
+    const refreshAgenticName = showAgenticName(signer);
+    addEventListener("reep-agentic-address", () => {
+        signer.value = agenticAddress();
+        refreshAgenticName();
+    });
     const preview = addAgenticPreview(el("confirm"));
 
     const reverse = document.createElement("option");
