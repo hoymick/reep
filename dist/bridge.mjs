@@ -1,5 +1,5 @@
 import { ADDRESS, HASH, formatBNB, rpc, toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress } from "./agentic.mjs";
+import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs";
 import { confirmTransfer } from "./send.mjs";
 
 const api = "https://1click.chaindefuser.com/v0/";
@@ -72,7 +72,11 @@ export function mountBridge() {
     }
     const from = field(form,"bridge-from","Agentic Wallet address and BNB refund address");
     from.value = agenticAddress();
-    addEventListener("reep-agentic-address", () => { from.value = agenticAddress(); });
+    const refreshAgenticName = showAgenticName(from);
+    addEventListener("reep-agentic-address", () => {
+        from.value = agenticAddress();
+        refreshAgenticName();
+    });
     const recipient = field(form,"bridge-recipient","Destination wallet address");
     const chain = field(form,"bridge-chain","Destination network","select");
     for (const [value,network] of Object.entries(networks)) add(chain,"option",network.label).value = value;
