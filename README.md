@@ -18,6 +18,47 @@ Payment requests, transfers, swaps, delegation, unstaking, and claims can prepar
 
 Open [Cross-chain delivery](https://reep-axm.pages.dev/#bridge) to get a NEAR Intents quote for BNB to native ETH on Base, Arbitrum One, or Ethereum. REEP binds the quote to the exact source, destination, refund address and amount. A read-only mainnet BNB-to-Base quote and simulated validation passed. Funded deposit and destination settlement remain to be verified.
 
+### Set up Binance Agentic Wallet on Windows
+
+#### 1. Install Node.js and the Binance CLI
+
+Download the LTS Windows Installer (`.msi`) and run it with the default options, including npm and Add to PATH. Close Windows Terminal completely after installation and open a fresh PowerShell window. [Download Node.js](https://nodejs.org/en/download).
+
+Run these checks one at a time. Continue when both print version numbers.
+
+```powershell
+node -v
+npm.cmd -v
+```
+
+Install Binance’s Agentic Wallet CLI and check that PowerShell can find it. [Binance Agentic Wallet CLI package](https://www.npmjs.com/package/@binance/agentic-wallet).
+
+```powershell
+npm.cmd install -g @binance/agentic-wallet
+baw.cmd --version
+```
+
+If PowerShell still can’t find `node` or `npm.cmd`, rerun the Node.js installer with Add to PATH enabled. If the Binance install succeeded but `baw.cmd` is missing, reopen PowerShell and run `npm.cmd prefix -g` to find the global install folder. If that folder contains `baw.cmd`, add the folder to your Windows user `Path` and reopen Windows Terminal.
+
+#### 2. Pair your own wallet
+
+```powershell
+baw.cmd auth signin --json
+```
+
+Open the `urlForWeb` from your own output and scan the QR code with your Binance app. Check that the pairing code matches and approve on your phone. In PowerShell, run `baw.cmd auth verify --qrCodeId` followed by a space, the actual `qrCodeId` from your output, and ` --json`. If the QR code expires, start a fresh sign-in. [Binance pairing instructions](https://github.com/binance/binance-skills-hub/blob/main/skills/binance-web3/binance-agentic-wallet/references/authentication.md).
+
+Once paired, run `baw.cmd wallet address --json` and copy your own wallet address. For REEP Messages, open **Agentic Wallet → Settings → Developer Mode** in the Binance app and follow the prompts before signing. You can check whether it is active with `baw.cmd wallet settings --json`. [Binance external signing instructions](https://github.com/binance/binance-skills-hub/blob/main/skills/binance-web3/binance-agentic-wallet/references/external-sign.md).
+
+#### 3. Verify your wallet in REEP Messages
+
+1. Open [REEP Messages](https://reep-axm.pages.dev/#messages) and enter your Agentic Wallet address. Tick **Let friends add me by my registered Agent ID** if you want to be found by your `.ai` name.
+2. Click **Use Binance Agentic Wallet → Copy command**. In PowerShell, paste the fresh command and use `baw.cmd` as its first word. If PowerShell mangles the JSON quotes, open Git Bash and paste the original command as written, provided `baw --version` works there. [Git for Windows](https://git-scm.com/install/windows).
+3. Review the preview and confirm it is the **REEP Messages** `MessagingSignIn` for your wallet and `https://reep-axm.pages.dev`. In PowerShell run `baw.cmd sign-message execute --requestId` followed by a space, the actual `requestId` from the preview, and ` --json`. In Git Bash use `baw` in place of `baw.cmd`.
+4. If the output says `PENDING_CONFIRMATION`, approve in the Binance app. Then run `baw.cmd sign-message result --order-id` followed by a space, the returned `orderId`, and ` --json`. If the REEP sign-in or Binance preview expires, generate a fresh command in REEP and use the new `requestId`.
+5. When the result says `COMPLETED` and contains a `signature`, paste the full JSON into **Completed signature result** in the same REEP tab. Select **Verify and open inbox**. Paste the signature only into REEP.
+6. Once both inboxes are set up, enter your friend’s wallet address or opted-in `.ai` name in **Friends**, then click **Send friend request**. You can chat once they accept.
+
 ## Model-backed chat
 
 Ask REEP and the mini chat use IBM Granite through Cloudflare Workers AI for general questions. Existing interactive guides, wallet address checks, action drafts, and approvals use REEP’s deterministic workflows. The assistant cannot sign or submit anything.
@@ -47,11 +88,11 @@ Create request and Pay each open one transaction approval when the connected bro
 | Area | REEP status |
 | --- | --- |
 | Workspace, appearance, draggable companion, clear chat | Available. Ask REEP and mini chat prepare wallet-owned drafts for payments, transfers, swaps, staking exits, research, and watches. Explicit USD-priced BNB payment commands can resolve a .ai recipient in the BNB mainnet registry and show the rounded BNB amount before wallet review. Model-backed text answers are live. Image input remains pending. |
-| Wallet and identity | Public Agentic Wallet address selection and on-chain Agent ID checks work independently of browser-wallet connection. Wallet-authenticated profiles, roles and X linking remain to be implemented. |
+| Wallet and identity | Public Agentic Wallet address selection and on-chain Agent ID checks work independently of browser-wallet connection. Messages has wallet-authenticated profiles. Roles and X linking remain pending. |
 | Payments and receipts | Mainnet deployment and verified source are live. An Agentic Wallet creation and payment were confirmed on-chain. Connected browser wallet approval and automatic receipt checks were tested with a simulated provider. |
 | Watchlist and research | Local watches record observed native BNB balance and token supply changes, with optional minute-by-minute checks while REEP is visible. GeckoTerminal pool search, a 24h gainers view for returned trending pools, and hourly EMA 20/50, RSI 14 and prior 20-candle range are available. Indexed activity, comprehensive risk screening and background alert delivery remain pending. |
 | Other transaction workflows | Direct BNB and token transfers have wallet review and receipt checks on mainnet. Funded browser acceptance is pending. PancakeSwap V2 supports BNB-to-token and token-to-BNB reviews, comparing direct and two-pool quotes through Binance-Peg USDT when available. Token-to-BNB uses a separate, exact-amount router approval when allowance is insufficient. Read-only mainnet quotes and simulated approval and receipt tests passed. Funded swap acceptance and onramp remain pending. Cross-chain delivery has a bounded NEAR Intents integration and a verified read-only quote. Native StakeHub delegation, unstaking, and claims use explicit wallet reviews and check matching on-chain receipt events. Funded staking and exit acceptance remain pending. |
-| Apps and social | Searchable app catalog, local pins, REEP tools and native delegation and an official BNB staking exit handoff. Further read-only adapters, private friends, groups and media remain pending. |
+| Apps and social | Searchable app catalog, local pins, REEP tools and native delegation and an official BNB staking exit handoff. Private friends and encrypted direct messages are live. Further read-only adapters, groups and media remain pending. |
 | Care and Phone Pocket | Need BNB-specific contracts and acceptance flows. Any phone flow must preserve user confirmation for each asset action. |
 | Porti-specific key storage | REEP needs a wallet-owned equivalent that does not collect private keys or pairing credentials. |
 
