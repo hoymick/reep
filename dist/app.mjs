@@ -122,37 +122,160 @@ async function answerAction({kind, args}) {
     });
 }
 
+const promptInput = byId("prompt");
+const validAddress = /^0x[0-9a-f]{40}$/i;
+const namedRecipient = /^[a-z0-9]{3,15}\.ai$/i;
+let choices;
+let guided;
+
+function clearChoices() {
+    choices?.remove();
+    choices = undefined;
+}
+
+function replyWithChoices(text, options) {
+    const reply = message(text);
+    choices = element("span", "", "chat-choices");
+    choices.setAttribute("role","group");
+    choices.setAttribute("aria-label","Suggested actions");
+    for (const [label, click] of options) {
+        const button = element("button", label, "chat-choice");
+        button.type = "button";
+        button.addEventListener("click", () => {
+            clearChoices();
+            click();
+            promptInput.focus({preventScroll:true});
+        });
+        choices.append(button);
+    }
+    reply.append(choices);
+    chat.scrollTop = chat.scrollHeight;
+}
+
+function showChatMenu(more = false, greeting = "What would you like to do?") {
+    guided = undefined;
+    const options = more
+        ? [["Stake BNB", () => startGuide("stake")],
+            ["Research a token", () => startGuide("research")],
+            ["Markets", () => void answerAction({kind:"markets",args:[]})],
+            ["Agentic Wallet", () => void answerAction({kind:"wallet",args:[]})],
+            ["Back", () => showChatMenu()]]
+        : [["Request BNB", () => startGuide("request")],
+            ["Pay a request", () => startGuide("pay")],
+            ["Send BNB", () => startGuide("send")],
+            ["Swap BNB", () => startGuide("swap")],
+            ["More", () => showChatMenu(true, "Explore more REEP actions.")]];
+    replyWithChoices(greeting, options);
+}
+
+const firstQuestion = {
+    request:"How much BNB do you want to request?",
+    pay:"What’s the request ID? You can also paste a REEP request link.",
+    send:"How much do you want to send? Enter an amount in BNB or USD.",
+    swap:"How much BNB do you want to swap?",
+    stake:"How much BNB do you want to stake?",
+    research:"What’s the token’s BNB Smart Chain contract address?"
+};
+
+function askGuide(text) {
+    replyWithChoices(text, [["Cancel", () => showChatMenu(false, "Draft cancelled. What would you like to do?")]]);
+}
+
+function startGuide(kind) {
+    guided = {kind};
+    askGuide(firstQuestion[kind]);
+}
+
+function draftRequest(amount) {
+    const reply = message(REEP_CONTRACT
+        ? "Your draft is for " + amount + " BNB. Review it before approving in your wallet."
+        : "Your draft is for " + amount + " BNB. Requests will be available when the mainnet contract is configured.");
+    actionLink(reply, REEP_CONTRACT ? "Review on-chain" : "View activation status", "#onchain", () => {
+        byId("chain-amount").value = amount;
+    });
+}
+
+function acceptGuide(input) {
+    const {kind, amount, usd} = guided;
+    if (kind === "pay") {
+        const match = input.match(/^(?:#|https:\/\/reep-axm\.pages\.dev\/#request-)?([1-9]\d{0,77})$/i);
+        if (!match) return askGuide("Enter a positive request ID, such as 1, or paste its REEP request link.");
+        guided = undefined;
+        return void answerAction({kind,args:[match[1]]});
+    }
+    if (kind === "research") {
+        if (!validAddress.test(input)) return askGuide("Paste the full 0x token contract address.");
+        guided = undefined;
+        return void answerAction({kind,args:[input]});
+    }
+    if (amount) {
+        const isName = namedRecipient.test(input);
+        if (kind === "send" && usd ? !isName : !validAddress.test(input)) {
+            return askGuide(usd ? "Enter the recipient’s registered .ai name, such as hoymick.ai."
+                : "Paste the full 0x address to continue.");
+        }
+        guided = undefined;
+        const action = kind === "send" ? usd ? "named-send" : "native" : kind;
+        return void answerAction({kind:action,args:[amount,input]});
+    }
+    const match = input.match(/^(\d+(?:\.\d+)?)\s*(bnb|usd)?$/i);
+    const value = match && parseAmount(match[1] + " BNB");
+    const inDollars = match?.[2]?.toLowerCase() === "usd";
+    if (!value || (inDollars && kind !== "send")) {
+        return askGuide(kind === "send" ? "Enter a positive amount, such as 0.01 BNB or 0.10 USD."
+            : "Enter a positive BNB amount, such as 0.01 BNB.");
+    }
+    if (kind === "request") {
+        guided = undefined;
+        return draftRequest(value);
+    }
+    guided = {kind,amount:value,usd:inDollars};
+    askGuide(kind === "swap" ? "Paste the output token’s BNB Smart Chain contract address."
+        : kind === "stake" ? "Paste the validator’s operator address."
+        : inDollars ? "Who should receive it? Enter their registered .ai name."
+        : "Who should receive it? Paste their full 0x wallet address.");
+}
+
 byId("chat-form").addEventListener("submit", event => {
     event.preventDefault();
-    const input = byId("prompt");
-    const command = input.value.trim();
+    const command = promptInput.value.trim();
     if (!command) return;
+    clearChoices();
     message(command, true);
-    input.value = "";
-    const amount = parseAmount(command);
-    if (!amount) {
-        const action = parseAction(command);
-        if (action) void answerAction(action);
-        else message(answerQuestion(command));
+    promptInput.value = "";
+    const simple = command.toLowerCase().replace(/[!.?]+$/, "");
+    if (/^(hi|hello|hey|help|start|cancel)$/.test(simple)) {
+        const greeting = /^(hi|hello|hey)$/.test(simple) ? "Hey, I’m REEP. What would you like to do?"
+            : simple === "cancel" && guided ? "Draft cancelled. What would you like to do?" : undefined;
+        showChatMenu(false, greeting);
         return;
     }
-    const reply = message(REEP_CONTRACT
-        ? `Drafted ${amount} BNB. Review the details before approving in your wallet.`
-        : `Drafted ${amount} BNB. Requests will be available after the verified mainnet contract is configured.`);
-    const link = element("a", REEP_CONTRACT ? "Review on-chain" : "View activation status", "message-link");
-    link.href = "#onchain";
-    link.addEventListener("click", () => {
-        byId("chain-amount").value = amount;
-        if (!miniChat.hidden) setMiniChat(false);
-    });
-    reply.append(link);
-    chat.scrollTop = chat.scrollHeight;
+    const guide = {"request":"request","request bnb":"request","pay":"pay","pay a request":"pay",
+        "send":"send","send bnb":"send","swap":"swap","swap bnb":"swap","stake":"stake","stake bnb":"stake",
+        "research":"research","research a token":"research"}[simple];
+    if (typeof guide === "string") return startGuide(guide);
+    const action = parseAction(command);
+    if (action) {
+        guided = undefined;
+        void answerAction(action);
+        return;
+    }
+    const amount = parseAmount(command);
+    if (amount && (!guided || /^\D/.test(command))) {
+        guided = undefined;
+        draftRequest(amount);
+        return;
+    }
+    if (guided) return acceptGuide(command);
+    message(answerQuestion(command));
 });
 
 byId("clear").addEventListener("click", () => {
+    clearChoices();
     chat.replaceChildren();
-    message("Ask me to request, pay, send, swap, stake, or research a token. Type “Help” for examples.");
+    showChatMenu(false, "Hey, I’m REEP. What would you like to do?");
 });
+showChatMenu(false, "Hey, I’m REEP. What would you like to do?");
 
 async function checkAccount(account) {
     const revision = ++accountRevision;
