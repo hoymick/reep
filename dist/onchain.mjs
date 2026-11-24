@@ -1,4 +1,4 @@
-import { addAgenticPreview, agenticAddress, agenticPreviewCommand } from "./agentic.mjs";
+import { addAgenticPreview, agenticAddress, agenticPreviewCommand, showAgenticName } from "./agentic.mjs";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
 import { MAINNET, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, requestId, toWei } from "./chain.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
@@ -11,7 +11,11 @@ export function mountOnchain() {
     sender.value = agenticAddress();
     sender.labels[0].textContent = "Wallet address for this action";
     el("connect").textContent = "Use browser wallet instead";
-    addEventListener("reep-agentic-address", () => { sender.value = agenticAddress(); });
+    const refreshAgenticName = showAgenticName(sender);
+    addEventListener("reep-agentic-address", () => {
+        sender.value = agenticAddress();
+        refreshAgenticName();
+    });
     const agenticPreview = addAgenticPreview(el("copy").parentElement);
     const controls = [...el("workspace").querySelectorAll("button")];
     el("sender").required = false;
@@ -154,6 +158,7 @@ export function mountOnchain() {
     el("connect").addEventListener("click", () => run(async () => {
         const {account} = await walletForReview();
         el("sender").value = account;
+        refreshAgenticName();
         report("Wallet address selected.");
     }));
 
