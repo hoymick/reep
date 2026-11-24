@@ -54,3 +54,11 @@ Create request and Pay each open one transaction approval when the connected bro
 | Apps and social | Searchable app catalog, local pins, REEP tools and native delegation and an official BNB staking exit handoff. Further read-only adapters, private friends, groups and media remain pending. |
 | Care and Phone Pocket | Need BNB-specific contracts and acceptance flows. Any phone flow must preserve user confirmation for each asset action. |
 | Porti-specific key storage | REEP needs a wallet-owned equivalent that does not collect private keys or pairing credentials. |
+
+## Private messages
+
+Open **Messages** and verify wallet ownership with a REEP-only EIP-712 sign-in signature. Binance Agentic Wallet users can use the official Binance CLI sign-message flow. After both people set up inboxes, send a friend request by wallet address or by an opted-in `.ai` Agent ID verified against the BNB Smart Chain registry. The recipient must accept before either can message.
+
+Messages use browser-generated P-256 device keys and AES-GCM encryption. The API stores encrypted messages and delivery metadata in the existing `REEP_DB` D1 binding and initializes its messaging tables on first use. A messaging profile stays paired to the browser that created its encryption key. Preserve that browser's site data to retain access to the inbox.
+
+Run `npm test` on Node 24+ to test the bidirectional exchange, signature replay rejection, and access controls.

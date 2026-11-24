@@ -1,0 +1,12 @@
+{
+  "name": "reep",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "viem": "2.58.6"
+  },
+  "scripts": {
+    "test": "node --test tests/messages.test.mjs"
+  }
+}

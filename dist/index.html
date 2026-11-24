@@ -8,6 +8,7 @@
   <title>REEP | Payment requests on BNB Chain</title>
   <link rel="preload" href="fonts/luckiest-guy.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="messages.css">
   <script type="module" src="app.mjs"></script>
 </head>
 <body>
@@ -22,6 +23,7 @@
         <a href="#research" data-screen="research">Research</a>
         <a href="#markets" data-screen="markets">Markets</a>
         <a href="#wallet" data-screen="wallet">Wallet</a>
+        <a href="#messages" data-screen="messages">Messages</a>
       </nav>
       <button id="connect" class="primary" aria-haspopup="dialog">Connect wallet</button>
     </div>
@@ -262,6 +264,65 @@
             <form id="chat-form"><label class="sr-only" for="prompt">Your question or request</label><input id="prompt" autocomplete="off" maxlength="250" placeholder="Ask about Agent ID or BNB…" required><button class="primary">Send</button></form>
           </div>
         </section>
+      </div>
+    </section>
+
+    <section id="messages" data-view hidden>
+      <div class="section-heading"><h1>Messages</h1><p>Add friends by wallet address or Agent ID and chat privately.</p></div>
+      <p id="msg-status" class="msg-status" role="status"></p>
+      <section id="msg-auth" class="panel resource msg-auth" aria-labelledby="msg-auth-title">
+        <h2 id="msg-auth-title">Set up your inbox</h2>
+        <p>Verify your wallet with a sign-in signature. Keep using this browser to read your encrypted messages.</p>
+        <label for="msg-wallet">Binance Agentic Wallet address</label>
+        <input id="msg-wallet" type="text" maxlength="42" placeholder="0x…" autocomplete="off" spellcheck="false" autocapitalize="none">
+        <label class="msg-check"><input id="msg-discoverable" type="checkbox"> Let friends add me by my registered Agent ID</label>
+        <div class="msg-actions">
+          <button id="msg-start" class="primary" type="button">Use Binance Agentic Wallet</button>
+          <button id="msg-browser" class="quiet" type="button">Use connected browser wallet</button>
+        </div>
+        <div id="msg-manual" class="msg-manual" hidden>
+          <h3>Sign with Binance Agentic Wallet</h3>
+          <ol>
+            <li>On your own computer, sign in to the Binance CLI. In the Binance app, enable Developer Mode for external signing.</li>
+            <li>Run the preview command below in Terminal.</li>
+            <li>Check that the preview shows <strong>REEP Messages</strong> and <strong>MessagingSignIn</strong>. Run <code>baw sign-message execute --requestId YOUR_REQUEST_ID --json</code> using the preview’s request ID.</li>
+            <li>If Binance requests confirmation, approve the sign-in in the app and then run <code>baw sign-message result --order-id YOUR_ORDER_ID --json</code>.</li>
+            <li>Paste the completed signature result below.</li>
+          </ol>
+          <label for="msg-cli">Preview command</label>
+          <textarea id="msg-cli" readonly rows="4"></textarea>
+          <button type="button" class="quiet" id="msg-copy">Copy command</button>
+          <label for="msg-signature">Completed signature result</label>
+          <textarea id="msg-signature" rows="4" maxlength="4096" spellcheck="false" placeholder="Paste the signature JSON from Terminal"></textarea>
+          <button id="msg-verify" class="primary" type="button">Verify and open inbox</button>
+        </div>
+      </section>
+      <div id="msg-inbox" hidden>
+        <div class="notice msg-account"><span>Signed in as <strong id="msg-identity"></strong></span><button type="button" class="quiet" id="msg-signout">Sign out</button></div>
+        <div class="msg-layout">
+          <section class="panel resource msg-friends" aria-labelledby="msg-friends-title">
+            <h2 id="msg-friends-title">Friends</h2>
+            <form id="msg-invite-form">
+              <label for="msg-friend">Wallet address or Agent ID</label>
+              <input id="msg-friend" maxlength="42" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="0x… or name.ai" required>
+              <button id="msg-invite" class="primary" type="submit">Send friend request</button>
+            </form>
+            <div id="msg-people" class="msg-people"></div>
+          </section>
+          <div class="panel msg-conversation">
+            <div id="msg-empty" class="resource"><h2>Your conversations</h2><p>Choose a friend to open your chat.</p></div>
+            <section id="msg-thread" aria-labelledby="msg-peer-name" hidden>
+              <header class="msg-thread-head"><h2 id="msg-peer-name"></h2><p id="msg-peer-wallet"></p></header>
+              <button type="button" class="quiet msg-older" id="msg-older" hidden>Load older messages</button>
+              <ol id="msg-transcript" class="msg-transcript" aria-label="Conversation" tabindex="0"></ol>
+              <form id="msg-composer" class="msg-composer" hidden>
+                <label class="sr-only" for="msg-compose">Message</label>
+                <textarea id="msg-compose" placeholder="Write a message…" rows="2" maxlength="2000" required></textarea>
+                <button id="msg-send" class="primary" type="submit">Send</button>
+              </form>
+            </section>
+          </div>
+        </div>
       </div>
     </section>
 

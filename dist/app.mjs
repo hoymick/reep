@@ -1,8 +1,9 @@
+import { mountMessages } from "./messages.mjs";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
 import { mountSend } from "./send.mjs";
 import { mountBridge } from "./bridge.mjs";
-import { mountAgenticAddress, readAgenticName } from "./agentic.mjs";
+import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountMarketTools } from "./markets.mjs";
@@ -601,6 +602,7 @@ const screens = {
     onchain: "On-chain payments",
     watchlist: "Watchlist",
     markets: "Markets",
+    messages: "Messages",
     deploy: "Deploy REEP",
     send: "Send or swap"
 };
@@ -629,6 +631,7 @@ document.querySelector(".skip-link").addEventListener("click", event => {
 });
 window.addEventListener("hashchange", showScreen);
 showScreen();
+mountMessages({ provider: selectedProvider, wallet: () => connectedAccount, agenticAddress });
 byId("wallet-connect").addEventListener("click", () => connect.click());
 byId("research-form").addEventListener("submit", event => {
     event.preventDefault();
