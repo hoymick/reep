@@ -13,6 +13,15 @@ export function mountOnchain() {
     let submittedHash;
     let receiptUrl;
 
+    const manualCopy = document.createElement("details");
+    append(manualCopy, "summary", "Show unsigned transaction JSON");
+    const transactionJson = append(manualCopy, "textarea", "");
+    transactionJson.readOnly = true;
+    transactionJson.rows = 4;
+    transactionJson.style.width = "100%";
+    transactionJson.setAttribute("aria-label", "Unsigned transaction JSON");
+    el("copy").parentElement.after(manualCopy);
+
     function syncControls() {
         for (const control of controls) control.disabled = busy;
         for (const control of el("request").querySelectorAll("button")) control.disabled = busy;
@@ -84,6 +93,8 @@ export function mountOnchain() {
         }
         const from = el("sender").value.trim();
         review = await prepareAction({contract, from, kind, ...data});
+        transactionJson.value = JSON.stringify({chainId: 56, ...review.transaction});
+        manualCopy.open = false;
         submittedHash = undefined;
         el("hash").readOnly = false;
         receiptUrl = undefined;
@@ -148,11 +159,18 @@ export function mountOnchain() {
         el("hash").value = hash;
         report("Submitted. Check the receipt to verify the outcome before trying again.");
     }));
-    el("copy").addEventListener("click", () => run(async () => {
-        if (!review) return;
-        await navigator.clipboard.writeText(JSON.stringify({chainId: 56, ...review.transaction}));
-        report("Transaction details copied. Use wallet confirmation to review any submission.");
-    }));
+    el("copy").addEventListener("click", async () => {
+        if (!review || busy) return;
+        const copiedReview = review;
+        manualCopy.open = true;
+        report("You can select the unsigned transaction JSON and copy it manually.");
+        try {
+            await navigator.clipboard.writeText(transactionJson.value);
+            if (review === copiedReview && !busy) report("Transaction details copied. Use wallet confirmation to review any submission.");
+        } catch {
+            if (review === copiedReview && !busy) report("Automatic copy is unavailable. Select and copy the unsigned transaction JSON above.");
+        }
+    });
     el("receipt").addEventListener("submit", event => {
         event.preventDefault();
         run(async () => {
