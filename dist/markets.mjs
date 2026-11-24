@@ -17,6 +17,48 @@ function numberText(value, formatter, suffix = "") {
     return formatter.format(Number(value)) + suffix;
 }
 
+export function hourlyIndicators(rows, now = Date.now() / 1000) {
+    const unique = new Map();
+    for (const row of Array.isArray(rows) ? rows : []) {
+        if (!Array.isArray(row) || !Number.isSafeInteger(row[0]) || row[0] < 0 || row[0] + 3600 > now) continue;
+        const [,,high,low,close] = row;
+        if (![high, low, close].every(value => Number.isFinite(value) && value > 0) || low > close || high < close) continue;
+        unique.set(row[0], {time: row[0], high, low, close});
+    }
+    const candles = [...unique.values()].sort((a, b) => a.time - b.time);
+    const closes = candles.map(candle => candle.close);
+    const ema = period => {
+        if (closes.length < period) return null;
+        const seed = closes.slice(0, period).reduce((sum, value) => sum + value, 0) / period;
+        return closes.slice(period).reduce((average, price) => average + (price - average) * 2 / (period + 1), seed);
+    };
+
+    let gain = 0;
+    let loss = 0;
+    for (let index = 1; index < closes.length; index++) {
+        const delta = closes[index] - closes[index - 1];
+        const up = Math.max(delta, 0);
+        const down = Math.max(-delta, 0);
+        if (index <= 14) {
+            gain += up / 14;
+            loss += down / 14;
+        } else {
+            gain = (gain * 13 + up) / 14;
+            loss = (loss * 13 + down) / 14;
+        }
+    }
+    const rsi = closes.length < 15 ? null : loss === 0 ? gain === 0 ? 50 : 100 : 100 - 100 / (1 + gain / loss);
+    const prior = candles.slice(-21, -1);
+    return {
+        points: candles.map(({time, close}) => [time, close]),
+        ema20: ema(20),
+        ema50: ema(50),
+        rsi,
+        support: prior.length === 20 ? Math.min(...prior.map(candle => candle.low)) : null,
+        resistance: prior.length === 20 ? Math.max(...prior.map(candle => candle.high)) : null
+    };
+}
+
 function drawChart(canvas, points) {
     const context = canvas.getContext("2d");
     const {width, height} = canvas;
@@ -60,6 +102,14 @@ export function mountMarketTools() {
     const search = byId("market-search");
     const submit = search.querySelector("button");
     let chartRevision = 0;
+    const indicators = document.createElement("p");
+    indicators.className = "numeric";
+    chartStatus.after(indicators);
+    const gainers = document.createElement("button");
+    gainers.type = "button";
+    gainers.className = trending.className;
+    gainers.textContent = "24h gainers";
+    trending.after(gainers);
 
     function append(parent, tag, label) {
         const node = document.createElement(tag);
@@ -72,14 +122,12 @@ export function mountMarketTools() {
         const revision = ++chartRevision;
         byId("market-chart-title").textContent = pool.name || "Pool chart";
         chart.hidden = true;
+        indicators.textContent = "";
         chartStatus.textContent = "Loading hourly USD prices…";
         try {
-            const data = await marketRead("pools/" + pool.address + "/ohlcv/hour?limit=48&currency=usd&token=base");
+            const data = await marketRead("pools/" + pool.address + "/ohlcv/hour?limit=120&currency=usd&token=base");
             if (revision !== chartRevision) return;
-            const raw = data?.attributes?.ohlcv_list ?? [];
-            const now = Date.now()/1000;
-            const points = raw.filter(row => Array.isArray(row) && Number.isFinite(row[0]) && row[0]+3600<=now
-                && Number.isFinite(row[4]) && row[4]>=0).map(row => [row[0],row[4]]).sort((a,b) => a[0]-b[0]);
+            const {points, ema20, ema50, rsi, support, resistance} = hourlyIndicators(data?.attributes?.ohlcv_list);
             if (points.length < 2) {
                 chartStatus.textContent = "This pool has insufficient completed hourly prices.";
                 return;
@@ -88,20 +136,27 @@ export function mountMarketTools() {
             drawChart(chart, points);
             const [time,close] = points.at(-1);
             chartStatus.textContent = "Last completed hourly close: " + money.format(close) + " · " + new Date((time+3600)*1000).toLocaleString();
+            indicators.textContent = "EMA 20 " + numberText(ema20,money) + " · EMA 50 " + numberText(ema50,money)
+                + " · RSI 14 " + numberText(rsi,new Intl.NumberFormat("en-US",{maximumFractionDigits: 1}))
+                + " · Prior 20-candle range " + numberText(support,money) + " to " + numberText(resistance,money);
         } catch {
             if (revision === chartRevision) chartStatus.textContent = "Hourly prices are unavailable for this pool.";
         }
     }
 
-    async function loadPools(path) {
-        trending.disabled = submit.disabled = true;
+    async function loadPools(path, onlyGainers = false) {
+        gainers.disabled = trending.disabled = submit.disabled = true;
         status.textContent = "Loading pool data…";
         list.replaceChildren();
         try {
             const data = await marketRead(path);
             if (!Array.isArray(data)) throw Error("Invalid pool data.");
-            const pools = data.map(item => item.attributes).filter(pool => ADDRESS.test(pool?.address ?? "")).slice(0,12);
-            for (const pool of pools) {
+            const pools = data.map(item => item.attributes).filter(pool => ADDRESS.test(pool?.address ?? ""));
+            const change = pool => Number(pool.price_change_percentage?.h24);
+            const displayed = onlyGainers
+                ? pools.filter(pool => Number.isFinite(change(pool)) && change(pool) > 0).sort((a,b) => change(b) - change(a))
+                : pools;
+            for (const pool of displayed.slice(0,12)) {
                 const row = append(list,"article","");
                 row.className = "watch-row";
                 append(row,"h3",pool.name || pool.address);
@@ -113,14 +168,17 @@ export function mountMarketTools() {
                 button.className = "secondary";
                 button.addEventListener("click", () => showPool(pool));
             }
-            status.textContent = pools.length ? "Fetched " + new Date().toLocaleTimeString() + ". Prices are pool data, not executable quotes." : "No pools were returned.";
+            const scope = onlyGainers ? "Positive 24h change among the trending BNB Chain pools returned by GeckoTerminal. " : "";
+            status.textContent = displayed.length ? scope + "Fetched " + new Date().toLocaleTimeString() + ". Prices are pool data, not executable quotes."
+                : onlyGainers ? "No positive 24h changes in the trending pools returned." : "No pools were returned.";
         } catch {
             status.textContent = "Market data is unavailable. Try again or open GeckoTerminal.";
         } finally {
-            trending.disabled = submit.disabled = false;
+            gainers.disabled = trending.disabled = submit.disabled = false;
         }
     }
 
+    gainers.addEventListener("click", () => loadPools("trending_pools", true));
     trending.addEventListener("click", () => loadPools("trending_pools"));
     search.addEventListener("submit", event => {
         event.preventDefault();
