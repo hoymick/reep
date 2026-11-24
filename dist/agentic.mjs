@@ -16,6 +16,68 @@ export async function checkAgenticAddress(address, read = rpc) {
     return address.toLowerCase();
 }
 
+export async function readAgenticName(address, read = rpc) {
+    const owner = balanceCall(address).slice(10);
+    const result = await read("eth_call", [{to:AGENT_ID, data:"0xc50a1514"+owner}, "latest"]);
+    if (typeof result !== "string" || !/^0x(?:[0-9a-f]{64}){2,4}$/i.test(result)
+        || BigInt("0x"+result.slice(2,66)) !== 32n) throw Error("Invalid Agent ID response.");
+    const size = BigInt("0x"+result.slice(66,130));
+    if (size === 0n && result.length === 130) return null;
+    if (size < 1n || size > 63n || result.length !== 130 + Math.ceil(Number(size)/32)*64) {
+        throw Error("Invalid Agent ID response length.");
+    }
+    const end = 130 + Number(size)*2;
+    const name = result.slice(130,end).match(/../g).map(byte => String.fromCharCode(parseInt(byte,16))).join("");
+    if (!/^[a-z0-9]+$/.test(name) || /[^0]/.test(result.slice(end))) throw Error("Invalid Agent ID handle.");
+    return name + ".ai";
+}
+
+const nameReads = new Map();
+
+export function showAgenticName(input) {
+    const status = document.createElement("p");
+    status.id = input.id + "-name";
+    status.setAttribute("role","status");
+    status.hidden = true;
+    const description = input.getAttribute("aria-describedby");
+    input.setAttribute("aria-describedby", description ? description + " " + status.id : status.id);
+    input.after(status);
+    let timer, revision = 0;
+    function update() {
+        const current = ++revision;
+        clearTimeout(timer);
+        const address = input.value.trim().toLowerCase();
+        status.hidden = !ADDRESS.test(address);
+        status.textContent = "";
+        if (status.hidden) return;
+        status.textContent = "Checking registered Agent ID…";
+        timer = setTimeout(async () => {
+            try {
+                if (!nameReads.has(address)) {
+                    if (nameReads.size >= 64) nameReads.delete(nameReads.keys().next().value);
+                    nameReads.set(address, readAgenticName(address).then(name => {
+                        if (!name) nameReads.delete(address);
+                        return name;
+                    }, error => {
+                        nameReads.delete(address);
+                        throw error;
+                    }));
+                }
+                const name = await nameReads.get(address);
+                if (current !== revision || input.value.trim().toLowerCase() !== address) return;
+                status.textContent = name ? "Registered Agent ID: " + name : "No Agent ID is registered to this address.";
+            } catch {
+                if (current === revision && input.value.trim().toLowerCase() === address) {
+                    status.textContent = "Registered Agent ID is temporarily unavailable. Edit the address to retry.";
+                }
+            }
+        }, 200);
+    }
+    input.addEventListener("input", update);
+    update();
+    return update;
+}
+
 export function mountAgenticAddress() {
     const panel = document.createElement("form");
     panel.className = "panel resource chain-fields";
@@ -37,6 +99,7 @@ export function mountAgenticAddress() {
     status.setAttribute("role","status");
     status.textContent = "Use the address to prepare actions. Sign through your own Binance wallet tool.";
     panel.append(title,label,input,save,status);
+    const refreshName = showAgenticName(input);
     document.getElementById("wallet").querySelector(".section-heading").after(panel);
     panel.addEventListener("submit", async event => {
         event.preventDefault();
@@ -46,6 +109,7 @@ export function mountAgenticAddress() {
             const entered = input.value.trim();
             savedAddress = entered ? await checkAgenticAddress(entered) : "";
             input.value = savedAddress;
+            refreshName();
             let persisted = true;
             try {
                 if (savedAddress) localStorage.setItem(storageKey, savedAddress);
