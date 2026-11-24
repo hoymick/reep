@@ -5,6 +5,8 @@ const delegatedTopic = "0x24d7bda8602b916d64417f0dbfe2e2e88ec9b1157bd9f596dfdb91
 const ROUTER = "0x10ed43c718714eb63d5aa57b78b54704e256024e";
 const WBNB = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c";
 const BSC_USDT = "0x55d398326f99059ff775485246999027b3197955";
+const approvalTopic = "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925";
+const withdrawalTopic = "0x7fcf532c15f0a6db0bd6d0e038bea71d30d808c7d98cb3bf7268a95bf5081b65";
 const transferTopic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const uintWord = value => BigInt(value).toString(16).padStart(64, "0");
 const asQuantity = value => "0x" + BigInt(value).toString(16);
@@ -36,16 +38,17 @@ function formatUnits(value, decimals) {
     return (value / scale).toString() + (fraction ? "." + fraction : "");
 }
 
-export async function quoteSwap({amount, token, slippage}, read = rpc) {
+export async function quoteSwap({amount, token, slippage, sell = false}, read = rpc) {
     token = address(token);
     if (token === WBNB) throw Error("Use a pool token other than WBNB.");
     if (![50,100,200].includes(slippage)) throw Error("Choose a supported slippage limit.");
-    const input = tokenUnits(amount,18);
-    const routes = [[WBNB, token]];
-    if (token !== BSC_USDT) routes.push([WBNB, BSC_USDT, token]);
-    const [decimals, candidates] = await Promise.all([
-        tokenDecimals(token,read),
-        Promise.allSettled(routes.map(async route => {
+    const tokenPrecision = await tokenDecimals(token, read);
+    const input = tokenUnits(amount, sell ? tokenPrecision : 18);
+    const decimals = sell ? 18 : tokenPrecision;
+    const [inputToken, outputToken] = sell ? [token, WBNB] : [WBNB, token];
+    const routes = [[inputToken, outputToken]];
+    if (token !== BSC_USDT) routes.push([inputToken, BSC_USDT, outputToken]);
+    const candidates = await Promise.allSettled(routes.map(async route => {
             const path = uintWord(route.length) + route.map(uintWord).join("");
             const result = await read("eth_call", [{to:ROUTER,data:"0xd06ca61f" + uintWord(input) + uintWord(64) + path},"latest"]);
             if (typeof result !== "string" || !/^0x[0-9a-f]+$/i.test(result) || result.length !== 2 + 64 * (2 + route.length)) {
@@ -56,8 +59,7 @@ export async function quoteSwap({amount, token, slippage}, read = rpc) {
                 throw Error("Invalid PancakeSwap V2 route amounts.");
             }
             return {route, path, output: amounts.at(-1)};
-        }))
-    ]);
+    }));
     const available = candidates.filter(candidate => candidate.status === "fulfilled").map(candidate => candidate.value);
     if (!available.length) throw Error("No PancakeSwap V2 quote is available on the checked routes.");
     const {route, path, output} = available.reduce((best, quote) => quote.output > best.output ? quote : best);
@@ -66,14 +68,29 @@ export async function quoteSwap({amount, token, slippage}, read = rpc) {
     return {token,path,route,input,minimum,quoted:formatUnits(output,decimals),minOutput:formatUnits(minimum,decimals)};
 }
 
-export async function prepareSwap({from, amount, token, slippage}, read = rpc) {
+export async function prepareSwap({from, amount, token, slippage, sell = false}, read = rpc) {
     from = address(from);
-    const quote = await quoteSwap({amount,token,slippage},read);
+    const quote = await quoteSwap({amount,token,slippage,sell},read);
+    if (sell) {
+        const allowance = await read("eth_call", [{to:quote.token,data:"0xdd62ed3e" + uintWord(from) + uintWord(ROUTER)}, "latest"]);
+        if (!/^0x[0-9a-f]{64}$/i.test(allowance ?? "")) throw Error("The token allowance could not be read.");
+        if (BigInt(allowance) < quote.input) {
+            const transaction = {from,to:quote.token,value:"0x0",data:"0x095ea7b3" + uintWord(ROUTER) + uintWord(quote.input)};
+            const approval = await read("eth_call", [transaction,"latest"]);
+            if (approval !== "0x" && (!/^0x[0-9a-f]{64}$/i.test(approval ?? "") || BigInt(approval) !== 1n)) {
+                throw Error("The token did not report success for this approval.");
+            }
+            const gas = await read("eth_estimateGas", [transaction]);
+            return {transaction,token:quote.token,amount,units:quote.input.toString(),gas,swapApproval:true};
+        }
+    }
     const expiry = Math.floor(Date.now()/1000)+300;
-    const data = "0x7ff36ab5" + uintWord(quote.minimum) + uintWord(128) + uintWord(from) + uintWord(expiry) + quote.path;
-    const transaction = {from,to:ROUTER,data,value:asQuantity(quote.input)};
+    const data = sell
+        ? "0x18cbafe5" + uintWord(quote.input) + uintWord(quote.minimum) + uintWord(160) + uintWord(from) + uintWord(expiry) + quote.path
+        : "0x7ff36ab5" + uintWord(quote.minimum) + uintWord(128) + uintWord(from) + uintWord(expiry) + quote.path;
+    const transaction = {from,to:ROUTER,data,value:sell ? "0x0" : asQuantity(quote.input)};
     const gas = await read("eth_estimateGas",[transaction]);
-    return {transaction,recipient:from,amount,token:quote.token,gas,expiry,slippage,route:quote.route,
+    return {transaction,recipient:from,amount,token:quote.token,gas,expiry,slippage,route:quote.route,sell,
         minimum:quote.minimum.toString(),quoted:quote.quoted,minOutput:quote.minOutput};
 }
 
@@ -135,6 +152,18 @@ export async function confirmTransfer(review, hash, read = rpc) {
             && /^0x[0-9a-f]{128}$/i.test(log.data ?? "") && BigInt("0x"+log.data.slice(66)) === BigInt(review.units));
         return matched ? "confirmed" : "unconfirmed-amount";
     }
+    if (review.swapApproval) {
+        const matching = receipt.logs.some(log => same(log.address,review.token) && same(log.topics[0],approvalTopic)
+            && same(log.topics[1],"0x"+uintWord(expected.from)) && same(log.topics[2],"0x"+uintWord(ROUTER))
+            && same(log.data,"0x"+uintWord(review.units)));
+        return matching ? "confirmed" : "unconfirmed-amount";
+    }
+    if (review.sell) {
+        const withdrawals = receipt.logs.filter(log => same(log.address,WBNB) && same(log.topics[0],withdrawalTopic)
+            && same(log.topics[1],"0x"+uintWord(ROUTER)) && /^0x[0-9a-f]{64}$/i.test(log.data ?? ""));
+        return withdrawals.length === 1 && BigInt(withdrawals[0].data) >= BigInt(review.minimum)
+            ? "confirmed" : "unconfirmed-amount";
+    }
     if (review.token) {
         if (review.minimum !== undefined) {
             const recipient = "0x"+uintWord(review.recipient);
@@ -154,6 +183,10 @@ export async function confirmTransfer(review, hash, read = rpc) {
 
 export function mountSend() {
     const el = id => document.getElementById("send-" + id);
+    const reverse = document.createElement("option");
+    reverse.value = "sell";
+    reverse.textContent = "Swap token to BNB";
+    el("kind").append(reverse);
     const swapNotice = [...el("form").querySelectorAll("p")].find(item => item.textContent.includes("single PancakeSwap V2 pool"));
     if (swapNotice) swapNotice.textContent = "Trading carries risk. REEP compares direct and eligible two-pool PancakeSwap V2 quotes by token output. Gas can differ by route. Tokens with transfer fees may be unsupported.";
     const storageKey = "reep.transfer.pending.v1";
@@ -215,9 +248,14 @@ export function mountSend() {
             Network:"BNB Smart Chain mainnet", Action:"Delegate stake", Sender:review.transaction.from, Validator:review.validator,
             Contract:review.transaction.to, "Amount staked":review.amount+" BNB", "Delegate voting power":"No",
             "Estimated gas units":BigInt(review.gas).toString()
+        } : review.swapApproval ? {
+            Network:"BNB Smart Chain mainnet", Action:"Set PancakeSwap V2 router allowance",
+            Wallet:review.transaction.from, Token:review.token, Spender:ROUTER,
+            "Exact token allowance":review.amount, "Estimated gas units":BigInt(review.gas).toString()
         } : review.minimum !== undefined ? {
             Network:"BNB Smart Chain mainnet", Route:review.route?.length === 3 ? "PancakeSwap V2 via Binance-Peg USDT" : "PancakeSwap V2 direct pool", Router:review.transaction.to,
-            Recipient:review.recipient, "Input BNB":review.amount, "Output token":review.token,
+            Recipient:review.recipient, "Input asset":review.sell ? review.token : "BNB",
+            "Input amount":review.amount, "Output asset":review.sell ? "BNB" : review.token,
             "Quoted output":review.quoted, "Minimum received":review.minOutput, "Slippage limit":(review.slippage/100)+"%",
             "Expires at":new Date(review.expiry*1000).toLocaleTimeString(), "Estimated gas units":BigInt(review.gas).toString()
         } : {
@@ -244,7 +282,7 @@ export function mountSend() {
 
     function showAssetFields() {
         const kind = el("kind").value;
-        const swap = kind === "swap";
+        const swap = kind === "swap" || kind === "sell";
         const stake = kind === "stake";
         const token = kind === "token" || swap;
         el("token-field").hidden = !token;
@@ -269,10 +307,12 @@ export function mountSend() {
     openSwapRoute();
     el("quote").addEventListener("click", () => run(async () => {
         report("Checking direct and eligible two-pool PancakeSwap V2 routes…");
+        const sell = el("kind").value === "sell";
         const quote = await quoteSwap({amount:el("amount").value.trim(),token:el("token").value.trim(),
-            slippage:Number(el("slippage").value)});
-        report("Current quote: " + quote.quoted + " tokens. Minimum at this slippage: " + quote.minOutput
-            + " tokens. " + (quote.route.length === 3 ? "Route via Binance-Peg USDT. " : "Direct route. ")
+            slippage:Number(el("slippage").value),sell});
+        const asset = sell ? " BNB. " : " tokens. ";
+        report("Current quote: " + quote.quoted + asset + "Minimum at this slippage: " + quote.minOutput
+            + asset + (quote.route.length === 3 ? "Route via Binance-Peg USDT. " : "Direct route. ")
             + "A fresh quote is required for wallet approval.");
     }));
     el("form").addEventListener("submit", event => {
@@ -285,16 +325,19 @@ export function mountSend() {
             const kind = el("kind").value;
             const recipient = el("recipient").value.trim();
             const amount = el("amount").value.trim();
-            const token = kind === "token" || kind === "swap" ? el("token").value.trim() : null;
-            if (kind !== "swap") address(recipient);
+            const swap = kind === "swap" || kind === "sell";
+            const token = kind === "token" || swap ? el("token").value.trim() : null;
+            if (!swap) address(recipient);
             if (token !== null) address(token);
             const {from} = await walletAccount(true);
-            review = kind === "swap"
-                ? await prepareSwap({from,amount,token,slippage:Number(el("slippage").value)})
+            review = swap
+                ? await prepareSwap({from,amount,token,slippage:Number(el("slippage").value),sell:kind === "sell"})
                 : kind === "stake" ? await prepareStake({from,validator:recipient,amount})
                     : await prepareTransfer({from,recipient,amount,token});
             showReview();
-            report("Review the asset, recipient and amount before opening your wallet.");
+            report(review.swapApproval
+                ? "This approval sets the router allowance to the exact token amount. After it confirms, review the swap again."
+                : "Review the asset, recipient and amount before opening your wallet.");
         });
     });
     el("confirm").addEventListener("click", () => run(async () => {
@@ -337,7 +380,7 @@ export function mountSend() {
         if (!review || !hash) return;
         const state = await confirmTransfer(review,hash);
         if (state === "pending") return report("Confirmation is pending. Check the same receipt again.");
-        const message = review.validator ? "The reviewed BNB delegation was confirmed." : review.minimum !== undefined
+        const message = review.swapApproval ? "Token allowance confirmed. Click Review swap to prepare the trade." : review.validator ? "The reviewed BNB delegation was confirmed." : review.minimum !== undefined
             ? "The reviewed swap was confirmed with at least the minimum output."
             : "The reviewed transfer was confirmed.";
         report({confirmed:message,reverted:"The transaction reverted.",
