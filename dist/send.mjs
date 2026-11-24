@@ -1,4 +1,5 @@
 import { selectedProvider, walletForReview } from "./wallet.mjs";
+import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress } from "./agentic.mjs";
 import { ADDRESS, HASH, MAINNET, rpc } from "./chain.mjs";
 const STAKE_HUB = "0x0000000000000000000000000000000000002002";
 const undelegatedTopic = "0x3aace7340547de7b9156593a7652dc07ee900cea3fd8f82cb6c9d38b40829802";
@@ -241,6 +242,21 @@ export async function confirmTransfer(review, hash, read = rpc) {
 
 export function mountSend() {
     const el = id => document.getElementById("send-" + id);
+    const signerLabel = document.createElement("label");
+    signerLabel.htmlFor = "send-agentic-address";
+    signerLabel.textContent = "Agentic Wallet address";
+    const signer = document.createElement("input");
+    signer.id = signerLabel.htmlFor;
+    signer.className = "numeric";
+    signer.placeholder = "0x…";
+    signer.maxLength = 42;
+    signer.value = agenticAddress();
+    const help = document.createElement("p");
+    help.textContent = "Enter your Agentic Wallet address to prepare a Binance CLI preview. Leave it blank to use a browser wallet.";
+    el("kind").previousElementSibling.before(signerLabel, signer, help);
+    addEventListener("reep-agentic-address", () => { signer.value = agenticAddress(); });
+    const preview = addAgenticPreview(el("confirm"));
+
     const reverse = document.createElement("option");
     reverse.value = "sell";
     reverse.textContent = "Swap token to BNB";
@@ -266,16 +282,16 @@ export function mountSend() {
         if (saved?.review?.transaction && (HASH.test(saved.hash ?? "") || saved.hash === null)) {
             review = saved.review;
             hash = saved.hash || undefined;
-            awaitingWallet = !hash;
+            awaitingWallet = !hash && !saved.externalDraft;
         }
     } catch {
         // Current tab state remains available without storage.
     }
 
-    function save(next) {
+    function save(next, externalDraft = false) {
         try {
             if (next === undefined) localStorage.removeItem(storageKey);
-            else localStorage.setItem(storageKey, JSON.stringify({review,hash:next}));
+            else localStorage.setItem(storageKey, JSON.stringify({review,hash:next,externalDraft}));
         } catch {
             // Current tab still retains the submission lock.
         }
@@ -283,9 +299,11 @@ export function mountSend() {
 
     function controls() {
         el("prepare").disabled = busy || awaitingWallet || Boolean(hash);
+        el("confirm").hidden = Boolean(review?.agentic);
         el("confirm").disabled = busy || !review || awaitingWallet || Boolean(hash);
-        el("recover").hidden = !awaitingWallet;
+        el("recover").hidden = !(awaitingWallet || (review?.agentic && !hash));
         el("recover-submit").disabled = busy;
+        el("recover-submit").textContent = review?.agentic ? "Check receipt" : "Recover receipt";
         el("check").disabled = busy;
         el("quote").disabled = busy;
     }
@@ -344,6 +362,9 @@ export function mountSend() {
             entry.textContent = value;
             details.append(name,entry);
         }
+        preview.details.hidden = !review.agentic;
+        preview.details.open = Boolean(review.agentic);
+        preview.command.value = review.agentic ? agenticPreviewCommand(review.transaction) : "";
         el("review").hidden = false;
     }
 
@@ -406,13 +427,21 @@ export function mountSend() {
             const token = kind === "token" || swap ? el("token").value.trim() : null;
             if (!swap) address(recipient);
             if (token !== null) address(token);
-            const {from} = await walletAccount(true);
+            const agentic = Boolean(signer.value.trim());
+            const from = agentic ? await checkAgenticAddress(signer.value.trim()) : (await walletAccount(true)).from;
             review = swap
                 ? await prepareSwap({from,amount,token,slippage:Number(el("slippage").value),sell:kind === "sell"})
                 : ["unstake","claim"].includes(kind) ? await prepareStakeExit({from,validator:recipient,amount,kind})
                 : kind === "stake" ? await prepareStake({from,validator:recipient,amount})
                     : await prepareTransfer({from,recipient,amount,token});
+            review.agentic = agentic;
+            if (agentic) save(null, true);
+            else save(undefined);
             showReview();
+            if (agentic) {
+                report("Review this action, then run the Binance CLI preview below. Paste its transaction hash after you sign.");
+                return;
+            }
             report(review.swapApproval
                 ? "This approval sets the router allowance to the exact token amount. After it confirms, review the swap again."
                 : "Review the asset, recipient and amount before opening your wallet.");
@@ -443,21 +472,17 @@ export function mountSend() {
     el("recover").addEventListener("submit", event => {
         event.preventDefault();
         run(async () => {
-            if (!awaitingWallet || !review) return;
+            if (!review || hash || (!awaitingWallet && !review.agentic)) return;
             const candidate = el("recovery-hash").value.trim();
             const state = await confirmTransfer(review,candidate);
             if (state === "pending") return report("No confirmed matching receipt yet. Check the same hash again.");
             hash = candidate;
             awaitingWallet = false;
-            save(hash);
             exposeReceipt();
-            report("Matching receipt found. Check the result.");
+            finishReceipt(state);
         });
     });
-    el("check").addEventListener("click", () => run(async () => {
-        if (!review || !hash) return;
-        const state = await confirmTransfer(review,hash);
-        if (state === "pending") return report("Confirmation is pending. Check the same receipt again.");
+    function finishReceipt(state) {
         const message = review.exitKind === "unstake" ? "Unstake confirmed. Your BNB is now in the withdrawal queue."
             : review.exitKind === "claim" ? "The unstaked BNB claim was confirmed."
             : review.swapApproval ? "Token allowance confirmed. Click Review swap to prepare the trade." : review.validator ? "The reviewed BNB delegation was confirmed." : review.minimum !== undefined
@@ -468,8 +493,17 @@ export function mountSend() {
         save(undefined);
         hash = undefined;
         review = undefined;
+        el("review").hidden = true;
+        preview.command.value = "";
         el("confirm").disabled = true;
         el("check").hidden = true;
+    }
+
+    el("check").addEventListener("click", () => run(async () => {
+        if (!review || !hash) return;
+        const state = await confirmTransfer(review,hash);
+        if (state === "pending") return report("Confirmation is pending. Check the same receipt again.");
+        finishReceipt(state);
     }));
     if (review) showReview();
     if (hash) exposeReceipt();
