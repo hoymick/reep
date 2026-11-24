@@ -7,11 +7,14 @@ export function mountOnchain() {
     const report = message => { el("status").textContent = message; };
     const contract = REEP_CONTRACT;
     const controls = [...el("workspace").querySelectorAll("button")];
+    el("sender").required = false;
+    el("create").querySelector("button[type=submit], button:not([type])").textContent = "Create request";
     let verified = false;
     let busy = false;
     let review;
     let submittedHash;
     let receiptUrl;
+    let confirmedHash;
 
     const manualCopy = document.createElement("details");
     append(manualCopy, "summary", "Show unsigned transaction JSON");
@@ -70,20 +73,33 @@ export function mountOnchain() {
         append(box, "p", current.payer ? "Paid" : current.closed ? "Cancelled" : expired ? "Expired" : "Awaiting payment");
         if (!current.closed) {
             for (const kind of expired ? ["cancel"] : ["pay", "cancel"]) {
-                const button = append(box, "button", kind === "pay" ? "Review payment" : "Review cancellation");
+                const button = append(box, "button", kind === "pay" ? "Pay " + formatBNB(current.amount) + " BNB" : "Review cancellation");
                 button.type = "button";
                 button.className = "secondary";
                 button.addEventListener("click", () => run(async () => {
-                    if (!el("sender").reportValidity()) {
-                        report("Enter your wallet address in the Create a request panel first.");
-                        return;
-                    }
                     const fresh = await readRequest(contract, current.id);
-                    await showReview(kind, {request: fresh});
+                    await startAction(kind, {request: fresh});
                 }));
             }
         }
         report("Request read from BNB Smart Chain.");
+    }
+
+    async function startAction(kind, data) {
+        const sender = el("sender");
+        let provider = selectedProvider();
+        if (!sender.value.trim()) {
+            const session = await walletForReview();
+            sender.value = session.account;
+            provider = session.provider;
+        }
+        if (!sender.reportValidity()) throw Error("Enter a valid wallet address.");
+
+        const accounts = kind !== "cancel" && provider
+            ? await provider.request({method: "eth_accounts"}) : [];
+        const direct = accounts?.[0]?.toLowerCase() === sender.value.trim().toLowerCase();
+        await showReview(kind, data);
+        if (direct) await submitToWallet(provider);
     }
 
     async function showReview(kind, data) {
@@ -96,6 +112,7 @@ export function mountOnchain() {
         transactionJson.value = JSON.stringify({chainId: 56, ...review.transaction});
         manualCopy.open = false;
         submittedHash = undefined;
+        confirmedHash = undefined;
         el("hash").readOnly = false;
         receiptUrl = undefined;
         el("receipt-link").replaceChildren();
@@ -117,7 +134,7 @@ export function mountOnchain() {
             append(details, "dd", value);
         }
         el("review").hidden = false;
-        report("Check the review before approving in your wallet.");
+        report("Check the review. For a Binance Agentic Wallet, copy the unsigned details and use Binance’s external signing flow.");
         el("review").scrollIntoView({block: "nearest"});
     }
 
@@ -137,15 +154,14 @@ export function mountOnchain() {
 
     el("create").addEventListener("submit", event => {
         event.preventDefault();
-        run(() => showReview("create", {amount: toWei(el("amount").value.trim()), expiry: Math.floor(Date.now()/1000)+86400}));
+        run(() => startAction("create", {amount: toWei(el("amount").value.trim()), expiry: Math.floor(Date.now()/1000)+86400}));
     });
     el("lookup").addEventListener("submit", event => {
         event.preventDefault();
         run(loadRequest);
     });
 
-    el("approve").addEventListener("click", () => run(async () => {
-        const provider = selectedProvider();
+    async function submitToWallet(provider) {
         if (!review || submittedHash || !provider?.request) throw Error("Use a compatible browser wallet or copy the review to your external wallet.");
         // Obtain chain and account without modifying wallet controls.
         const [chain, accounts] = await Promise.all([
@@ -153,12 +169,31 @@ export function mountOnchain() {
         ]);
         if (BigInt(chain) !== BigInt(MAINNET)) throw Error("Select BNB Smart Chain mainnet in your wallet.");
         if (accounts?.[0]?.toLowerCase() !== review.transaction.from.toLowerCase()) throw Error("The selected wallet does not match the review.");
+        report("Review and confirm this transaction in your wallet.");
         const hash = await provider.request({method: "eth_sendTransaction", params: [review.transaction]});
         submittedHash = hash;
         el("hash").readOnly = true;
         el("hash").value = hash;
-        report("Submitted. Check the receipt to verify the outcome before trying again.");
-    }));
+        receiptLink(hash);
+        report("Submitted. Waiting for confirmation on BNB Smart Chain.");
+        pollReceipt(review, hash);
+    }
+
+    function pollReceipt(action, hash, attempts = 12) {
+        setTimeout(() => {
+            if (review !== action || submittedHash !== hash || confirmedHash === hash) return;
+            if (busy) {
+                pollReceipt(action, hash, attempts);
+                return;
+            }
+            run(async () => {
+                const state = await checkReceipt(hash);
+                if (state === "pending" && attempts > 1) pollReceipt(action, hash, attempts - 1);
+            });
+        }, 2500);
+    }
+
+    el("approve").addEventListener("click", () => run(() => submitToWallet(selectedProvider())));
     el("copy").addEventListener("click", async () => {
         if (!review || busy) return;
         const copiedReview = review;
@@ -171,29 +206,35 @@ export function mountOnchain() {
             if (review === copiedReview && !busy) report("Automatic copy is unavailable. Select and copy the unsigned transaction JSON above.");
         }
     });
+    async function checkReceipt(hash) {
+        const result = await confirmAction(review, hash);
+        submittedHash = hash;
+        el("hash").readOnly = true;
+        receiptLink(hash);
+        if (result.state === "pending") {
+            report("Waiting for confirmation. You can also click Check receipt.");
+            return result.state;
+        }
+        if (result.state === "reverted") {
+            confirmedHash = hash;
+            report("The transaction reverted. Check the request status before trying again.");
+            return result.state;
+        }
+        if (confirmedHash === hash) return result.state;
+        const id = result.id.toString();
+        el("id").value = id;
+        const share = link(el("receipt-link"), " Open shareable request #" + id, "#request-" + id);
+        share.className = "request-share";
+        confirmedHash = hash;
+        await loadRequest();
+        report(review.kind === "pay" ? "Request #" + id + " paid on-chain." : "Confirmed on-chain for request #" + id + ".");
+        return result.state;
+    }
+
     el("receipt").addEventListener("submit", event => {
         event.preventDefault();
         run(async () => {
-            if (!review) return;
-            const hash = submittedHash ?? el("hash").value.trim();
-            const result = await confirmAction(review, hash);
-            submittedHash = hash;
-            el("hash").readOnly = true;
-            receiptLink(hash);
-            if (result.state === "pending") {
-                report("No confirmed receipt yet. Check again before submitting another transaction.");
-                return;
-            }
-            if (result.state === "reverted") {
-                report("The transaction reverted. Check the request status before you prepare a new review.");
-                return;
-            }
-            const id = result.id.toString();
-            el("id").value = id;
-            await loadRequest();
-            report("Confirmed on-chain for request #" + id + ".");
-            const share = link(el("receipt-link"), " Open shareable request #" + id, "#request-" + id);
-            share.className = "request-share";
+            if (review) await checkReceipt(submittedHash ?? el("hash").value.trim());
         });
     });
 
@@ -206,7 +247,7 @@ export function mountOnchain() {
 
     if (contract) {
         el("workspace").hidden = false;
-        el("deployment").textContent = "Review and confirm each action in your wallet. BNB gas fees apply.";
+        el("deployment").textContent = "Confirm once in your connected wallet. REEP checks the receipt automatically. BNB gas fees apply.";
         addEventListener("hashchange", openSharedRequest);
         openSharedRequest();
     }
