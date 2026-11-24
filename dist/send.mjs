@@ -1,6 +1,8 @@
 import { selectedProvider, walletForReview } from "./wallet.mjs";
 import { ADDRESS, HASH, MAINNET, rpc } from "./chain.mjs";
 const STAKE_HUB = "0x0000000000000000000000000000000000002002";
+const undelegatedTopic = "0x3aace7340547de7b9156593a7652dc07ee900cea3fd8f82cb6c9d38b40829802";
+const claimedTopic = "0xf7a40077ff7a04c7e61f6f26fb13774259ddf1b6bce9ecf26a8276cdd3992683";
 const delegatedTopic = "0x24d7bda8602b916d64417f0dbfe2e2e88ec9b1157bd9f596dfdb91ba26624e04";
 const ROUTER = "0x10ed43c718714eb63d5aa57b78b54704e256024e";
 const WBNB = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c";
@@ -134,6 +136,53 @@ export async function prepareStake({from, validator, amount}, read = rpc) {
     return {transaction,recipient:validator,validator,amount,units:units.toString(),gas};
 }
 
+export async function prepareStakeExit({from, validator, amount, kind}, read = rpc) {
+    from = address(from);
+    validator = address(validator);
+    const call = (to, data) => read("eth_call", [{to,data},"latest"]);
+    async function number(to, data) {
+        const value = await call(to, data);
+        if (!/^0x[0-9a-f]{64}$/i.test(value ?? "")) throw Error("Staking data is unavailable.");
+        return BigInt(value);
+    }
+    const creditWord = await call(STAKE_HUB,"0xdbda7fb3"+uintWord(validator));
+    if (!/^0x0{24}[0-9a-f]{40}$/i.test(creditWord ?? "") || BigInt(creditWord) === 0n) {
+        throw Error("No staking credit contract was found for this validator.");
+    }
+    const credit = "0x"+creditWord.slice(-40);
+    const owner = uintWord(from);
+    let parameter, estimate, wait;
+    if (kind === "claim") {
+        parameter = await number(credit,"0x2f2d448a"+owner);
+        if (!parameter) {
+            const pending = await number(credit,"0x038c0023"+owner);
+            if (!pending) throw Error("This wallet has no queued withdrawals for this validator.");
+            const next = await call(credit,"0xd241c1ea"+owner+uintWord(0));
+            if (/^0x[0-9a-f]{192}$/i.test(next ?? "")) {
+                const unlock = new Date(Number(BigInt("0x"+next.slice(-64))) * 1000);
+                if (Number.isFinite(unlock.getTime())) throw Error("Next withdrawal unlocks " + unlock.toLocaleString() + ".");
+            }
+            throw Error("No withdrawal is available to claim yet.");
+        }
+        estimate = await number(credit,"0xa9664feb"+owner+uintWord(parameter));
+    } else {
+        const units = tokenUnits(amount,18);
+        const [shares, balance, period] = await Promise.all([
+            number(credit,"0x647df759"+uintWord(units)),
+            number(credit,"0x70a08231"+owner),
+            number(STAKE_HUB,"0xfc0c5ff1")
+        ]);
+        if (!shares || shares > balance) throw Error("This wallet does not hold enough staking shares for that amount.");
+        parameter = shares;
+        estimate = await number(credit,"0x91faf0b4"+uintWord(shares));
+        wait = period.toString();
+    }
+    const selector = kind === "claim" ? "0xaad3ec96" : "0x4d99dd16";
+    const transaction = {from,to:STAKE_HUB,value:"0x0",data:selector+uintWord(validator)+uintWord(parameter)};
+    const gas = await read("eth_estimateGas",[transaction]);
+    return {transaction,validator,amount:formatUnits(estimate,18),exitKind:kind,parameter:parameter.toString(),wait,gas};
+}
+
 export async function confirmTransfer(review, hash, read = rpc) {
     if (!HASH.test(hash)) throw Error("The transaction hash is invalid.");
     const [receipt,sent] = await Promise.all([read("eth_getTransactionReceipt",[hash]),read("eth_getTransactionByHash",[hash])]);
@@ -146,6 +195,15 @@ export async function confirmTransfer(review, hash, read = rpc) {
     }
     if (receipt.status === "0x0") return "reverted";
     if (receipt.status !== "0x1") throw Error("Unexpected receipt status.");
+    if (review.exitKind) {
+        const unstake = review.exitKind === "unstake";
+        const matched = receipt.logs.some(log => same(log.address,STAKE_HUB)
+            && same(log.topics[0],unstake ? undelegatedTopic : claimedTopic)
+            && same(log.topics[1],"0x"+uintWord(review.validator)) && same(log.topics[2],"0x"+uintWord(expected.from))
+            && (unstake ? /^0x[0-9a-f]{128}$/i.test(log.data ?? "") && same(log.data.slice(0,66),"0x"+uintWord(review.parameter))
+                : /^0x[0-9a-f]{64}$/i.test(log.data ?? "") && BigInt(log.data) > 0n));
+        return matched ? "confirmed" : "unconfirmed-amount";
+    }
     if (review.validator) {
         const matched = receipt.logs.some(log => same(log.address,STAKE_HUB) && same(log.topics[0],delegatedTopic)
             && same(log.topics[1],"0x"+uintWord(review.validator)) && same(log.topics[2],"0x"+uintWord(expected.from))
@@ -187,6 +245,14 @@ export function mountSend() {
     reverse.value = "sell";
     reverse.textContent = "Swap token to BNB";
     el("kind").append(reverse);
+    for (const [value,label] of [["unstake","Unstake BNB"],["claim","Claim unstaked BNB"]]) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        el("kind").append(option);
+    }
+    const amountField = el("amount");
+    const amountLabel = el("form").querySelector('label[for="send-amount"]');
     const swapNotice = [...el("form").querySelectorAll("p")].find(item => item.textContent.includes("single PancakeSwap V2 pool"));
     if (swapNotice) swapNotice.textContent = "Trading carries risk. REEP compares direct and eligible two-pool PancakeSwap V2 quotes by token output. Gas can differ by route. Tokens with transfer fees may be unsupported.";
     const storageKey = "reep.transfer.pending.v1";
@@ -244,7 +310,14 @@ export function mountSend() {
     }
 
     function showReview() {
-        const fields = review.validator ? {
+        const fields = review.exitKind ? {
+            Network:"BNB Smart Chain mainnet", Action:review.exitKind === "claim" ? "Claim unstaked BNB" : "Unstake BNB",
+            Wallet:review.transaction.from, Validator:review.validator, Contract:review.transaction.to,
+            "Expected BNB":review.amount,
+            ...(review.exitKind === "claim" ? {"Mature withdrawals":review.parameter}
+                : {"Staking shares (base units)":review.parameter,"Current unbonding period":review.wait+" seconds"}),
+            "Estimated gas units":BigInt(review.gas).toString()
+        } : review.validator ? {
             Network:"BNB Smart Chain mainnet", Action:"Delegate stake", Sender:review.transaction.from, Validator:review.validator,
             Contract:review.transaction.to, "Amount staked":review.amount+" BNB", "Delegate voting power":"No",
             "Estimated gas units":BigInt(review.gas).toString()
@@ -283,7 +356,7 @@ export function mountSend() {
     function showAssetFields() {
         const kind = el("kind").value;
         const swap = kind === "swap" || kind === "sell";
-        const stake = kind === "stake";
+        const stake = ["stake","unstake","claim"].includes(kind);
         const token = kind === "token" || swap;
         el("token-field").hidden = !token;
         el("token").required = token;
@@ -293,9 +366,13 @@ export function mountSend() {
         el("recipient").required = !swap;
         el("slippage-field").hidden = !swap;
         el("quote").hidden = !swap;
-        el("prepare").textContent = stake ? "Review delegation" : swap ? "Review swap" : "Review transfer";
+        amountField.hidden = amountLabel.hidden = kind === "claim";
+        amountField.required = kind !== "claim";
+        el("prepare").textContent = {stake:"Review delegation",unstake:"Review unstake",claim:"Review claim"}[kind]
+            ?? (swap ? "Review swap" : "Review transfer");
     }
     el("kind").addEventListener("change",showAssetFields);
+    el("form").addEventListener("reep-action-draft", showAssetFields);
     function openSwapRoute() {
         if (location.hash === "#swap" || location.hash === "#stake") {
             el("kind").value = location.hash.slice(1);
@@ -332,6 +409,7 @@ export function mountSend() {
             const {from} = await walletAccount(true);
             review = swap
                 ? await prepareSwap({from,amount,token,slippage:Number(el("slippage").value),sell:kind === "sell"})
+                : ["unstake","claim"].includes(kind) ? await prepareStakeExit({from,validator:recipient,amount,kind})
                 : kind === "stake" ? await prepareStake({from,validator:recipient,amount})
                     : await prepareTransfer({from,recipient,amount,token});
             showReview();
@@ -380,7 +458,9 @@ export function mountSend() {
         if (!review || !hash) return;
         const state = await confirmTransfer(review,hash);
         if (state === "pending") return report("Confirmation is pending. Check the same receipt again.");
-        const message = review.swapApproval ? "Token allowance confirmed. Click Review swap to prepare the trade." : review.validator ? "The reviewed BNB delegation was confirmed." : review.minimum !== undefined
+        const message = review.exitKind === "unstake" ? "Unstake confirmed. Your BNB is now in the withdrawal queue."
+            : review.exitKind === "claim" ? "The unstaked BNB claim was confirmed."
+            : review.swapApproval ? "Token allowance confirmed. Click Review swap to prepare the trade." : review.validator ? "The reviewed BNB delegation was confirmed." : review.minimum !== undefined
             ? "The reviewed swap was confirmed with at least the minimum output."
             : "The reviewed transfer was confirmed.";
         report({confirmed:message,reverted:"The transaction reverted.",
