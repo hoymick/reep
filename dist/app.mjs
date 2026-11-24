@@ -1,6 +1,7 @@
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
 import { mountSend } from "./send.mjs";
+import { mountAgenticAddress } from "./agentic.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountMarketTools } from "./markets.mjs";
@@ -217,6 +218,7 @@ async function refreshWalletNetwork() {
     if (revision === networkRevision) showWalletNetwork(chainId);
 }
 
+mountAgenticAddress();
 mountWalletPicker();
 onWalletAccount(account => {
     connectedAccount = account;
