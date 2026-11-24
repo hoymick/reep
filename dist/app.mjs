@@ -2,7 +2,7 @@ import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, sele
 import { mountAppCatalog } from "./apps.mjs";
 import { mountSend } from "./send.mjs";
 import { mountBridge } from "./bridge.mjs";
-import { mountAgenticAddress } from "./agentic.mjs";
+import { mountAgenticAddress, readAgenticName } from "./agentic.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountMarketTools } from "./markets.mjs";
@@ -134,7 +134,10 @@ function clearChoices() {
 }
 
 function replyWithChoices(text, options) {
-    const reply = message(text);
+    addChatChoices(message(text), options);
+}
+
+function addChatChoices(reply, options) {
     choices = element("span", "", "chat-choices");
     choices.setAttribute("role","group");
     choices.setAttribute("aria-label","Suggested actions");
@@ -181,9 +184,43 @@ function askGuide(text) {
     replyWithChoices(text, [["Cancel", () => showChatMenu(false, "Draft cancelled. What would you like to do?")]]);
 }
 
-function startGuide(kind) {
-    guided = {kind};
-    askGuide(firstQuestion[kind]);
+function startGuide(kind, recipient) {
+    guided = {kind,recipient};
+    askGuide(recipient ? "How much BNB do you want to send to this wallet?" : firstQuestion[kind]);
+}
+
+function walletSuggestions(address) {
+    return [
+        ["Send BNB", () => startGuide("send", address)],
+        ["Check BNB balance", () => void replyWithWalletBalance(address)],
+        ["Watch wallet", () => void answerAction({kind:"watch-wallet",args:[address]})],
+        ["More actions", () => showChatMenu()]
+    ];
+}
+
+async function replyWithWalletBalance(address) {
+    const reply = message("Reading the BNB balance on mainnet…");
+    try {
+        const value = await rpc("eth_getBalance", [address,"latest"]);
+        if (!/^0x[0-9a-f]+$/i.test(value ?? "")) throw Error("Balance unavailable.");
+        reply.textContent = "Wallet balance: " + formatBNB(value) + " BNB.";
+    } catch {
+        reply.textContent = "I couldn’t load the BNB balance. Try again in a moment.";
+    }
+    if (chat.lastElementChild === reply) addChatChoices(reply, walletSuggestions(address));
+}
+
+async function replyToAddress(address) {
+    const reply = message("Checking the registered Agent ID on BNB Smart Chain…");
+    addChatChoices(reply, walletSuggestions(address));
+    let label;
+    try {
+        const name = await readAgenticName(address);
+        label = name ? "Registered Agent ID: " + name + "." : "This wallet has no registered Agent ID.";
+    } catch {
+        label = "I couldn’t check this wallet’s Agent ID right now.";
+    }
+    if (reply.isConnected) reply.firstChild.textContent = label;
 }
 
 function draftRequest(amount) {
@@ -196,7 +233,7 @@ function draftRequest(amount) {
 }
 
 function acceptGuide(input) {
-    const {kind, amount, usd} = guided;
+    const {kind, amount, usd, recipient} = guided;
     if (kind === "pay") {
         const match = input.match(/^(?:#|https:\/\/reep-axm\.pages\.dev\/#request-)?([1-9]\d{0,77})$/i);
         if (!match) return askGuide("Enter a positive request ID, such as 1, or paste its REEP request link.");
@@ -221,13 +258,17 @@ function acceptGuide(input) {
     const match = input.match(/^(\d+(?:\.\d+)?)\s*(bnb|usd)?$/i);
     const value = match && parseAmount(match[1] + " BNB");
     const inDollars = match?.[2]?.toLowerCase() === "usd";
-    if (!value || (inDollars && kind !== "send")) {
-        return askGuide(kind === "send" ? "Enter a positive amount, such as 0.01 BNB or 0.10 USD."
+    if (!value || (inDollars && (kind !== "send" || recipient))) {
+        return askGuide(kind === "send" && !recipient ? "Enter a positive amount, such as 0.01 BNB or 0.10 USD."
             : "Enter a positive BNB amount, such as 0.01 BNB.");
     }
     if (kind === "request") {
         guided = undefined;
         return draftRequest(value);
+    }
+    if (recipient) {
+        guided = undefined;
+        return void answerAction({kind:"native",args:[value,recipient]});
     }
     guided = {kind,amount:value,usd:inDollars};
     askGuide(kind === "swap" ? "Paste the output token’s BNB Smart Chain contract address."
@@ -267,7 +308,20 @@ byId("chat-form").addEventListener("submit", event => {
         return;
     }
     if (guided) return acceptGuide(command);
+    if (validAddress.test(command)) {
+        void replyToAddress(command);
+        return;
+    }
     message(answerQuestion(command));
+});
+
+promptInput.addEventListener("paste", event => {
+    const value = event.clipboardData?.getData("text/plain").trim();
+    const replacesInput = promptInput.selectionStart === 0 && promptInput.selectionEnd === promptInput.value.length;
+    if (!validAddress.test(value ?? "") || (promptInput.value.trim() && !replacesInput)) return;
+    event.preventDefault();
+    promptInput.value = value;
+    byId("chat-form").requestSubmit();
 });
 
 byId("clear").addEventListener("click", () => {
