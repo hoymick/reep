@@ -1,3 +1,5 @@
+import { fetchResearch, formatUsd, mountResearch, securitySignals, wrappedBNB } from "./research.mjs";
+import { mountDefi } from "./defi.mjs";
 import { mountMessages } from "./messages.mjs";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
@@ -77,6 +79,38 @@ async function answerAction({kind, args}) {
         }
         return;
     }
+    if (kind === "token-price" || kind === "token-risk") {
+        const contract = first?.toLowerCase() ?? wrappedBNB;
+        const reply = message("Checking live BNB Smart Chain data…");
+        try {
+            const dossier = await fetchResearch(contract);
+            if (!reply.isConnected) return;
+            if (kind === "token-price") {
+                const token = dossier.market.data;
+                reply.textContent = token?.price
+                    ? (first ? (token.symbol || contract) : "BNB (WBNB reference)") + " is " + formatUsd(token.price) +
+                        " according to GeckoTerminal. This is a market reference. Swap quotes can differ."
+                    : "GeckoTerminal did not return a price for this token.";
+            } else {
+                const security = dossier.security.data;
+                const findings = securitySignals(security).filter(([label, value]) => label !== "Open source" && value === "Yes");
+                reply.textContent = !security ? "GoPlus did not return a security record for this token."
+                    : findings.length ? "GoPlus reported these indicators: " + findings.map(([label]) => label).join(", ") + "."
+                        : "GoPlus did not flag any of the checked risk indicators as positive. Some checks may be unknown.";
+            }
+            actionLink(reply, "Open token research", "#research", () => {
+                byId("contract-address").value = contract;
+                byId("research-form").requestSubmit();
+            });
+        } catch (error) {
+            if (reply.isConnected) reply.textContent = error.message || "Live data is unavailable.";
+        }
+        return;
+    }
+    if (kind === "defi") {
+        actionLink(message("Open DeFi to check a staking position, review a swap or get a bridge quote."), "Open DeFi", "#defi");
+        return;
+    }
     if (kind === "bridge") {
         actionLink(message("Review a cross-chain delivery quote. Only fund the exact deposit after you approve it in Binance."),
             "Open cross-chain quote", "#bridge", () => {
@@ -130,7 +164,7 @@ let choices;
 let guided;
 let modelHistory = [];
 let modelRequest;
-const aiNote = element("p", "General questions use Cloudflare AI. Wallet actions open a separate review.", "chat-ai-note");
+const aiNote = element("p", "Try “BNB price” or “check token” followed by a contract address for live data. Wallet actions open a review.", "chat-ai-note");
 byId("chat-form").after(aiNote);
 
 async function askModel(command) {
@@ -618,6 +652,7 @@ const screens = {
     apps: "REEP Apps",
     assistant: "Ask REEP",
     research: "Research",
+    defi: "DeFi",
     wallet: "Wallet",
     walkthrough: "Payment guide",
     onchain: "On-chain payments",
@@ -653,13 +688,6 @@ document.querySelector(".skip-link").addEventListener("click", event => {
 window.addEventListener("hashchange", showScreen);
 showScreen();
 mountMessages({ provider: selectedProvider, wallet: () => connectedAccount, agenticAddress });
-byId("research-form").addEventListener("submit", event => {
-    event.preventDefault();
-    const address = byId("contract-address").value;
-    if (!/^0x[0-9a-f]{40}$/i.test(address)) return;
-    window.open("https://bscscan.com/token/" + address, "_blank", "noopener,noreferrer");
-});
-
 const appearance = byId("appearance");
 try {
     const savedAppearance = localStorage.getItem("reep.appearance");
@@ -686,8 +714,9 @@ mountWatchlist();
 
 mountDeployment();
 mountMarketTools();
-
+mountResearch();
 mountSend();
+mountDefi({ wallet: () => connectedAccount, draft: openSendDraft });
 mountBridge();
 if (location.hash === "#bridge") byId("bridge-panel").scrollIntoView();
 

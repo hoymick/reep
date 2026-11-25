@@ -1,4 +1,4 @@
-import { ADDRESS, rpc } from "./chain.mjs";
+import { ADDRESS } from "./chain.mjs";
 
 const marketOrigin = "https://api.geckoterminal.com/api/v2/networks/bsc/";
 const money = new Intl.NumberFormat("en-US", {
@@ -188,36 +188,5 @@ export function mountMarketTools() {
             return;
         }
         loadPools("tokens/" + address + "/pools");
-    });
-
-    const check = byId("research-checks");
-    const riskStatus = byId("research-status");
-    const riskList = byId("research-results");
-    check.addEventListener("click", async () => {
-        const address = byId("contract-address").value.trim();
-        if (!ADDRESS.test(address)) {
-            riskStatus.textContent = "Enter a valid BNB Chain contract address.";
-            return;
-        }
-        check.disabled = true;
-        riskList.replaceChildren();
-        riskStatus.textContent = "Checking contract evidence for " + address;
-        const [code, owner, proxy] = await Promise.allSettled([
-            rpc("eth_getCode", [address,"latest"]),
-            rpc("eth_call", [{to:address,data:"0x8da5cb5b"},"latest"]),
-            rpc("eth_getStorageAt", [address,"0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc","latest"])
-        ]);
-        const addressResult = result => result.status === "fulfilled" && /^0x0{24}[a-f0-9]{40}$/i.test(result.value)
-            ? "0x" + result.value.slice(-40) : null;
-        const ownerAddress = addressResult(owner);
-        const implementation = addressResult(proxy);
-        append(riskList,"li",code.status === "fulfilled" ? code.value === "0x" ? "No deployed bytecode found." : "Deployed bytecode found." : "Bytecode unavailable.");
-        append(riskList,"li",ownerAddress ? "owner() returned " + ownerAddress : "Standard owner() evidence unavailable.");
-        append(riskList,"li",!implementation ? "EIP-1967 implementation slot evidence unavailable."
-            : /^0x0+$/i.test(implementation) ? "Standard implementation slot is zero. Other proxy types remain possible."
-            : "EIP-1967 implementation slot points to " + implementation);
-        append(riskList,"li","Liquidity locks, sellability, taxes, and hidden privileges are not assessed here.");
-        riskStatus.textContent = "On-chain screening for " + address + ". This is not a safety verdict.";
-        check.disabled = false;
     });
 }

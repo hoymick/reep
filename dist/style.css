@@ -463,3 +463,12 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #connected-wallet { overflow-wrap: anywhere; font-weight: 700; }
 
 .chat-ai-note { margin: .35rem 0 0; font-size: .78rem; color: var(--muted, var(--text)); }
+
+.research-form { max-width: none; }
+#contract-address { max-width: 37rem; }
+#research-results:not(:empty) { margin-block: 1rem; }
+#research-results h3 { margin-bottom: .45rem; }
+#research-results dl, #defi-position { margin-block: .45rem 1rem; }
+#research-results dt, #defi-position dt { font-weight: 700; }
+#research-results dd, #defi-position dd { margin: 0 0 .55rem; overflow-wrap: anywhere; }
+#defi-actions { display: flex; flex-wrap: wrap; gap: .5rem; }

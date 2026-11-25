@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0B0B0B">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <meta name="description" content="REEP is an Agent ID payments workspace for BNB Chain.">
   <title>REEP | Payment requests on BNB Chain</title>
   <link rel="preload" href="fonts/luckiest-guy.woff2" as="font" type="font/woff2" crossorigin>
@@ -22,6 +23,7 @@
         <a href="#assistant" data-screen="assistant">Ask REEP</a>
         <a href="#research" data-screen="research">Research</a>
         <a href="#markets" data-screen="markets">Markets</a>
+        <a href="#defi" data-screen="defi">DeFi</a>
         <a href="#wallet" data-screen="wallet">Wallet</a>
         <a href="#messages" data-screen="messages">Messages<span id="msg-nav-unread" class="msg-badge" hidden></span></a>
       </nav>
@@ -98,15 +100,43 @@
       </div>
     </section>
     <section id="research" data-view hidden>
-      <div class="section-heading"><h1>Research</h1><p>Open a BNB Chain token contract in BscScan to inspect available on-chain data.</p><a class="secondary" href="#watchlist">Open watchlist</a></div>
+      <div class="section-heading"><h1>Research</h1><p>Check contract evidence, tracked liquidity and token risk indicators on BNB Smart Chain.</p><a class="secondary" href="#watchlist">Open watchlist</a></div>
       <form class="panel resource research-form" id="research-form">
         <label for="contract-address">Token contract address</label>
         <input class="numeric" id="contract-address" placeholder="0x…" pattern="0[xX][0-9a-fA-F]{40}" maxlength="42" required>
-        <button class="primary">Inspect on BscScan</button>
-        <button class="secondary" id="research-checks" type="button">Run on-chain checks</button>
+        <button class="primary" id="research-checks">Research token</button>
         <p id="research-status" role="status"></p>
-        <ul id="research-results"></ul>
+        <div id="research-results" class="resource-grid"></div>
+        <a id="research-explorer" class="secondary" target="_blank" rel="noopener noreferrer" hidden>Inspect on BscScan</a>
+        <a id="research-markets" href="#markets" class="secondary" hidden>View markets and charts</a>
       </form>
+    </section>
+    <section id="defi" data-view hidden>
+      <div class="section-heading"><h1>DeFi</h1><p>Review swaps, manage BNB staking and quote cross-chain transfers.</p></div>
+      <div class="resource-grid">
+        <section class="panel resource">
+          <h2>Swaps and bridging</h2>
+          <p>Review a PancakeSwap V2 quote or check a cross-chain delivery through NEAR Intents.</p>
+          <a class="primary" href="#swap">Swap on PancakeSwap</a>
+          <a class="secondary" href="#bridge">Get a bridge quote</a>
+        </section>
+        <form class="panel resource chain-fields" id="defi-position-form">
+          <h2>Native staking position</h2>
+          <label for="defi-wallet">Wallet address or Agent ID</label>
+          <input id="defi-wallet" class="numeric" placeholder="0x… or name.ai" maxlength="42" required>
+          <label for="defi-validator">Validator operator address</label>
+          <input id="defi-validator" class="numeric" placeholder="0x…" maxlength="42" required>
+          <a href="https://www.bnbchain.org/en/bnb-staking" target="_blank" rel="noopener noreferrer">Browse BNB Chain validators</a>
+          <button class="primary">Check position</button>
+          <p id="defi-status" role="status"></p>
+          <dl id="defi-position" hidden></dl>
+          <div id="defi-actions" hidden>
+            <button type="button" class="secondary" data-defi-action="stake">Stake BNB</button>
+            <button type="button" class="secondary" data-defi-action="unstake">Unstake BNB</button>
+            <button type="button" class="secondary" data-defi-action="claim">Claim BNB</button>
+          </div>
+        </form>
+      </div>
     </section>
     <section id="watchlist" data-view hidden>
       <div class="section-heading"><h1>Watchlist</h1><p>Save public BNB Chain wallet and token addresses on this device.</p></div>

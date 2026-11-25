@@ -138,20 +138,42 @@ export async function prepareStake({from, validator, amount}, read = rpc) {
     return {transaction,recipient:validator,validator,amount,units:units.toString(),gas};
 }
 
+async function stakingCredit(validator, read) {
+    const word = await read("eth_call", [{ to: STAKE_HUB, data: "0xdbda7fb3" + uintWord(validator) }, "latest"]);
+    if (!/^0x0{24}[0-9a-f]{40}$/i.test(word ?? "") || BigInt(word) === 0n) {
+        throw Error("No staking credit contract was found for this validator.");
+    }
+    return "0x" + word.slice(-40);
+}
+
+async function stakingNumber(read, to, data) {
+    const value = await read("eth_call", [{ to, data }, "latest"]);
+    if (!/^0x[0-9a-f]{64}$/i.test(value ?? "")) throw Error("Staking data is unavailable.");
+    return BigInt(value);
+}
+
+export async function readStakingPosition({ wallet, validator }, read = rpc) {
+    wallet = address(wallet);
+    validator = address(validator);
+    const credit = await stakingCredit(validator, read);
+    const owner = uintWord(wallet);
+    const number = data => stakingNumber(read, credit, data);
+    const [shares, pending, claimable] = await Promise.all([
+        number("0x70a08231" + owner), number("0x038c0023" + owner), number("0x2f2d448a" + owner)
+    ]);
+    const [delegated, claimAmount] = await Promise.all([
+        shares ? number("0x91faf0b4" + uintWord(shares)) : 0n,
+        claimable ? number("0xa9664feb" + owner + uintWord(claimable)) : 0n
+    ]);
+    return { delegated: formatUnits(delegated, 18), claimAmount: formatUnits(claimAmount, 18), pending, claimable };
+}
+
 export async function prepareStakeExit({from, validator, amount, kind}, read = rpc) {
     from = address(from);
     validator = address(validator);
     const call = (to, data) => read("eth_call", [{to,data},"latest"]);
-    async function number(to, data) {
-        const value = await call(to, data);
-        if (!/^0x[0-9a-f]{64}$/i.test(value ?? "")) throw Error("Staking data is unavailable.");
-        return BigInt(value);
-    }
-    const creditWord = await call(STAKE_HUB,"0xdbda7fb3"+uintWord(validator));
-    if (!/^0x0{24}[0-9a-f]{40}$/i.test(creditWord ?? "") || BigInt(creditWord) === 0n) {
-        throw Error("No staking credit contract was found for this validator.");
-    }
-    const credit = "0x"+creditWord.slice(-40);
+    const number = (to, data) => stakingNumber(read, to, data);
+    const credit = await stakingCredit(validator, read);
     const owner = uintWord(from);
     let parameter, estimate, wait;
     if (kind === "claim") {
