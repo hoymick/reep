@@ -1,0 +1,12 @@
+{
+  "scripts": {
+    "render": "remotion render src.jsx REEP ../reep-mainnet-walkthrough.mp4 --codec=h264 --crf=26 --concurrency=4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4",
+    "remotion": "4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "playwright": "1.51.1"
+  }
+}

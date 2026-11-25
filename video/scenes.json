@@ -1,0 +1,114 @@
+[
+  [
+    "overview",
+    "REEP on BNB Smart Chain",
+    "Mainnet walkthrough",
+    "This is REEP, a wallet and messaging app built around Binance Agentic Wallet and BNB Smart Chain. In this walkthrough we will set up a wallet, inspect holdings, prepare a transfer, verify its receipt, and open a private conversation. We will also visit payment requests and the research tools.",
+    "REEP’s interface in this recording is the app you use on mainnet. Approval and confirmation steps are illustrated so you can see the sequence without moving funds for this video."
+  ],
+  [
+    "wallet",
+    "Set up your Agentic Wallet",
+    "Wallet → Use Agentic Wallet",
+    "Open Wallet. Copy your public Agentic Wallet address from Binance and paste it into the Binance Agentic Wallet field. Select Use Agentic Wallet. REEP checks the Agent ID associated with that address and keeps your selection in this browser.",
+    "The public address identifies the wallet. The paired session stays on your computer. Open Wallet Helper downloads and pick Mac, Windows x64 for Intel and AMD, or Windows ARM64 for an ARM device."
+  ],
+  [
+    "wallet",
+    "Start Wallet Helper",
+    "Install once · keep it running",
+    "Extract the download. On Mac open the Wallet Helper app. On Windows open the helper executable and leave the window running. Start the app on the computer where you paired Binance Agentic Wallet.",
+    "The Windows builds are unsigned. The Binance CLI option is also available in REEP. If you downloaded a newer helper and still see an older screen, close the running helper and reopen the updated copy."
+  ],
+  [
+    "wallet",
+    "Read your wallet balance",
+    "Native BNB → token holdings",
+    "With the address selected, Wallet status shows the native BNB balance on BNB Smart Chain. This is the amount in the chain’s native coin, which is used to pay network fees.",
+    "Click View token holdings. Wallet Helper reads the paired wallet and lists the nonzero balances Binance reports across supported chains. You can check the token symbol, network, balance and contract address, then refresh the list. Holdings are read-only."
+  ],
+  [
+    "assistant",
+    "Ask REEP",
+    "Balance · holdings · payment draft",
+    "Open Ask REEP, or open the mini chat when you are on another page. Ask for your BNB balance or type show my token holdings. You can also paste a wallet address to check the Agent ID and see actions available for that wallet.",
+    "Try send zero point zero zero one B N B to, followed by a registered dot A I name or a full wallet address. REEP resolves the recipient and prepares a draft so you can inspect the amount and destination."
+  ],
+  [
+    "send",
+    "Review a transfer",
+    "Sender · recipient · amount · network",
+    "On the Send screen, check the sender at the top. Enter the recipient’s wallet address or Agent ID, pick the asset, and enter the amount. Click Review transfer. Read the network, destination, amount and estimated gas before opening Wallet Helper.",
+    "For native BNB, choose Review in Wallet Helper. The local helper checks that its paired wallet matches the draft and simulates it through Binance. Only approve when the network, recipient and amount match what you intended."
+  ],
+  [
+    "send",
+    "Approve in Wallet Helper",
+    "Illustrated approval",
+    "The local review shows the amount, wallet addresses and an estimated network fee. Click Confirm and send BNB when you are ready. If Binance asks for confirmation, review and approve it in the Binance app.",
+    "A broadcast transaction has been submitted. Confirmation follows once the network reports a successful receipt. If you already submitted it, check your wallet activity and the receipt before attempting another send."
+  ],
+  [
+    "assistant",
+    "Confirm and recover receipts",
+    "Sent successfully · View receipt on BscScan",
+    "After confirmation, Ask REEP shows Sent successfully with the amount, recipient and a BscScan link. The receipt gives you a record of what happened on-chain.",
+    "If a confirmation is missing from chat, copy the transaction hash from Wallet Helper or BscScan. Use Check payment receipt on the draft, or type receipt followed by the hash in Ask REEP. REEP checks the receipt against the recent draft before marking it successful."
+  ],
+  [
+    "onchain",
+    "Create an on-chain request",
+    "Review creation → share request link",
+    "Open On-chain payments. Enter the amount and use any payer or recipient information the form requests. Choose Review creation and check the action before approving it with your wallet. Gas applies to on-chain actions.",
+    "Once the creation has a successful receipt, copy the request link and send it to the payer. The link points to that specific request. You can open it again later to inspect the amount and current status."
+  ],
+  [
+    "onchain",
+    "Pay an on-chain request",
+    "Load request → review payment",
+    "The payer opens the request link or enters its ID in Find a request. Check the recipient, amount and status, then choose Review payment. The payment review should identify the payer and show how much BNB the call will send.",
+    "Approve through the wallet flow provided on the review. Once confirmed, check the receipt and reload the request to see its on-chain state. A private request in Messages uses a separate direct transfer flow."
+  ],
+  [
+    "messages",
+    "Open a private inbox",
+    "Open inbox with Wallet Helper",
+    "Open Messages and choose Open inbox with Wallet Helper. The local helper previews a sign-in signature for REEP Messages. Review the wallet and website, then approve inbox sign-in. Approve in Binance if Binance asks. REEP returns you to the inbox.",
+    "Use the browser where you set up the inbox so it can read your encrypted conversations. The discoverability setting lets people find you by your registered Agent ID. You can also use an available connected browser wallet."
+  ],
+  [
+    "messages",
+    "Add friends and send messages",
+    "Agent ID or address → add → accept → chat",
+    "Inside Messages, search for a friend by wallet address or registered Agent ID. Send a friend request. When they accept, open the conversation, write a message, and press Send.",
+    "Your conversation opens in the chat panel. If REEP is open, an incoming message can show an in-app notice with a shortcut into the chat. Opening the conversation clears its unread indicator."
+  ],
+  [
+    "messages",
+    "Request a payment in chat",
+    "Private BNB request",
+    "In an accepted conversation, choose Request BNB, enter the amount and send the request. Your friend sees a payment card in the conversation with the amount and destination.",
+    "The payer opens the card and reviews it in Wallet Helper. If approved, the helper sends a direct BNB transfer. Use the transaction receipt to confirm the outcome. A chat request does not have an on-chain request ID."
+  ],
+  [
+    "memecoins",
+    "Explore BNB memecoins",
+    "Search → inspect a token → open its chart",
+    "Open Memecoins to explore BNB Chain tokens. Search for a token and use its contract address to confirm you are looking at the intended asset. Open its detail view to read the chart and available metrics.",
+    "Zoom in on the price chart and inspect the token details before preparing any action. Coverage and refresh speed depend on the available market data for that token."
+  ],
+  [
+    "defi",
+    "Review DeFi and swap actions",
+    "Check the quote or delegation",
+    "Open DeFi or the relevant action in Send. For a swap, confirm the input amount, token contract, route and quote. If REEP cannot find an eligible route, the review displays a reason and the quote must be available before you proceed.",
+    "For staking, choose a validator and enter the amount. Review the network requirements and any estimated fees. Unstaking and claiming use their own reviews. Each action needs its own confirmation when you proceed."
+  ],
+  [
+    "watchlist",
+    "Track addresses and tokens",
+    "Watchlist · REEP Apps",
+    "Use Watchlist to save a wallet or token contract for tracking. Open REEP Apps to browse the app catalog and move between tools. Ask REEP can also open relevant views from chat.",
+    "Each wallet action follows the same pattern. Start a draft, inspect the details, approve through your wallet, then verify the result. Start with Wallet to see balances, Messages to contact a friend, or Ask REEP to prepare your next action."
+  ]
+]
