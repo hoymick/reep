@@ -23,7 +23,7 @@
         <a href="#research" data-screen="research">Research</a>
         <a href="#markets" data-screen="markets">Markets</a>
         <a href="#wallet" data-screen="wallet">Wallet</a>
-        <a href="#messages" data-screen="messages">Messages</a>
+        <a href="#messages" data-screen="messages">Messages<span id="msg-nav-unread" class="msg-badge" hidden></span></a>
       </nav>
       <button id="connect" class="primary" aria-haspopup="dialog">Connect wallet</button>
     </div>
@@ -300,19 +300,27 @@
       <div id="msg-inbox" hidden>
         <div class="notice msg-account"><span>Signed in as <strong id="msg-identity"></strong></span><button type="button" class="quiet" id="msg-signout">Sign out</button></div>
         <div class="msg-layout">
-          <section class="panel resource msg-friends" aria-labelledby="msg-friends-title">
-            <h2 id="msg-friends-title">Friends</h2>
-            <form id="msg-invite-form">
-              <label for="msg-friend">Wallet address or Agent ID</label>
-              <input id="msg-friend" maxlength="42" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="0x… or name.ai" required>
-              <button id="msg-invite" class="primary" type="submit">Send friend request</button>
-            </form>
-            <div id="msg-people" class="msg-people"></div>
-          </section>
+          <div class="msg-sidebar">
+            <section class="panel resource msg-friends" aria-labelledby="msg-chats-title">
+              <h2 id="msg-chats-title">Chats <span id="msg-chats-unread" class="msg-badge" hidden></span></h2>
+              <div id="msg-chats" class="msg-people"></div>
+            </section>
+            <section class="panel resource msg-friends" aria-labelledby="msg-friends-title">
+              <h2 id="msg-friends-title">Friends</h2>
+              <form id="msg-invite-form">
+                <label for="msg-friend">Wallet address or Agent ID</label>
+                <input id="msg-friend" maxlength="42" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="0x… or name.ai" required>
+                <button id="msg-invite" class="primary" type="submit">Send friend request</button>
+              </form>
+              <div id="msg-people" class="msg-people"></div>
+            </section>
+          </div>
           <div class="panel msg-conversation">
-            <div id="msg-empty" class="resource"><h2>Your conversations</h2><p>Choose a friend to open your chat.</p></div>
+            <div id="msg-empty" class="resource"><h2>Your conversations</h2><p>Choose a chat to see your messages.</p></div>
             <section id="msg-thread" aria-labelledby="msg-peer-name" hidden>
-              <header class="msg-thread-head"><h2 id="msg-peer-name"></h2><p id="msg-peer-wallet"></p></header>
+              <header class="msg-thread-head" id="msg-thread-head" tabindex="-1">
+                <h2 id="msg-peer-name"></h2><p id="msg-peer-wallet"></p>
+              </header>
               <button type="button" class="quiet msg-older" id="msg-older" hidden>Load older messages</button>
               <ol id="msg-transcript" class="msg-transcript" aria-label="Conversation" tabindex="0"></ol>
               <form id="msg-composer" class="msg-composer" hidden>
@@ -331,6 +339,14 @@
       <div class="appearance-control"><label for="appearance">Appearance</label><select id="appearance"><option value="auto">Auto · day / night</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
     </footer>
   </main>
+
+  <aside id="msg-notification" class="msg-notification panel" aria-label="Message notification" hidden>
+    <div role="status"><strong>New message</strong><p id="msg-notification-text"></p></div>
+    <div class="msg-actions">
+      <button id="msg-notification-open" class="primary" type="button">Open chat</button>
+      <button id="msg-notification-close" class="quiet" type="button" aria-label="Dismiss message notification">Dismiss</button>
+    </div>
+  </aside>
 
   <button class="mini-launcher" id="mini-toggle" type="button" aria-label="REEP quick chat" aria-describedby="mini-hint" aria-expanded="false" aria-controls="mini-chat">
     <img class="mini-mascot" src="art/reep-mascot.webp" width="678" height="760" alt="" draggable="false">

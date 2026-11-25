@@ -35,7 +35,11 @@ const schema = [
         second_wallet TEXT NOT NULL, sender TEXT NOT NULL, nonce TEXT NOT NULL,
         ciphertext TEXT NOT NULL, created INTEGER NOT NULL
     )`,
-    "CREATE INDEX IF NOT EXISTS msg_thread ON msg_messages(first_wallet, second_wallet, sequence)"
+    "CREATE INDEX IF NOT EXISTS msg_thread ON msg_messages(first_wallet, second_wallet, sequence)",
+    `CREATE TABLE IF NOT EXISTS msg_read_cursors (
+        wallet TEXT NOT NULL, peer TEXT NOT NULL, sequence INTEGER NOT NULL,
+        PRIMARY KEY (wallet, peer)
+    )`
 ];
 let pendingSchema;
 
@@ -196,11 +200,23 @@ function pair(wallet, peer) {
 }
 
 async function friendList(db, wallet) {
-    const result = await db.prepare(`SELECT p.wallet, p.handle, f.requester, f.accepted
-        FROM msg_friends f JOIN msg_profiles p ON p.wallet =
-          CASE WHEN f.first_wallet = ? THEN f.second_wallet ELSE f.first_wallet END
-        WHERE f.first_wallet = ? OR f.second_wallet = ?
-        ORDER BY f.accepted, f.created DESC LIMIT 200`).bind(wallet, wallet, wallet).all();
+    const result = await db.prepare(`WITH viewer(wallet) AS (VALUES (?))
+        SELECT p.wallet, p.handle, f.requester, f.accepted, newest.sequence AS latest,
+          newest.created AS latest_at,
+          (SELECT COUNT(*) FROM msg_messages m
+           WHERE m.first_wallet = f.first_wallet AND m.second_wallet = f.second_wallet
+             AND m.sender = p.wallet AND m.sequence > COALESCE(c.sequence, 0)) AS unread,
+          (SELECT MAX(m.sequence) FROM msg_messages m
+           WHERE m.first_wallet = f.first_wallet AND m.second_wallet = f.second_wallet
+             AND m.sender = p.wallet AND m.sequence > COALESCE(c.sequence, 0)) AS latest_unread
+        FROM viewer v JOIN msg_friends f ON f.first_wallet = v.wallet OR f.second_wallet = v.wallet
+        JOIN msg_profiles p ON p.wallet = CASE WHEN f.first_wallet = v.wallet THEN f.second_wallet ELSE f.first_wallet END
+        LEFT JOIN msg_read_cursors c ON c.wallet = v.wallet AND c.peer = p.wallet
+        LEFT JOIN msg_messages newest ON f.accepted = 1 AND newest.sequence = (
+          SELECT MAX(m.sequence) FROM msg_messages m
+          WHERE m.first_wallet = f.first_wallet AND m.second_wallet = f.second_wallet
+        )
+        ORDER BY f.accepted DESC, newest.sequence DESC, f.created DESC LIMIT 200`).bind(wallet).all();
     return json({ friends: result.results });
 }
 
@@ -252,15 +268,27 @@ async function conversation(db, action, wallet, peer, body, now) {
             .bind(body.id, first, second, wallet, body.iv, body.ciphertext, now).run();
         return json({ ok: true });
     }
-    const before = body.before == null ? Number.MAX_SAFE_INTEGER : body.before;
-    if (!Number.isSafeInteger(before) || before < 1) return fail("Invalid message cursor.");
+    if (action === "read") {
+        const { sequence } = body;
+        if (!Number.isSafeInteger(sequence) || sequence < 1) return fail("Invalid message cursor.");
+        const result = await db.prepare(`INSERT INTO msg_read_cursors (wallet, peer, sequence)
+            SELECT ?, ?, sequence FROM msg_messages WHERE sequence = ? AND first_wallet = ? AND second_wallet = ?
+            ON CONFLICT(wallet, peer) DO UPDATE SET sequence = MAX(excluded.sequence, msg_read_cursors.sequence)`)
+            .bind(wallet, peer, sequence, first, second).run();
+        return result.meta.changes ? json({ ok: true }) : fail("Message does not belong to this conversation.", 404);
+    }
+    const after = body.after ?? null;
+    const cursor = after ?? body.before ?? Number.MAX_SAFE_INTEGER;
+    if (!Number.isSafeInteger(cursor) || cursor < 1) return fail("Invalid message cursor.");
+    const range = after === null ? "sequence < ? ORDER BY sequence DESC" : "sequence > ? ORDER BY sequence ASC";
     const rows = await db.prepare(`SELECT sequence, id, sender, nonce AS iv, ciphertext, created FROM msg_messages
-        WHERE first_wallet = ? AND second_wallet = ? AND sequence < ? ORDER BY sequence DESC LIMIT 51`)
-        .bind(first, second, before).all();
-    const messages = rows.results.slice(0, 50).reverse();
+        WHERE first_wallet = ? AND second_wallet = ? AND ${range} LIMIT 51`)
+        .bind(first, second, cursor).all();
+    const messages = rows.results.slice(0, 50);
+    if (after === null) messages.reverse();
     return json({
         publicKey: JSON.parse(friend.public_key), messages,
-        before: rows.results.length > 50 ? messages[0].sequence : null
+        before: after === null && rows.results.length > 50 ? messages[0].sequence : null
     });
 }
 
@@ -324,7 +352,7 @@ export async function onRequestPost({ request, env }) {
         const peer = walletAddress(body.peer);
         if (!peer || peer === user.wallet) return fail("Choose a valid friend.");
         if (action === "accept" || action === "dismiss") return await friendAction(db, action, user.wallet, peer);
-        if (action === "thread" || action === "send") return await conversation(db, action, user.wallet, peer, body, now);
+        if (action === "thread" || action === "send" || action === "read") return await conversation(db, action, user.wallet, peer, body, now);
         return fail("Unknown messaging action.");
     } catch (error) {
         console.error("REEP Messages", error?.message);

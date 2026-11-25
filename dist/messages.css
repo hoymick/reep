@@ -47,3 +47,39 @@
   .msg-actions > button { width: 100%; }
   .msg-thread-head { scroll-margin-top: 7rem; }
 }
+
+.msg-sidebar { min-width: 0; display: grid; gap: 1rem; }
+.msg-sidebar .msg-chat-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  text-align: left;
+  padding: .65rem .75rem;
+}
+.msg-chat-person { min-width: 0; display: grid; gap: .18rem; }
+.msg-chat-person strong { overflow-wrap: anywhere; }
+.msg-chat-person time, .msg-chat-person small { font-family: var(--body); font-size: .78rem; font-weight: 500; }
+.msg-chat-row[aria-current="true"] { color: var(--ink); background: var(--lime); border-color: var(--ink); }
+.msg-badge { display: inline-grid; place-items: center; min-width: 1.3rem; min-height: 1.3rem; padding-inline: .27rem; border: 1px solid var(--ink); border-radius: 999px; background: var(--lime); color: var(--ink); font: 800 .75rem/1 var(--body); vertical-align: middle; }
+.msg-chat-row[aria-current="true"] .msg-badge { color: var(--lime); background: var(--ink); }
+.msg-badge[hidden], .msg-notification[hidden] { display: none; }
+#msg-nav-unread { margin-inline-start: .25rem; }
+#msg-people:empty { display: none; }
+.msg-notification {
+  position: fixed;
+  z-index: 60;
+  inset-block-start: max(1rem, env(safe-area-inset-top));
+  inset-inline-end: 1rem;
+  width: min(22rem, calc(100% - 2rem));
+  padding: 1rem;
+  background: var(--surface);
+  border-color: var(--ink);
+}
+.msg-notification p { margin: .25rem 0 .6rem; overflow-wrap: anywhere; }
+.msg-notification button { font-size: .8rem; }
+.msg-thread-head:focus { outline: none; }
+@media (max-width: 720px) {
+  .msg-notification .msg-actions > button { width: auto; }
+}

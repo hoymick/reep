@@ -103,6 +103,17 @@ test("two verified profiles invite, accept and exchange encrypted messages", asy
     const [row] = bThread.body.messages;
     assert.equal(row.ciphertext, data.ciphertext);
     assert.equal(sqlite.prepare("SELECT ciphertext FROM msg_messages").get().ciphertext, data.ciphertext);
+    let bobChat = (await dispatch("friends", {}, b.cookie)).body.friends.find(peer => peer.wallet === alice.wallet);
+    assert.equal(bobChat.latest, row.sequence);
+    assert.equal(bobChat.latest_unread, row.sequence);
+    assert.equal(bobChat.unread, 1);
+    assert.equal((await dispatch("friends", {}, a.cookie)).body.friends[0].unread, 0);
+    assert.equal((await dispatch("read", { peer: alice.wallet, sequence: row.sequence }, c.cookie)).status, 403);
+    assert.equal((await dispatch("read", { peer: alice.wallet, sequence: row.sequence + 1 }, b.cookie)).status, 404);
+    assert.equal((await dispatch("read", { peer: alice.wallet, sequence: row.sequence }, b.cookie)).status, 200);
+    bobChat = (await dispatch("friends", {}, b.cookie)).body.friends.find(peer => peer.wallet === alice.wallet);
+    assert.equal(bobChat.unread, 0);
+    assert.equal(bobChat.latest_unread, null);
     const bKey = await deriveThreadKey(bob.privateKey, bThread.body.publicKey, bob.wallet, alice.wallet, origin);
     assert.equal(await decryptMessage(bKey, row, bob.wallet), "Only Alice and Bob can read this.");
     await assert.rejects(decryptMessage(bKey, { ...row, sender: bob.wallet }, bob.wallet));
@@ -110,6 +121,13 @@ test("two verified profiles invite, accept and exchange encrypted messages", asy
     assert.equal((await dispatch("send", { peer: alice.wallet, ...reply }, b.cookie)).status, 200);
     const updated = await dispatch("thread", { peer: bob.wallet }, a.cookie);
     assert.equal(await decryptMessage(aKey, updated.body.messages[1], alice.wallet), "Confirmed.");
+
+    const incremental = await dispatch("thread", { peer: bob.wallet, after: row.sequence }, a.cookie);
+    assert.deepEqual(incremental.body.messages, [updated.body.messages[1]]);
+    assert.equal((await dispatch("friends", {}, a.cookie)).body.friends[0].unread, 1);
+    assert.equal((await dispatch("read", { peer: bob.wallet, sequence: updated.body.messages[1].sequence }, a.cookie)).status, 200);
+    assert.equal((await dispatch("read", { peer: bob.wallet, sequence: row.sequence }, a.cookie)).status, 200);
+    assert.equal((await dispatch("friends", {}, a.cookie)).body.friends[0].unread, 0);
 
     const replacement = await user();
     const { body: challenge } = await dispatch("challenge", { wallet: alice.wallet, publicKey: replacement.publicKey });

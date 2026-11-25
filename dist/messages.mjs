@@ -59,6 +59,9 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     const composer = get("composer");
     const compose = get("compose");
     const older = get("older");
+    const notification = document.getElementById("msg-notification");
+    const navUnread = document.getElementById("msg-nav-unread");
+    const notificationOpen = document.getElementById("msg-notification-open");
     let profile;
     let device;
     let challenge;
@@ -67,7 +70,14 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     let lastSequence;
     let readRevision = 0;
     let friendSignature;
+    let friends = [];
+    let refreshVersion = 0;
+    let lastAcknowledged = 0;
+    let notificationPeer;
+    let notificationTimer;
+    let routedPeer;
     let initialized = false;
+    const notified = new Map();
     let polling = false;
     let pendingDraft;
 
@@ -90,6 +100,10 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     function signedOut() {
         profile = device = challenge = target = pendingDraft = undefined;
         friendSignature = undefined;
+        friends = [];
+        notified.clear();
+        updateBadge(navUnread, 0);
+        closeNotification();
         readRevision++;
         auth.hidden = false;
         inbox.hidden = true;
@@ -115,7 +129,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             get("identity").title = profile.wallet;
             await refreshFriends();
         } catch (error) {
-            if (error.status !== 401) report(error);
+            if (!root.hidden && error.status !== 401) report(error);
         }
     }
 
@@ -152,35 +166,100 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         await loadProfile();
     }
 
-    async function refreshFriends() {
-        const session = profile;
-        const { friends } = await api("friends");
-        if (session !== profile) return;
-        const snapshot = JSON.stringify(friends);
-        if (snapshot === friendSignature) return;
-        friendSignature = snapshot;
-        const list = get("people");
-        list.replaceChildren();
-        if (!friends.length) list.append(element("p", { textContent: "Add your first friend by wallet address or Agent ID." }));
+    function updateBadge(badge, unread) {
+        badge.hidden = unread === 0;
+        badge.textContent = unread > 99 ? "99+" : String(unread);
+        if (unread) badge.setAttribute("aria-label", unread + " unread messages");
+        else badge.removeAttribute("aria-label");
+    }
+
+    function closeNotification() {
+        clearTimeout(notificationTimer);
+        notification.hidden = true;
+        notificationPeer = undefined;
+    }
+
+    function showNotification(peer) {
+        notificationPeer = peer;
+        document.getElementById("msg-notification-text").textContent = "From " + display(peer.wallet, peer.handle);
+        notification.hidden = false;
+        clearTimeout(notificationTimer);
+        notificationTimer = setTimeout(() => {
+            if (!notification.contains(document.activeElement)) closeNotification();
+        }, 10000);
+    }
+
+    function renderFriends() {
+        const unread = friends.reduce((count, peer) => count + peer.unread, 0);
+        updateBadge(navUnread, unread);
+        updateBadge(get("chats-unread"), unread);
+        const chats = get("chats");
+        const focusedPeer = chats.contains(document.activeElement) ? document.activeElement.dataset.peer : undefined;
+        const requests = get("people");
+        chats.replaceChildren();
+        requests.replaceChildren();
         for (const peer of friends) {
-            const person = element("div", { className: "msg-person" });
             const label = display(peer.wallet, peer.handle);
             if (peer.accepted) {
-                const open = button(label);
+                const open = button("", "quiet msg-chat-row");
                 open.title = peer.wallet;
                 open.dataset.peer = peer.wallet;
-                open.addEventListener("click", () => run(open, () => openThread(peer)));
-                person.append(open);
+                const detail = element("span", { className: "msg-chat-person" }, element("strong", { textContent: label }));
+                const subtitle = peer.latest_at ? new Date(peer.latest_at * 1000) : null;
+                if (subtitle) {
+                    detail.append(element("time", { dateTime: subtitle.toISOString(), textContent: subtitle.toLocaleString(undefined, {
+                        dateStyle: "short", timeStyle: "short"
+                    }) }));
+                } else {
+                    detail.append(element("small", { textContent: "Start a chat" }));
+                }
+                const badge = element("span", { className: "msg-badge" });
+                updateBadge(badge, peer.unread);
+                open.append(detail, badge);
+                open.addEventListener("click", () => run(open, () => revealThread(peer)));
+                if (target?.wallet === peer.wallet) open.setAttribute("aria-current", "true");
+                chats.append(open);
+                if (focusedPeer === peer.wallet) open.focus({ preventScroll: true });
             } else {
                 const received = peer.requester !== profile.wallet;
-                person.append(element("strong", { textContent: label, title: peer.wallet }),
+                const person = element("div", { className: "msg-person" },
+                    element("strong", { textContent: label, title: peer.wallet }),
                     element("small", { textContent: received ? "Incoming request" : "Request sent" }));
                 if (received) person.append(friendButton("Accept", "accept", peer));
                 person.append(friendButton(received ? "Decline" : "Cancel", "dismiss", peer));
+                requests.append(person);
             }
-            list.append(person);
         }
-        if (target) list.querySelector('[data-peer="' + target.wallet + '"]')?.setAttribute("aria-current", "true");
+        if (!chats.childElementCount) chats.append(element("p", { textContent: "Accept a friend request to start chatting." }));
+    }
+
+    async function refreshFriends() {
+        const session = profile;
+        const version = ++refreshVersion;
+        const result = await api("friends");
+        if (session !== profile || version !== refreshVersion) return;
+        const snapshot = JSON.stringify(result.friends);
+        if (snapshot === friendSignature) return;
+        const firstRefresh = friendSignature === undefined;
+        let newestIncoming;
+        friendSignature = snapshot;
+        friends = result.friends;
+        for (const peer of friends) {
+            const last = notified.get(peer.wallet) || 0;
+            if (peer.latest_unread > last) {
+                notified.set(peer.wallet, peer.latest_unread);
+                if (!firstRefresh && peer.latest_unread > (newestIncoming?.latest_unread || 0)) newestIncoming = peer;
+            }
+        }
+        renderFriends();
+        if (newestIncoming) showNotification(newestIncoming);
+    }
+
+    async function revealThread(peer) {
+        if (target?.wallet !== peer.wallet || composer.hidden) await openThread(peer);
+        if (target?.wallet !== peer.wallet || root.hidden) return;
+        get("thread-head").focus();
+        if (matchMedia("(max-width: 720px)").matches) get("thread-head").scrollIntoView({ block: "start" });
     }
 
     function friendButton(label, action, peer) {
@@ -188,7 +267,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         control.addEventListener("click", () => run(control, async () => {
             await api(action, { peer: peer.wallet });
             await refreshFriends();
-            if (action === "accept") await openThread(peer);
+            if (action === "accept") await revealThread(peer);
         }));
         return control;
     }
@@ -197,6 +276,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         const revision = ++readRevision;
         target = peer;
         before = lastSequence = undefined;
+        lastAcknowledged = 0;
         pendingDraft = undefined;
         transcript.replaceChildren();
         compose.value = "";
@@ -206,7 +286,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         get("peer-wallet").textContent = peer.wallet;
         older.hidden = true;
         composer.hidden = true;
-        for (const link of get("people").querySelectorAll("[data-peer]")) {
+        for (const link of get("chats").querySelectorAll("[data-peer]")) {
             if (link.dataset.peer === peer.wallet) link.setAttribute("aria-current", "true");
             else link.removeAttribute("aria-current");
         }
@@ -218,11 +298,20 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         return deriveThreadKey(device.privateKey, remoteKey, profile.wallet, peer.wallet);
     }
 
+    async function markRead() {
+        if (!lastSequence || lastSequence <= lastAcknowledged || root.hidden || document.hidden) return;
+        const sequence = lastSequence;
+        const revision = readRevision;
+        await api("read", { peer: target.wallet, sequence });
+        if (revision === readRevision) lastAcknowledged = Math.max(lastAcknowledged, sequence);
+    }
+
     async function readThread(cursor, revision = readRevision) {
         const peer = target;
         const session = profile;
         if (!peer || !session) return;
-        const result = await api("thread", { peer: peer.wallet, before: cursor });
+        const after = cursor ? null : lastSequence;
+        const result = await api("thread", { peer: peer.wallet, before: cursor, after });
         if (revision !== readRevision) return;
         const rows = cursor ? result.messages : result.messages.filter(row => row.sequence > (lastSequence || 0));
         const key = await keyFor(peer, result.publicKey);
@@ -248,11 +337,29 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             transcript.append(...items);
             lastSequence = rows.at(-1).sequence;
             if (stickToBottom) transcript.scrollTop = transcript.scrollHeight;
-            if (before !== undefined) return;
+            if (after == null && before === undefined) {
+                before = result.before;
+                older.hidden = !before;
+            }
+            await markRead();
+            return;
         }
         before = result.before;
         older.hidden = !before;
     }
+
+    notificationOpen.addEventListener("click", () => run(notificationOpen, async () => {
+        const peer = notificationPeer;
+        closeNotification();
+        if (!peer) return;
+        if (root.hidden) {
+            routedPeer = peer;
+            location.hash = "messages";
+        } else {
+            await revealThread(peer);
+        }
+    }));
+    document.getElementById("msg-notification-close").addEventListener("click", closeNotification);
 
     get("start").addEventListener("click", () => run(get("start"), () => start(false)));
     get("browser").addEventListener("click", () => run(get("browser"), () => start(true)));
@@ -299,28 +406,44 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             pendingDraft = undefined;
             if (compose.value.trim() === text) compose.value = "";
             await readThread(null, revision);
-            transcript.scrollTop = transcript.scrollHeight;
+            if (revision === readRevision) transcript.scrollTop = transcript.scrollHeight;
+            await refreshFriends();
         });
     });
 
     async function checkRoute() {
-        if (root.hidden || initialized) return;
-        initialized = true;
-        if (!address.value) address.value = agenticAddress?.() || wallet?.() || "";
-        await loadProfile();
+        if (!root.hidden && !address.value) address.value = agenticAddress?.() || wallet?.() || "";
+        if (!initialized) {
+            initialized = true;
+            await loadProfile();
+        }
+        if (!root.hidden && routedPeer && profile) {
+            const peer = routedPeer;
+            routedPeer = undefined;
+            try { await revealThread(peer); } catch (error) { report(error); }
+        }
+        await poll();
     }
-    window.addEventListener("hashchange", () => queueMicrotask(checkRoute));
-    void checkRoute();
-    window.setInterval(async () => {
-        if (polling || root.hidden || document.hidden || !profile) return;
+
+    async function poll() {
+        if (polling || document.hidden || !profile) return;
         polling = true;
         try {
             await refreshFriends();
-            if (target && !composer.hidden) await readThread();
+            if (!root.hidden && target && !composer.hidden) {
+                const active = friends.find(peer => peer.wallet === target.wallet);
+                if (active?.latest > (lastSequence || 0)) await readThread();
+                else await markRead();
+            }
         } catch (error) {
-            report(error);
+            if (!root.hidden || error.status === 401) report(error);
         } finally {
             polling = false;
         }
-    }, 5000);
+    }
+
+    window.addEventListener("hashchange", () => queueMicrotask(checkRoute));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) void poll(); });
+    void checkRoute();
+    window.setInterval(poll, 5000);
 }
