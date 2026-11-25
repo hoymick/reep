@@ -227,6 +227,16 @@
             <label for="send-token">Token contract address</label>
             <input class="numeric" id="send-token" placeholder="0x…" maxlength="42">
           </div>
+          <div id="send-validator-picker" class="chain-fields" hidden>
+            <label for="send-validator">Choose a validator</label>
+            <select id="send-validator">
+              <option value="">Enter an operator address manually</option>
+              <option value="0x1AE5f5C3Cb452E042b0B7b9DC60596C9CD84BaF6">Fuji</option>
+              <option value="0xA3beF3479254a2ec123Bf4CBa34499f94D96Ee5b">Eve</option>
+              <option value="0x4DC1Bf52da103452097df48505A6D01020fFB22b">Defibit</option>
+              <option value="0x477cB5d87144b2a6d93f72e32f5E01a459260D68">Figment</option>
+            </select>
+          </div>
           <div id="send-recipient-field" class="chain-fields">
             <label id="send-recipient-label" for="send-recipient">Recipient address</label>
             <input class="numeric" id="send-recipient" placeholder="0x…" maxlength="42" required>
@@ -237,11 +247,13 @@
             <p>Trading carries risk. Quotes can change. This route checks a single PancakeSwap V2 pool and may not support tokens with transfer fees.</p>
           </div>
           <p id="send-validator-note" hidden>Staking locks funds and carries validator and slashing risk. Find an operator address or manage exits on the <a href="https://www.bnbchain.org/en/bnb-staking" target="_blank" rel="noopener noreferrer">official BNB staking site</a>.</p>
+          <p id="send-stake-minimum" hidden></p>
           <label for="send-amount">Amount</label>
           <input class="numeric" id="send-amount" inputmode="decimal" maxlength="95" required>
           <button class="primary" id="send-prepare">Review transfer</button>
+          <p id="send-prepare-status" role="status" hidden></p>
           <button class="secondary" id="send-quote" type="button" hidden>Get current quote</button>
-          <p>Direct transfers are separate from Agent ID payment requests. Verify the recipient and any custom token contract.</p>
+          <p id="send-transfer-note">Direct transfers are separate from Agent ID payment requests. Verify the recipient and any custom token contract.</p>
         </form>
         <section id="send-review" class="panel resource chain-result" hidden>
           <h2>Transaction review</h2>

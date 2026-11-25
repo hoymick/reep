@@ -121,18 +121,38 @@ export async function prepareTransfer({from, recipient, amount, token = null}, r
     return {transaction,recipient,amount,units:units.toString(),token,gas};
 }
 
-export async function prepareStake({from, validator, amount}, read = rpc) {
-    from = address(from);
-    validator = address(validator);
+async function minimumDelegation(read) {
+    const result = await read("eth_call", [{to:STAKE_HUB,data:"0x38409988"}],"latest");
+    if (!/^0x[0-9a-f]{64}$/i.test(result ?? "")) throw Error("Minimum delegation is unavailable.");
+    return BigInt(result);
+}
+
+async function checkDelegation(validator, amount, read) {
     const units = tokenUnits(amount,18);
     const [minimum, info] = await Promise.all([
-        read("eth_call", [{to:STAKE_HUB,data:"0x38409988"},"latest"]),
-        read("eth_call", [{to:STAKE_HUB,data:"0xcbb04d9d"+uintWord(validator)},"latest"])
+        minimumDelegation(read),
+        read("eth_call", [{to:STAKE_HUB,data:"0xcbb04d9d"+uintWord(validator)}],"latest")
     ]);
-    if (!/^0x[0-9a-f]{64}$/i.test(minimum ?? "") || !/^0x[0-9a-f]{192}$/i.test(info ?? "")) throw Error("Validator or delegation settings are unavailable.");
-    const [created,jailed] = info.slice(2).match(/.{64}/g).map(value=>BigInt("0x"+value));
-    if (!created || jailed) throw Error("Choose a registered validator that is not jailed.");
-    if (units < BigInt(minimum)) throw Error("The current minimum delegation is " + formatUnits(BigInt(minimum),18) + " BNB.");
+    if (!/^0x[0-9a-f]{192}$/i.test(info ?? "")) throw Error("Validator status is unavailable.");
+    const [created, jailed] = info.slice(2).match(/.{64}/g).map(value => BigInt("0x"+value));
+    const errors = [];
+    if (!created) errors.push("This address is not a registered validator. Choose a validator operator address.");
+    else if (jailed) errors.push("This validator is jailed. Choose another validator.");
+    if (units < minimum) errors.push("The current minimum delegation is " + formatUnits(minimum,18) + " BNB.");
+    if (errors.length) throw Error(errors.join(" "));
+    return units;
+}
+
+export async function prepareStake({from, validator, amount}, read = rpc) {
+    validator = address(validator);
+    const units = await checkDelegation(validator, amount, read);
+    from = address(typeof from === "function" ? await from() : from);
+    const balance = await read("eth_getBalance", [from,"latest"]);
+    if (!/^0x[0-9a-f]+$/i.test(balance ?? "")) throw Error("Signer balance is unavailable.");
+    if (BigInt(balance) <= units) {
+        throw Error("This wallet has " + formatUnits(BigInt(balance),18) +
+            " BNB. It needs enough for the delegation and the network fee.");
+    }
     const transaction = {from,to:STAKE_HUB,value:asQuantity(units),data:"0x982ef0a7"+uintWord(validator)+uintWord(0)};
     const gas = await read("eth_estimateGas",[transaction]);
     return {transaction,recipient:validator,validator,amount,units:units.toString(),gas};
@@ -304,6 +324,12 @@ export function mountSend() {
     let hash;
     let awaitingWallet = false;
     let busy = false;
+    let minimumRequested = false;
+    const prepareStatus = el("prepare-status");
+    const reportPreparation = message => {
+        prepareStatus.textContent = message;
+        prepareStatus.hidden = !message;
+    };
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
         if (saved?.review?.transaction && (HASH.test(saved.hash ?? "") || saved.hash === null)) {
@@ -335,12 +361,12 @@ export function mountSend() {
         el("quote").disabled = busy;
     }
 
-    async function run(action) {
+    async function run(action, onError = report) {
         if (busy) return;
         busy = true;
         controls();
         try { await action(); }
-        catch (error) { report(error.code === 4001 ? "Wallet confirmation cancelled." : error.message || "Transfer could not be completed."); }
+        catch (error) { onError(error.code === 4001 ? "Wallet confirmation cancelled." : error.message || "Transaction could not be prepared."); }
         finally { busy = false; controls(); }
     }
 
@@ -416,17 +442,40 @@ export function mountSend() {
         el("token-field").hidden = !token;
         el("token").required = token;
         el("validator-note").hidden = !stake;
+        el("validator-picker").hidden = kind !== "stake";
+        el("stake-minimum").hidden = kind !== "stake";
+        el("transfer-note").hidden = stake;
+        el("validator").value = [...el("validator").options].find(option => same(option.value, el("recipient").value))?.value ?? "";
+        reportPreparation("");
+        if (kind === "stake" && !minimumRequested) {
+            minimumRequested = true;
+            minimumDelegation(rpc).then(value => {
+                el("stake-minimum").textContent = "Minimum delegation on BNB Smart Chain: " + formatUnits(value,18) + " BNB, plus the network fee.";
+            }).catch(() => {
+                minimumRequested = false;
+                el("stake-minimum").textContent = "The network minimum will be checked during review.";
+            });
+        }
         el("recipient-label").textContent = stake ? "Validator operator address" : "Recipient wallet or Agent ID";
         el("recipient").placeholder = stake ? "0x…" : "0x… or name.ai";
         el("recipient-field").hidden = swap;
         el("recipient").required = !swap;
         el("slippage-field").hidden = !swap;
         el("quote").hidden = !swap;
+        amountLabel.textContent = stake ? "Amount in BNB" : "Amount";
         amountField.hidden = amountLabel.hidden = kind === "claim";
         amountField.required = kind !== "claim";
         el("prepare").textContent = {stake:"Review delegation",unstake:"Review unstake",claim:"Review claim"}[kind]
             ?? (swap ? "Review swap" : "Review transfer");
     }
+    el("validator").addEventListener("change", () => {
+        el("recipient").value = el("validator").value;
+        reportPreparation("");
+    });
+    el("recipient").addEventListener("input", () => {
+        el("validator").value = "";
+        reportPreparation("");
+    });
     el("kind").addEventListener("change",showAssetFields);
     el("form").addEventListener("reep-action-draft", showAssetFields);
     function openSwapRoute() {
@@ -456,6 +505,8 @@ export function mountSend() {
             el("review").hidden = true;
             el("receipt").hidden = true;
             const kind = el("kind").value;
+            report("");
+            reportPreparation(kind === "stake" ? "Checking the validator and delegation amount…" : "Preparing transaction review…");
             const recipientInput = el("recipient").value.trim();
             const directTransfer = kind === "native" || kind === "token";
             const destination = directTransfer ? await resolvePaymentAddress(recipientInput, rpc) : null;
@@ -466,7 +517,9 @@ export function mountSend() {
             if (!swap) address(recipient);
             if (token !== null) address(token);
             const agentic = Boolean(signer.value.trim());
-            const from = agentic ? await checkAgenticAddress(signer.value.trim()) : (await walletAccount(true)).from;
+            const resolveFrom = async () => agentic
+                ? checkAgenticAddress(signer.value.trim()) : (await walletAccount(true)).from;
+            const from = kind === "stake" ? resolveFrom : await resolveFrom();
             review = swap
                 ? await prepareSwap({from,amount,token,slippage:Number(el("slippage").value),sell:kind === "sell"})
                 : ["unstake","claim"].includes(kind) ? await prepareStakeExit({from,validator:recipient,amount,kind})
@@ -477,6 +530,8 @@ export function mountSend() {
             if (agentic) save(null, true);
             else save(undefined);
             showReview();
+            reportPreparation("");
+            if (kind === "stake") el("review").scrollIntoView({ block: "start" });
             if (agentic) {
                 report("Review this action, then run the Binance CLI preview below. Paste its transaction hash after you sign.");
                 return;
@@ -484,7 +539,7 @@ export function mountSend() {
             report(review.swapApproval
                 ? "This approval sets the router allowance to the exact token amount. After it confirms, review the swap again."
                 : "Review the asset, recipient and amount before opening your wallet.");
-        });
+        }, reportPreparation);
     });
     el("confirm").addEventListener("click", () => run(async () => {
         if (!review || hash || awaitingWallet) return;
