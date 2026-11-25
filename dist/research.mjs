@@ -1,3 +1,4 @@
+import { lookupMarket, lookupSecurity } from "./research-providers.mjs";
 import { ADDRESS, rpc } from "./chain.mjs";
 
 export const wrappedBNB = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c";
@@ -12,10 +13,30 @@ const usd = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD
 export const formatUsd = value => value == null ? "Unavailable" : usd.format(Number(value));
 
 export async function fetchResearch(address, request = fetch) {
-    const response = await request("/api/research?address=" + address.toLowerCase(), { signal: AbortSignal.timeout(12000) });
-    const data = await response.json();
-    if (!response.ok || data.address !== address.toLowerCase()) throw Error(data.error || "Research data is unavailable.");
-    return data;
+    address = address.trim().toLowerCase();
+    if (!ADDRESS.test(address) || /^0x0+$/.test(address)) throw Error("Enter a valid BNB Smart Chain contract address.");
+    let data;
+    try {
+        const response = await request("/api/research?address=" + address, { signal: AbortSignal.timeout(7000) });
+        if (!response.ok) throw Error("Research endpoint is unavailable.");
+        data = await response.json();
+        if (data.address !== address) throw Error("Research response did not match this token.");
+    } catch {
+        data = { address };
+    }
+    const browserFallback = async (initial, lookup) => {
+        if (initial?.status === "available" || initial?.status === "unindexed") return initial;
+        try {
+            const result = await lookup(address);
+            return { status: result ? "available" : "unindexed", data: result };
+        } catch {
+            return { status: "unavailable", data: null };
+        }
+    };
+    const [market, security] = await Promise.all([
+        browserFallback(data.market, lookupMarket), browserFallback(data.security, lookupSecurity)
+    ]);
+    return { ...data, market, security };
 }
 
 export function securitySignals(security) {
