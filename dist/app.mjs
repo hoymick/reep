@@ -12,7 +12,7 @@ import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
 import { MAINNET, formatBNB, rpc } from "./chain.mjs";
-import { AGENT_ID, BNB_RPC, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment } from "./flow.mjs";
+import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment } from "./flow.mjs";
 
 const byId = id => document.getElementById(id);
 const chat = byId("chat");
@@ -114,6 +114,7 @@ async function answerAction({kind, args}) {
                 byId("bridge-amount").value = first;
                 byId("bridge-chain").value = {base:"base",arbitrum:"arb",ethereum:"eth"}[second.toLowerCase()];
                 byId("bridge-recipient").value = third;
+                byId("bridge-panel").dispatchEvent(new Event("reep-bridge-draft"));
             });
         return;
     }
@@ -421,19 +422,7 @@ async function checkAccount(account) {
         if (revision === accountRevision) balance.textContent = "BNB balance unavailable.";
     });
     try {
-        const response = await fetch(BNB_RPC, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                jsonrpc: "2.0",
-                id: 1,
-                method: "eth_call",
-                params: [{ to: AGENT_ID, data: balanceCall(account) }, "latest"]
-            }),
-            signal: AbortSignal.timeout(12000)
-        });
-        if (!response.ok) throw new Error("RPC unavailable");
-        const { result } = await response.json();
+        const result = await rpc("eth_call", [{to:AGENT_ID, data:balanceCall(account)}, "latest"]);
         if (!/^0x[0-9a-f]{64}$/i.test(result ?? "")) throw new Error("Invalid Agent ID response");
         if (revision !== accountRevision) return;
         identity.textContent = BigInt(result) > 0n

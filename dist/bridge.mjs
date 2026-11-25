@@ -107,6 +107,17 @@ export function mountBridge() {
     const status = add(panel,"p");
     status.setAttribute("role","status");
     let draft, liveQuote, transaction, busy=false;
+    let formRevision = 0;
+    function inputsChanged() {
+        formRevision++;
+        if (transaction || !draft) return;
+        draft = liveQuote = undefined;
+        result.hidden = true;
+        status.textContent = "Bridge details changed. Preview a fresh quote.";
+    }
+    form.addEventListener("input", inputsChanged);
+    addEventListener("reep-agentic-address", inputsChanged);
+    panel.addEventListener("reep-bridge-draft", inputsChanged);
 
     async function run(task) {
         if (busy) return;
@@ -134,8 +145,15 @@ export function mountBridge() {
             result.hidden = preview.details.hidden = verify.hidden = true;
             preview.command.value = "";
             status.textContent = "Getting a read-only quote…";
-            const source = await checkAgenticAddress(from.value.trim());
-            draft = await bridgeQuote({from:source,recipient:recipient.value.trim(),chain:chain.value,amount:amount.value.trim()});
+            const revision = formRevision;
+            const intent = {from:from.value.trim(),recipient:recipient.value.trim(),chain:chain.value,amount:amount.value.trim()};
+            intent.from = await checkAgenticAddress(intent.from);
+            const candidate = await bridgeQuote(intent);
+            if (revision !== formRevision) {
+                status.textContent = "Bridge details changed. Preview a fresh quote.";
+                return;
+            }
+            draft = candidate;
             review.textContent = describe(draft);
             result.hidden = commit.hidden = false;
             commit.textContent = "Prepare deposit review";
@@ -144,7 +162,9 @@ export function mountBridge() {
     });
     commit.addEventListener("click",() => run(async () => {
         if (!draft || transaction) return;
+        const revision = formRevision;
         const available = liveQuote ?? await bridgeQuote(draft.intent,false);
+        if (revision !== formRevision) return;
         if (BigInt(available.quote.minAmountOut) < BigInt(draft.quote.minAmountOut)) {
             liveQuote = available;
             draft = available;
@@ -157,6 +177,7 @@ export function mountBridge() {
         if (deadline <= Date.now()) throw Error("The deposit expired. Request a fresh quote.");
         const unsigned = {from:intent.from,to:quote.depositAddress,value:"0x"+BigInt(quote.amountIn).toString(16),data:"0x"};
         await rpc("eth_estimateGas",[unsigned]);
+        if (revision !== formRevision) return;
         if (deadline <= Date.now()) throw Error("The deposit expired. Request a fresh quote.");
         transaction = unsigned;
         review.textContent = describe(available)+" · Deposit address "+unsigned.to+" · Deposit deadline "+new Date(deadline).toLocaleString()+".";

@@ -256,6 +256,12 @@ export function mountMemecoins(draft) {
 
     function setPool(pool) {
         detailPool = pool;
+        if (!detailCoin.stage && pool.relationships?.dex?.data?.id === "four-meme" &&
+            pool.attributes.address.toLowerCase() === detailCoin.address) {
+            detailCoin = { ...detailCoin, stage:"curve" };
+            const launch = link("Open on Four.meme", "https://four.meme/token/" + detailCoin.address, true);
+            el("trade").replaceChildren(launch);
+        }
         el("pool-link").href = "https://www.geckoterminal.com/bsc/pools/" + pool.attributes.address;
         el("pool-link").hidden = false;
         if (!fetchedAt) showStats();

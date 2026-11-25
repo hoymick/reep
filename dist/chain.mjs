@@ -13,16 +13,29 @@ const paidTopic = "0x80dd42b62835434822c6f655e9261fd08c48192ef5bd142c024a24f40a7
 const cancelledTopic = "0xee243f878b7fc2f54e934ca33783d4395d42bc07612e2bd4b8e0e178639f7a28";
 
 export async function rpc(method, params) {
-    const response = await fetch(BNB_RPC, {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({jsonrpc: "2.0", id: 1, method, params}),
-        signal: AbortSignal.timeout(12000)
-    });
-    if (!response.ok) throw Error("BNB Chain data is temporarily unavailable.");
-    const data = await response.json();
-    if (data.error || !Object.hasOwn(data, "result")) throw Error("The chain could not complete this check.");
-    return data.result;
+    for (const [index, endpoint] of [BNB_RPC, "https://bsc-rpc.publicnode.com"].entries()) {
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({jsonrpc: "2.0", id: 1, method, params}),
+                signal: AbortSignal.timeout(index ? 6500 : 4500)
+            });
+            if (!response.ok) continue;
+            const data = await response.json();
+            if (!data?.error && data && Object.hasOwn(data, "result")) return data.result;
+            const detail = data?.error?.message ?? "";
+            if (data?.error?.code === 3 || /execution reverted/i.test(detail)) {
+                throw Object.assign(Error("The BNB Chain contract rejected this check."), {code:"RPC_REVERT"});
+            }
+            if (/insufficient funds/i.test(detail)) {
+                throw Object.assign(Error("The wallet does not have enough BNB for this transaction and its network fee."), {code:"RPC_FUNDS"});
+            }
+        } catch (error) {
+            if (["RPC_REVERT","RPC_FUNDS"].includes(error?.code)) throw error;
+        }
+    }
+    throw Error("BNB Chain providers did not complete this check. Try again.");
 }
 
 function decodeWords(data, count) {
