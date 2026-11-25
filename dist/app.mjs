@@ -1,11 +1,11 @@
-import { addAIProPayment } from "./ai-pro.mjs?v=wallet-helper-1";
+import { addAIProPayment } from "./ai-pro.mjs?v=wallet-helper-2";
 import { mountMemecoins } from "./memecoins.mjs";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs";
 import { mountMessages } from "./messages.mjs?v=wallet-helper-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
-import { mountSend } from "./send.mjs";
+import { mountSend } from "./send.mjs?v=wallet-helper-2";
 import { mountBridge } from "./bridge.mjs";
 import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
@@ -51,21 +51,22 @@ function actionLink(reply, label, hash, fill = () => {}) {
     chat.scrollTop = chat.scrollHeight;
 }
 
-function openSendDraft(kind, amount, recipient, token = "") {
+function openSendDraft(kind, amount, recipient, token = "", helperDraft) {
     byId("send-kind").value = kind;
     byId("send-amount").value = amount;
     byId("send-recipient").value = recipient;
     byId("send-token").value = token;
-    byId("send-form").dispatchEvent(new Event("reep-action-draft"));
+    byId("send-form").dispatchEvent(new CustomEvent("reep-action-draft", {detail:helperDraft}));
 }
 
 function showAIProDraft(reply, draft) {
     const actions = element("span", "", "chat-choices");
-    addAIProPayment(actions, { ...draft, from:agenticAddress() });
+    const helperDraft = addAIProPayment(actions, { ...draft, from:agenticAddress() });
     reply.append(actions);
     const help = element("small", "Open the Wallet Helper to review and send on this device. For the AI Pro option, the recipient must be in your Binance Wallet Address Book.");
     reply.append(help);
     chat.scrollTop = chat.scrollHeight;
+    return helperDraft;
 }
 
 async function answerAction({kind, args}) {
@@ -77,13 +78,13 @@ async function answerAction({kind, args}) {
             if (!reply.isConnected) return;
             const expires = Date.now() + 60000;
             reply.textContent = `Send ${draft.amount} BNB (about ${first} USD) to ${draft.name}, ${draft.recipient}. Price used: ${draft.price} USD per BNB from GeckoTerminal. Network fees are separate.`;
-            showAIProDraft(reply, {amount:draft.amount, recipient:draft.recipient, expires});
+            const helperDraft = showAIProDraft(reply, {amount:draft.amount, recipient:draft.recipient, expires});
             actionLink(reply, "Review transfer", "#send", () => {
                 if (Date.now() > expires) {
                     reply.textContent = "This USD estimate expired. Repeat the command for a fresh quote.";
                     return false;
                 }
-                openSendDraft("native", draft.amount, draft.recipient);
+                openSendDraft("native", draft.amount, draft.recipient, "", helperDraft);
             });
         } catch (error) {
             reply.textContent = error.message || "The payment draft could not be prepared.";
@@ -141,8 +142,8 @@ async function answerAction({kind, args}) {
             if (!reply.isConnected) return;
             reply.textContent = "Draft for " + amount + " BNB on BNB Smart Chain to " +
                 (recipient.name ? recipient.name + " · " : "") + recipient.address + ".";
-            showAIProDraft(reply, {amount, recipient:recipient.address});
-            actionLink(reply, "Review transfer", "#send", () => openSendDraft("native", amount, recipient.address));
+            const helperDraft = showAIProDraft(reply, {amount, recipient:recipient.address});
+            actionLink(reply, "Review transfer", "#send", () => openSendDraft("native", amount, recipient.address, "", helperDraft));
         } catch (error) {
             reply.textContent = error.message || "The payment draft could not be prepared.";
         }
