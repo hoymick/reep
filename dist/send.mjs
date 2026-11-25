@@ -1,8 +1,7 @@
 import { resolvePaymentAddress } from "./flow.mjs";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
 import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs";
-import { ADDRESS, HASH, MAINNET, rpc } from "./chain.mjs";
-const STAKE_HUB = "0x0000000000000000000000000000000000002002";
+import { ADDRESS, HASH, MAINNET, STAKE_HUB, rpc } from "./chain.mjs";
 const undelegatedTopic = "0x3aace7340547de7b9156593a7652dc07ee900cea3fd8f82cb6c9d38b40829802";
 const claimedTopic = "0xf7a40077ff7a04c7e61f6f26fb13774259ddf1b6bce9ecf26a8276cdd3992683";
 const delegatedTopic = "0x24d7bda8602b916d64417f0dbfe2e2e88ec9b1157bd9f596dfdb91ba26624e04";
@@ -121,6 +120,30 @@ export async function prepareTransfer({from, recipient, amount, token = null}, r
     return {transaction,recipient,amount,units:units.toString(),token,gas};
 }
 
+async function stakingRpc(method, params) {
+    try {
+        const response = await fetch("/api/staking", {
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({method,params}),
+            signal:AbortSignal.timeout(11000)
+        });
+        const data = await response.json();
+        if (response.status === 422 && typeof data.error === "string") {
+            throw Object.assign(Error(data.error), {simulationRejected:true});
+        }
+        if (response.ok && typeof data.result === "string") return data.result;
+    } catch (error) {
+        if (error.simulationRejected) throw error;
+    }
+    const check = method === "eth_estimateGas" ? "estimate gas for this delegation"
+        : method === "eth_getBalance" ? "check the wallet’s BNB balance"
+        : params[0].data === "0x38409988" ? "read the network’s minimum delegation"
+        : params[0].data.startsWith("0xcbb04d9d") ? "verify the validator"
+        : "verify the wallet’s Agent ID";
+    throw Error("REEP could not " + check + " on BNB Smart Chain. Try Review delegation again.");
+}
+
 async function minimumDelegation(read) {
     const result = await read("eth_call", [{to:STAKE_HUB,data:"0x38409988"}],"latest");
     if (!/^0x[0-9a-f]{64}$/i.test(result ?? "")) throw Error("Minimum delegation is unavailable.");
@@ -143,7 +166,7 @@ async function checkDelegation(validator, amount, read) {
     return units;
 }
 
-export async function prepareStake({from, validator, amount}, read = rpc) {
+export async function prepareStake({from, validator, amount}, read = stakingRpc) {
     validator = address(validator);
     const units = await checkDelegation(validator, amount, read);
     from = address(typeof from === "function" ? await from() : from);
@@ -449,7 +472,7 @@ export function mountSend() {
         reportPreparation("");
         if (kind === "stake" && !minimumRequested) {
             minimumRequested = true;
-            minimumDelegation(rpc).then(value => {
+            minimumDelegation(stakingRpc).then(value => {
                 el("stake-minimum").textContent = "Minimum delegation on BNB Smart Chain: " + formatUnits(value,18) + " BNB, plus the network fee.";
             }).catch(() => {
                 minimumRequested = false;
@@ -518,7 +541,7 @@ export function mountSend() {
             if (token !== null) address(token);
             const agentic = Boolean(signer.value.trim());
             const resolveFrom = async () => agentic
-                ? checkAgenticAddress(signer.value.trim()) : (await walletAccount(true)).from;
+                ? checkAgenticAddress(signer.value.trim(), kind === "stake" ? stakingRpc : rpc) : (await walletAccount(true)).from;
             const from = kind === "stake" ? resolveFrom : await resolveFrom();
             review = swap
                 ? await prepareSwap({from,amount,token,slippage:Number(el("slippage").value),sell:kind === "sell"})

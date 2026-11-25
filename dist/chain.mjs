@@ -1,6 +1,7 @@
 import { AGENT_ID, BNB_RPC, balanceCall } from "./flow.mjs";
 
 export const MAINNET = "0x38";
+export const STAKE_HUB = "0x0000000000000000000000000000000000002002";
 export const ADDRESS = /^0x[0-9a-f]{40}$/i;
 export const HASH = /^0x[0-9a-f]{64}$/i;
 const word = value => BigInt(value).toString(16).padStart(64, "0");
