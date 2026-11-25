@@ -28,6 +28,8 @@ export function normalizeMemecoins(rows) {
         const date = numeric(row.createDate);
         return [{
             address, name: shortText(row.name, 70), symbol: shortText(row.shortName, 24),
+            image: /^\/market\/[a-z0-9_-]{1,120}\.(png|webp|jpe?g|gif)$/i.test(row.img ?? "")
+                ? "https://static.four.meme" + row.img : null,
             quote: shortText(row.symbol, 15), price: numeric(row.price), progress: bounded(row.progress),
             change24h: numeric(row.day1Increase), volume24h: numeric(row.day1Vol),
             buyTax: bounded(row.taxFee), sellTax: bounded(row.taxFeeSell), stage: row.status === "TRADE" ? "graduated" : "curve",

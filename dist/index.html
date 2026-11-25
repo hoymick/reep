@@ -105,10 +105,11 @@
     </section>
     <section id="memecoins" data-view hidden>
       <div class="meme-heading">
-        <div><h1>BNB Memecoins</h1><p>Discover and track Four.meme tokens on BNB Smart Chain.</p></div>
+        <h1>BNB Memecoins</h1>
         <a class="secondary" href="https://four.meme/" target="_blank" rel="noopener noreferrer">Four.meme launchpad ↗</a>
       </div>
       <section class="meme-board" aria-label="Discover memecoins">
+        <div class="meme-board-controls">
         <div id="meme-feeds" class="meme-feeds" role="group" aria-label="Feed">
           <button type="button" data-feed="hot" aria-pressed="true">Movers</button>
           <button type="button" data-feed="new" aria-pressed="false">New launches</button>
@@ -119,7 +120,7 @@
         <form id="meme-filters" class="meme-toolbar">
           <label class="sr-only" for="meme-query">Search tokens</label>
           <input id="meme-query" type="search" maxlength="50" placeholder="Name, symbol, or contract address">
-          <button type="submit" class="primary">Search</button>
+          <button type="submit" class="meme-search-button">Search</button>
           <label class="sr-only" for="meme-sort">Sort loaded results</label>
           <select id="meme-sort">
             <option value="feed">Feed order</option>
@@ -133,8 +134,11 @@
           </div>
           <button id="meme-refresh" type="button" class="quiet">Refresh</button>
         </form>
+        </div>
+        <div class="meme-board-footer">
         <p id="meme-status" role="status"></p>
-        <div id="meme-list"></div>
+        </div>
+        <div id="meme-list" tabindex="0" role="region" aria-label="Token results"></div>
         <button id="meme-more" type="button" class="secondary" hidden>Load more memecoins</button>
       </section>
       <dialog id="meme-detail" class="meme-detail" aria-labelledby="meme-title">
@@ -146,16 +150,17 @@
         <div class="meme-detail-body">
           <section class="meme-chart-panel" aria-label="Token price chart">
             <div class="meme-chart-head">
-              <h3>Price history <span>USD</span></h3>
+              <h3>Price <span>USD</span></h3>
               <div id="meme-interval" class="meme-layout" role="group" aria-label="Chart interval">
+                <button type="button" data-interval="1m" aria-pressed="true">1m</button>
                 <button type="button" data-interval="5m" aria-pressed="false">5m</button>
-                <button type="button" data-interval="1h" aria-pressed="true">1h</button>
+                <button type="button" data-interval="1h" aria-pressed="false">1h</button>
                 <button type="button" data-interval="1d" aria-pressed="false">1D</button>
               </div>
             </div>
             <p id="meme-chart-status" role="status"></p>
-            <canvas id="meme-chart" width="750" height="330" aria-label="USD candlestick and volume chart" hidden></canvas>
             <p id="meme-candle" class="numeric"></p>
+            <canvas id="meme-chart" width="750" height="445" aria-label="USD candlestick and volume chart" hidden></canvas>
             <div class="meme-activity">
               <h3>Pool activity <span>24h</span></h3>
               <dl id="meme-activity-stats" class="meme-stats"></dl>

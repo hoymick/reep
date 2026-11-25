@@ -1,6 +1,7 @@
 import { marketRead, poolIdentifier } from "./markets.mjs";
 
 export const intervals = {
+    "1m": ["minute", 1, 60],
     "5m": ["minute", 5, 300],
     "1h": ["hour", 1, 3600],
     "1d": ["day", 1, 86400]
@@ -77,5 +78,14 @@ export function plotCandles(canvas, candles, currency, selected = -1) {
         const end = date.format(candles.at(-1)[0] * 1000);
         context.fillText(end, left + plotWidth - context.measureText(end).width, height - 5);
     }
-    if (selected >= 0) context.fillRect(x(selected), top, 1, volumeBottom - top);
+    if (selected >= 0) {
+        const [ , open, , , close] = candles[selected];
+        const priceY = y(close);
+        context.fillStyle = close >= open ? up : down;
+        context.globalAlpha = .5;
+        context.fillRect(left, priceY, plotWidth, 1);
+        context.fillRect(x(selected), top, 1, volumeBottom - top);
+        context.globalAlpha = 1;
+        context.fillText(currency(close), left + plotWidth + 7, priceY - 4, 90);
+    }
 }

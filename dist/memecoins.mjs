@@ -7,6 +7,8 @@ const compactUsd = new Intl.NumberFormat(undefined, { style: "currency", currenc
 const usd = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumSignificantDigits: 5 });
 const signedPercent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero" });
 const price = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
+const refreshEveryMs = 60_000;
+const chartTime = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
 const time = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 function element(tag, text) {
@@ -57,6 +59,10 @@ export function mountMemecoins(draft) {
     let detailPool;
     let controller;
     let candles = [];
+    let interval = "1m";
+    let chartTimer;
+    let fetchedAt;
+    let hovered = -1;
     const dialog = el("detail");
     const chart = el("chart");
     const chartStatus = el("chart-status");
@@ -178,6 +184,15 @@ export function mountMemecoins(draft) {
             const avatar = element("span", (coin.symbol || coin.name || "BNB").slice(0, 2).toUpperCase());
             avatar.className = "meme-avatar";
             avatar.setAttribute("aria-hidden", "true");
+            if (typeof coin.image === "string" && /^https:\/\/static\.four\.meme\/market\/[a-z0-9_-]+\.(png|webp|jpe?g|gif)$/i.test(coin.image)) {
+                const image = element("img");
+                image.src = coin.image;
+                image.alt = "";
+                image.loading = "lazy";
+                image.decoding = "async";
+                image.addEventListener("error", () => image.remove());
+                avatar.append(image);
+            }
             const names = element("span");
             names.append(element("strong", coinName(coin)), element("small", coin.symbol || coin.address.slice(0, 10)));
             identity.append(avatar, names);
@@ -238,16 +253,23 @@ export function mountMemecoins(draft) {
         plotCandles(chart, candles, value => usd.format(value), index);
     }
 
-    async function showChart(selected) {
+    async function showChart(selected, refreshing = false) {
+        clearTimeout(chartTimer);
+        if (!detailCoin || !dialog.open || (refreshing && document.hidden)) return;
+        interval = selected;
         controller?.abort();
         controller = new AbortController();
         const signal = controller.signal;
         const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(14000)]);
         select("interval", "interval", selected);
-        candles = [];
-        chart.hidden = true;
-        el("candle").textContent = "";
-        chartStatus.textContent = "Loading price history…";
+        if (!refreshing) {
+            fetchedAt = undefined;
+            hovered = -1;
+            candles = [];
+            chart.hidden = true;
+            el("candle").textContent = "";
+            chartStatus.textContent = "Loading price history…";
+        }
         try {
             const result = detailPool ?? await findTokenPool(detailCoin.address, requestSignal);
             if (signal.aborted) return;
@@ -257,24 +279,34 @@ export function mountMemecoins(draft) {
                 return;
             }
             const pool = detailPool.attributes;
-            showStats();
+            if (!refreshing || !fetchedAt) showStats();
             el("pool-link").href = "https://www.geckoterminal.com/bsc/pools/" + pool.address;
             el("pool-link").hidden = false;
             const series = await loadCandles(pool.address, detailCoin.address, selected, requestSignal);
             if (signal.aborted) return;
-            candles = series;
-            if (!candles.length) {
+            if (!series.length) {
+                if (candles.length) throw Error("Empty refresh");
                 chartStatus.textContent = "No candles for this interval yet. Try a different interval.";
                 return;
             }
-            chartStatus.textContent = (pool.name || "DEX pool") + " · " + candles.length + " candles · GeckoTerminal";
+            candles = series;
+            fetchedAt = new Date();
+            chartStatus.textContent = (pool.name || "DEX pool") + " · GeckoTerminal · Refreshed " +
+                chartTime.format(fetchedAt) + " · Updates every minute";
+            el("head-price").textContent = usd.format(candles.at(-1)[4]);
             chart.hidden = false;
-            showCandle();
+            showCandle(hovered >= 0 && hovered < candles.length ? hovered : undefined);
         } catch (error) {
             if (signal.aborted) return;
-            chartStatus.textContent = error.status === 404
-                ? "No indexed price history yet. For a new launch, open Four.meme."
-                : "Price history is temporarily unavailable. Select an interval to retry.";
+            chartStatus.textContent = fetchedAt
+                ? "Refresh unavailable · Showing GeckoTerminal data fetched at " + chartTime.format(fetchedAt)
+                : error.status === 404
+                    ? "No indexed price history yet. For a new launch, open Four.meme."
+                    : "Price history is temporarily unavailable. Retrying in one minute.";
+        } finally {
+            if (!signal.aborted && dialog.open && !document.hidden) {
+                chartTimer = setTimeout(() => void showChart(interval, true), refreshEveryMs);
+            }
         }
     }
 
@@ -306,7 +338,7 @@ export function mountMemecoins(draft) {
         showStats();
         if (!dialog.open) dialog.showModal();
         el("close").focus();
-        void showChart("1h");
+        void showChart("1m");
     }
 
     async function load(nextPage = 1) {
@@ -373,6 +405,7 @@ export function mountMemecoins(draft) {
     el("close").addEventListener("click", () => dialog.close());
     dialog.addEventListener("close", () => {
         if (dialog.open) return;
+        clearTimeout(chartTimer);
         controller?.abort();
         detailCoin = undefined;
         if (/^#memecoin-0x[0-9a-f]{40}$/i.test(location.hash)) {
@@ -384,9 +417,24 @@ export function mountMemecoins(draft) {
         const rect = chart.getBoundingClientRect();
         const x = (event.clientX - rect.left) / rect.width * chart.width;
         const index = Math.floor((x - 15) / ((chart.width - 114) / candles.length));
-        if (index >= 0 && index < candles.length) showCandle(index);
+        if (index >= 0 && index < candles.length && index !== hovered) {
+            hovered = index;
+            showCandle(index);
+        }
     });
-    chart.addEventListener("pointerleave", () => { if (candles.length) showCandle(); });
+    chart.addEventListener("pointerleave", () => {
+        hovered = -1;
+        if (candles.length) showCandle();
+    });
+    document.addEventListener("visibilitychange", () => {
+        if (!dialog.open) return;
+        if (document.hidden) {
+            clearTimeout(chartTimer);
+            controller?.abort();
+        } else {
+            void showChart(interval, true);
+        }
+    });
 
     function route() {
         const address = /^#memecoin-(0x[0-9a-f]{40})$/i.exec(location.hash)?.[1]?.toLowerCase();

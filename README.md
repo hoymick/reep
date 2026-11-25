@@ -83,7 +83,7 @@ The production Pages project uses the `AI` binding and a dedicated D1 database n
 ## BNB memecoins
 
 - [BNB Memecoins](https://reep-axm.pages.dev/#memecoins) uses Four.meme for movers, new launches, bonding-curve progress, volume and graduated feeds. Switch between table and grid, search by name or symbol, or open a token by BNB Smart Chain contract address.
-- Open a token for GeckoTerminal USD candlesticks and volume at 5-minute, hourly and daily intervals where indexed. Copy a token link or draft it in an accepted friend’s private chat. Open Research for GoPlus risk data or Watchlist to save a token and set an optional USD price target. Price alerts use GeckoTerminal prices and check once per minute when automatic checks are enabled and REEP is visible.
+- Open a token for GeckoTerminal USD candlesticks and volume at 1-minute, 5-minute, hourly and daily intervals where indexed. The open chart refreshes every minute while REEP is visible and retains the last successful series if a refresh fails. Copy a token link or draft it in an accepted friend’s private chat. Open Research for GoPlus risk data or Watchlist to save a token and set an optional USD price target. Price alerts use GeckoTerminal prices and check once per minute when automatic checks are enabled and REEP is visible.
 - Buy and sell shortcuts open PancakeSwap V2 previews for supported pools. Bonding-curve trading and token creation open Four.meme. No trade is submitted from the discovery page.
 
 ## Run the website
