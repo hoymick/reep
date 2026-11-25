@@ -180,8 +180,10 @@
           <form id="chain-create" class="panel resource">
             <h2>Create a request</h2>
             <label for="chain-sender">Your wallet address for contract actions</label>
-            <input id="chain-sender" class="numeric" placeholder="0x…" pattern="0[xX][0-9a-fA-F]{40}" maxlength="42" required>
+            <input id="chain-sender" class="numeric" placeholder="0x… or name.ai" maxlength="42" required>
             <button type="button" class="secondary" id="chain-connect">Use connected wallet</button>
+            <label for="chain-payer">Ask this wallet or Agent ID to pay (optional)</label>
+            <input id="chain-payer" class="numeric" placeholder="0x… or name.ai" maxlength="42" spellcheck="false" autocomplete="off" autocapitalize="none">
             <label for="chain-amount">Amount in BNB</label>
             <input id="chain-amount" class="numeric" inputmode="decimal" maxlength="31" required>
             <p>New requests expire after 24 hours.</p>
@@ -320,6 +322,10 @@
             <section id="msg-thread" aria-labelledby="msg-peer-name" hidden>
               <header class="msg-thread-head" id="msg-thread-head" tabindex="-1">
                 <h2 id="msg-peer-name"></h2><p id="msg-peer-wallet"></p>
+                <div class="msg-actions msg-payment-actions">
+                  <button id="msg-send-bnb" type="button" class="quiet">Send BNB</button>
+                  <button id="msg-request-bnb" type="button" class="quiet">Request BNB</button>
+                </div>
               </header>
               <button type="button" class="quiet msg-older" id="msg-older" hidden>Load older messages</button>
               <ol id="msg-transcript" class="msg-transcript" aria-label="Conversation" tabindex="0"></ol>

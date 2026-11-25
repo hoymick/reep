@@ -1,3 +1,4 @@
+import { resolvePaymentAddress } from "./flow.mjs";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
 import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs";
 import { ADDRESS, HASH, MAINNET, rpc } from "./chain.mjs";
@@ -366,6 +367,13 @@ export function mountSend() {
             entry.textContent = value;
             details.append(name,entry);
         }
+        if (review.recipientName) {
+            const name = document.createElement("dt");
+            name.textContent = "Recipient Agent ID";
+            const value = document.createElement("dd");
+            value.textContent = review.recipientName;
+            details.append(name, value);
+        }
         preview.details.hidden = !review.agentic;
         preview.details.open = Boolean(review.agentic);
         preview.command.value = review.agentic ? agenticPreviewCommand(review.transaction) : "";
@@ -386,7 +394,8 @@ export function mountSend() {
         el("token-field").hidden = !token;
         el("token").required = token;
         el("validator-note").hidden = !stake;
-        el("recipient-label").textContent = stake ? "Validator operator address" : "Recipient address";
+        el("recipient-label").textContent = stake ? "Validator operator address" : "Recipient wallet or Agent ID";
+        el("recipient").placeholder = stake ? "0x…" : "0x… or name.ai";
         el("recipient-field").hidden = swap;
         el("recipient").required = !swap;
         el("slippage-field").hidden = !swap;
@@ -425,7 +434,10 @@ export function mountSend() {
             el("review").hidden = true;
             el("receipt").hidden = true;
             const kind = el("kind").value;
-            const recipient = el("recipient").value.trim();
+            const recipientInput = el("recipient").value.trim();
+            const directTransfer = kind === "native" || kind === "token";
+            const destination = directTransfer ? await resolvePaymentAddress(recipientInput, rpc) : null;
+            const recipient = destination?.address ?? recipientInput;
             const amount = el("amount").value.trim();
             const swap = kind === "swap" || kind === "sell";
             const token = kind === "token" || swap ? el("token").value.trim() : null;
@@ -439,6 +451,7 @@ export function mountSend() {
                 : kind === "stake" ? await prepareStake({from,validator:recipient,amount})
                     : await prepareTransfer({from,recipient,amount,token});
             review.agentic = agentic;
+            if (destination?.name) review.recipientName = destination.name;
             if (agentic) save(null, true);
             else save(undefined);
             showReview();

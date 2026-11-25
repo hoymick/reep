@@ -40,21 +40,29 @@ export function parseAction(command) {
     return null;
 }
 
-export async function draftNamedPayment(usd, name, read, get = fetch) {
-    const match = /^([a-z0-9]{3,15})\.ai$/i.exec(name);
-    if (!match) throw Error("Enter a valid .ai payment recipient.");
-    const handle = match[1].toLowerCase();
+export async function resolvePaymentAddress(value, read) {
+    const recipient = value.trim().toLowerCase();
+    if (/^0x[0-9a-f]{40}$/.test(recipient) && !/^0x0+$/.test(recipient)) return { address: recipient };
+    const match = /^([a-z0-9]{3,15})\.ai$/.exec(recipient);
+    if (!match) throw Error("Enter a valid wallet address or registered .ai username.");
+    const [, handle] = match;
     const word = value => BigInt(value).toString(16).padStart(64, "0");
     const encoded = [...handle].map(character => character.charCodeAt(0).toString(16)).join("").padEnd(64, "0");
+    const owner = await read("eth_call", [{to: AGENT_ID, data: "0x1da94fb4" + word(32) + word(handle.length) + encoded}, "latest"]);
+    if (!/^0x0{24}[a-f0-9]{40}$/i.test(owner ?? "") || BigInt(owner) === 0n) {
+        throw Error("No registered BNB Chain wallet was found for " + recipient + ".");
+    }
+    return { name: recipient, address: "0x" + owner.slice(-40).toLowerCase() };
+}
+
+export async function draftNamedPayment(usd, name, read, get = fetch) {
+    if (!/^[a-z0-9]{3,15}\.ai$/i.test(name)) throw Error("Enter a valid .ai payment recipient.");
     const wrappedBNB = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c";
-    const [owner, response] = await Promise.all([
-        read("eth_call", [{to: AGENT_ID, data: "0x1da94fb4" + word(32) + word(handle.length) + encoded}, "latest"]),
+    const [resolved, response] = await Promise.all([
+        resolvePaymentAddress(name, read),
         get("https://api.geckoterminal.com/api/v2/simple/networks/bsc/token_price/" + wrappedBNB,
             {cache:"no-store", signal:AbortSignal.timeout(12000)})
     ]);
-    if (!/^0x0{24}[a-f0-9]{40}$/i.test(owner ?? "") || BigInt(owner) === 0n) {
-        throw Error("No registered BNB Chain recipient was found for " + name + ".");
-    }
     if (!response.ok) throw Error("The BNB/USD price is unavailable. Try again shortly.");
     const price = (await response.json())?.data?.attributes?.token_prices?.[wrappedBNB];
     const scale = 10n ** 24n;
@@ -70,7 +78,7 @@ export async function draftNamedPayment(usd, name, read, get = fetch) {
     const units = usdUnits * bnbScale / priceUnits;
     if (!units || units >= (1n << 256n)) throw Error("The resulting BNB amount is outside the supported range.");
     const fraction = (units % bnbScale).toString().padStart(18, "0").replace(/0+$/, "");
-    return {name:handle+".ai", recipient:"0x"+owner.slice(-40), price, amount:(units / bnbScale).toString() + (fraction ? "."+fraction : "")};
+    return {name:resolved.name, recipient:resolved.address, price, amount:(units / bnbScale).toString() + (fraction ? "."+fraction : "")};
 }
 
 export function balanceCall(account) {

@@ -1,6 +1,7 @@
+import { resolvePaymentAddress } from "./flow.mjs";
 import { addAgenticPreview, agenticAddress, agenticPreviewCommand, showAgenticName } from "./agentic.mjs";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
-import { MAINNET, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, requestId, toWei } from "./chain.mjs";
+import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, requestId, toWei } from "./chain.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
 
 export function mountOnchain() {
@@ -9,7 +10,7 @@ export function mountOnchain() {
     const contract = REEP_CONTRACT;
     const sender = el("sender");
     sender.value = agenticAddress();
-    sender.labels[0].textContent = "Wallet address for this action";
+    sender.labels[0].textContent = "Your wallet or Agent ID for this action";
     el("connect").textContent = "Use browser wallet instead";
     const refreshAgenticName = showAgenticName(sender);
     addEventListener("reep-agentic-address", () => {
@@ -26,6 +27,7 @@ export function mountOnchain() {
     let submittedHash;
     let receiptUrl;
     let confirmedHash;
+    let intendedPayer;
 
     const manualCopy = document.createElement("details");
     append(manualCopy, "summary", "Show unsigned transaction JSON");
@@ -99,24 +101,28 @@ export function mountOnchain() {
     async function startAction(kind, data) {
         const provider = selectedProvider();
         if (!sender.value.trim()) throw Error("Enter your Agentic Wallet address or choose a browser wallet.");
-        if (!sender.reportValidity()) throw Error("Enter a valid wallet address.");
+        const signer = await resolvePaymentAddress(sender.value, rpc);
+        if (kind === "create" && data.intendedPayer?.address === signer.address) {
+            throw Error("Choose a payer different from your own wallet.");
+        }
 
         const accounts = kind !== "cancel" && provider
             ? await provider.request({method: "eth_accounts"}) : [];
-        const direct = accounts?.[0]?.toLowerCase() === sender.value.trim().toLowerCase();
-        await showReview(kind, data);
+        const direct = accounts?.[0]?.toLowerCase() === signer.address;
+        await showReview(kind, data, signer);
         el("approve").hidden = !direct && !provider;
         agenticPreview.details.open = !direct;
         if (direct) await submitToWallet(provider);
     }
 
-    async function showReview(kind, data) {
+    async function showReview(kind, data, signer) {
         if (submittedHash && review) {
             const prior = await confirmAction(review, submittedHash);
             if (prior.state === "pending") throw Error("Check the pending transaction before preparing another action.");
         }
-        const from = el("sender").value.trim();
+        const from = signer.address;
         review = await prepareAction({contract, from, kind, ...data});
+        intendedPayer = kind === "create" ? data.intendedPayer : undefined;
         transactionJson.value = JSON.stringify({chainId: 56, ...review.transaction});
         agenticPreview.command.value = agenticPreviewCommand(review.transaction);
         manualCopy.open = false;
@@ -138,6 +144,12 @@ export function mountOnchain() {
             "Gas estimate": BigInt(review.gas).toString() + " gas units",
             Expiry: new Date((data.expiry ?? data.request.expiry) * 1000).toISOString()
         };
+        if (signer.name) fields["Your Agent ID"] = signer.name;
+        if (intendedPayer) {
+            fields["Ask to pay"] = intendedPayer.name
+                ? intendedPayer.name + " · " + intendedPayer.address : intendedPayer.address;
+            fields["Request access"] = "Any eligible wallet with the link can pay.";
+        }
         for (const [label, value] of Object.entries(fields)) {
             append(details, "dt", label);
             append(details, "dd", value);
@@ -164,7 +176,12 @@ export function mountOnchain() {
 
     el("create").addEventListener("submit", event => {
         event.preventDefault();
-        run(() => startAction("create", {amount: toWei(el("amount").value.trim()), expiry: Math.floor(Date.now()/1000)+86400}));
+        run(async () => {
+            const amount = toWei(el("amount").value.trim());
+            const input = el("payer").value.trim();
+            const destination = input ? await resolvePaymentAddress(input, rpc) : undefined;
+            await startAction("create", { amount, intendedPayer: destination, expiry: Math.floor(Date.now() / 1000) + 86400 });
+        });
     });
     el("lookup").addEventListener("submit", event => {
         event.preventDefault();
@@ -235,6 +252,15 @@ export function mountOnchain() {
         el("id").value = id;
         const share = link(el("receipt-link"), " Open shareable request #" + id, "#request-" + id);
         share.className = "request-share";
+        if (review.kind === "create" && intendedPayer) {
+            const peer = intendedPayer.address;
+            const openChat = append(el("receipt-link"), "button", "Open chat to share request");
+            openChat.type = "button";
+            openChat.className = "secondary";
+            openChat.addEventListener("click", () => {
+                window.dispatchEvent(new CustomEvent("reep-share-payment", { detail: { peer, shareUrl: share.href } }));
+            });
+        }
         confirmedHash = hash;
         await loadRequest();
         report(review.kind === "pay" ? "Request #" + id + " paid on-chain." : "Confirmed on-chain for request #" + id + ".");

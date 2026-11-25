@@ -83,3 +83,6 @@
 @media (max-width: 720px) {
   .msg-notification .msg-actions > button { width: auto; }
 }
+.msg-payment-actions { margin-top: .65rem; }
+.msg-payment-actions button { font-size: .78rem; }
+.msg-transcript li a { color: inherit; font-weight: 750; }

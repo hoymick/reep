@@ -14,6 +14,16 @@ function display(wallet, handle) {
     return handle || wallet.slice(0, 8) + "…" + wallet.slice(-6);
 }
 
+function paymentRequestPath(value) {
+    try {
+        const url = new URL(value);
+        return url.origin === location.origin && url.pathname === "/" && !url.search &&
+            /^#request-[1-9]\d{0,77}$/.test(url.hash) ? url.hash : null;
+    } catch {
+        return null;
+    }
+}
+
 function button(textContent, className = "quiet") {
     return element("button", { type: "button", textContent, className });
 }
@@ -76,6 +86,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     let notificationPeer;
     let notificationTimer;
     let routedPeer;
+    let shareDraft;
     let initialized = false;
     const notified = new Map();
     let polling = false;
@@ -128,6 +139,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             get("identity").textContent = display(profile.wallet, profile.handle);
             get("identity").title = profile.wallet;
             await refreshFriends();
+            await openShareDraft();
         } catch (error) {
             if (!root.hidden && error.status !== 401) report(error);
         }
@@ -320,8 +332,11 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             const recipient = own ? peer.wallet : session.wallet;
             const content = await decryptMessage(key, row, recipient).catch(() => "This message could not be decrypted.");
             const stamp = new Date(row.created * 1000);
-            return element("li", { className: own ? "msg-own" : "" },
-                element("p", { textContent: content }),
+            const requestPath = paymentRequestPath(content.trim());
+            const bubble = requestPath
+                ? element("p", {}, element("a", { href: requestPath, textContent: "Open BNB request #" + requestPath.slice(9) }))
+                : element("p", { textContent: content });
+            return element("li", { className: own ? "msg-own" : "" }, bubble,
                 element("time", { dateTime: stamp.toISOString(), textContent: stamp.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) }));
         }));
         if (revision !== readRevision) return;
@@ -347,6 +362,57 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         before = result.before;
         older.hidden = !before;
     }
+
+    function paymentDraft(kind) {
+        if (!target || !profile) return;
+        if (kind === "request") {
+            document.getElementById("chain-sender").value = profile.wallet;
+            document.getElementById("chain-payer").value = target.handle || target.wallet;
+            document.getElementById("chain-amount").value = "";
+            location.hash = "onchain";
+            return;
+        }
+        const form = document.getElementById("send-form");
+        document.getElementById("send-kind").value = "native";
+        document.getElementById("send-recipient").value = target.handle || target.wallet;
+        document.getElementById("send-amount").value = "";
+        document.getElementById("send-token").value = "";
+        const connected = wallet?.()?.toLowerCase() === profile.wallet;
+        document.getElementById("send-agentic-address").value = connected ? "" : profile.wallet;
+        form.dispatchEvent(new Event("reep-action-draft"));
+        location.hash = "send";
+    }
+
+    async function openShareDraft() {
+        if (!shareDraft || root.hidden || !profile) return;
+        const { peer, shareUrl } = shareDraft;
+        shareDraft = undefined;
+        const contact = friends.find(friend => friend.wallet === peer && friend.accepted);
+        if (!contact) {
+            message("Add this wallet as a friend before sharing here, or copy the confirmed link from On-chain payments.");
+            get("friend").value = peer;
+            return;
+        }
+        await revealThread(contact);
+        if (target?.wallet === peer) {
+            if (compose.value.trim()) {
+                const shareLink = element("a", { href: shareUrl, textContent: " Open confirmed request" });
+                status.replaceChildren("This chat already has a draft. Finish it before sharing your request.", shareLink);
+                return;
+            }
+            compose.value = shareUrl;
+            compose.focus();
+        }
+    }
+
+    get("request-bnb").addEventListener("click", () => paymentDraft("request"));
+    get("send-bnb").addEventListener("click", () => paymentDraft("send"));
+    window.addEventListener("reep-share-payment", event => {
+        const draft = event.detail;
+        if (!draft || !addressPattern.test(draft.peer) || !paymentRequestPath(draft.shareUrl)) return;
+        shareDraft = draft;
+        location.hash = "messages";
+    });
 
     notificationOpen.addEventListener("click", () => run(notificationOpen, async () => {
         const peer = notificationPeer;
@@ -421,6 +487,14 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             const peer = routedPeer;
             routedPeer = undefined;
             try { await revealThread(peer); } catch (error) { report(error); }
+        }
+        if (!root.hidden && shareDraft && profile) {
+            try {
+                await refreshFriends();
+                await openShareDraft();
+            } catch (error) {
+                report(error);
+            }
         }
         await poll();
     }
