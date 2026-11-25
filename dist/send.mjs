@@ -1,4 +1,4 @@
-import { addWalletHelperPayment } from "./wallet-helper.mjs?v=2";
+import { addWalletHelperPayment } from "./wallet-helper.mjs?v=3";
 import { findTokenPool } from "./meme-chart.mjs";
 import { resolvePaymentAddress } from "./flow.mjs";
 import { selectedProvider, walletForReview } from "./wallet.mjs";

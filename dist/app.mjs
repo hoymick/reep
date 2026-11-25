@@ -1,11 +1,11 @@
-import { addWalletHelperPayment } from "./wallet-helper.mjs?v=2";
+import { addWalletHelperPayment } from "./wallet-helper.mjs?v=3";
 import { mountMemecoins } from "./memecoins.mjs";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs";
-import { mountMessages } from "./messages.mjs?v=wallet-receipt-1";
+import { mountMessages } from "./messages.mjs?v=wallet-helper-4";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
-import { confirmTransfer, mountSend } from "./send.mjs?v=wallet-receipt-1";
+import { confirmTransfer, mountSend } from "./send.mjs?v=wallet-helper-4";
 import { mountBridge } from "./bridge.mjs";
 import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";

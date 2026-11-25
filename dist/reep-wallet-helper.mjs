@@ -37,10 +37,22 @@ function checkDraft(input) {
         from:from ? from.toLowerCase() : "", expires};
 }
 
+async function runCommand(args) {
+    const options = {shell:false, windowsHide:true, timeout:25_000, maxBuffer:256_000};
+    if (process.platform !== "win32") return exec("baw", args, options);
+    const modules = process.env.REEP_NPM_MODULES;
+    if (!modules) throw Error("Start REEP Wallet Helper with the Windows launcher.");
+    const folder = join(modules,"@binance","agentic-wallet");
+    const pkg = JSON.parse(await readFile(join(folder,"package.json"),"utf8"));
+    const entry = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.baw;
+    if (!entry) throw Error("The Binance Agentic Wallet CLI installation is incomplete.");
+    return exec(process.execPath,[join(folder,entry),...args],options);
+}
+
 async function baw(args) {
     let stdout;
     try {
-        ({stdout} = await exec("baw", [...args,"--json"], {shell:false, timeout:25_000, maxBuffer:256_000}));
+        ({stdout} = await runCommand([...args,"--json"]));
     } catch (error) {
         if (error.code === "ENOENT") throw Error("Binance’s baw CLI is missing or unavailable. Complete the one-time Binance CLI setup.");
         if (!error.killed && error.stdout) stdout = error.stdout;
@@ -285,7 +297,11 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     }
     const address = "http://"+host+":"+port+"/";
     const show = () => {
-        if (process.platform === "darwin" && process.argv.includes("--open")) execFile("/usr/bin/open",[address],()=>{});
+        if (!process.argv.includes("--open")) return;
+        if (process.platform === "darwin") execFile("/usr/bin/open",[address],()=>{});
+        if (process.platform === "win32") {
+            execFile("rundll32.exe",["url.dll,FileProtocolHandler",address],{windowsHide:true},()=>{});
+        }
     };
     const server = createHelper();
     server.on("error", error => {

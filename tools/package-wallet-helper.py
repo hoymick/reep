@@ -1,4 +1,4 @@
-"""Package the dependency-free macOS helper in the REEP static site."""
+"""Package the dependency-free macOS and Windows helper in the REEP static site."""
 from pathlib import Path
 from plistlib import dumps
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -40,3 +40,26 @@ with ZipFile(root / "dist/reep-wallet-helper-mac.zip", "w", ZIP_DEFLATED) as pac
         entry.external_attr = mode << 16
         entry.compress_type = ZIP_DEFLATED
         package.writestr(entry, data)
+
+windows_launcher = r"""@echo off
+setlocal
+node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)" >nul 2>&1
+if errorlevel 1 (
+  echo Install Node.js 22 or newer and reopen REEP Wallet Helper.
+  pause
+  exit /b 1
+)
+set "REEP_NPM_MODULES="
+for /f "delims=" %%I in ('npm.cmd root -g') do set "REEP_NPM_MODULES=%%I"
+if not exist "%REEP_NPM_MODULES%\@binance\agentic-wallet\package.json" (
+  echo Install the official Binance Agentic Wallet CLI with npm.cmd install -g @binance/agentic-wallet first.
+  pause
+  exit /b 1
+)
+echo Keep this window open while using REEP Wallet Helper.
+node "%~dp0reep-wallet-helper.mjs" --open
+if errorlevel 1 pause
+"""
+with ZipFile(root / "dist/reep-wallet-helper-windows.zip", "w", ZIP_DEFLATED) as package:
+    package.writestr("REEP Wallet Helper/Start REEP Wallet Helper.cmd", windows_launcher.replace("\n", "\r\n"))
+    package.write(root / "dist/reep-wallet-helper.mjs", "REEP Wallet Helper/reep-wallet-helper.mjs")

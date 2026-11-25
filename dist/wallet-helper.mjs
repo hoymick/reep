@@ -14,11 +14,14 @@ export function addWalletHelperPayment(container, {amount, recipient, expires, f
     local.textContent = sameTab ? "Review in Wallet Helper" : "Review in Wallet Helper ↗";
     if (chatReceipt) draft.chatReceipt = "1";
     local.href = "http://127.0.0.1:57956/#" + new URLSearchParams(draft);
-    const setup = document.createElement("a");
-    setup.className = "quiet";
-    setup.href = "/reep-wallet-helper-mac.zip?v=2";
-    setup.download = "";
-    setup.textContent = "Get Wallet Helper for Mac";
-    container.append(local, setup);
+    container.append(local);
+    for (const [platform, file] of [["Mac","mac"],["Windows","windows"]]) {
+        const setup = document.createElement("a");
+        setup.className = "quiet";
+        setup.href = "/reep-wallet-helper-" + file + ".zip?v=3";
+        setup.download = "";
+        setup.textContent = "Get Wallet Helper for " + platform;
+        container.append(setup);
+    }
     return draft;
 }
