@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   render:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +21,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg espeak-ng
+          python3 -m pip install -q piper-tts || true
           npm --prefix video install --no-audit --no-fund
           cd video
           npx playwright install --with-deps chromium
@@ -32,6 +33,9 @@ jobs:
       - name: Narrate and render
         run: |
           cd video
+          mkdir -p voice
+          model=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/medium/en_US-ryan-medium.onnx
+          curl -fsSL --max-time 45 "$model" -o voice/ryan.onnx && curl -fsSL --max-time 15 "$model.json" -o voice/ryan.onnx.json || true
           python3 narrate.py
           npm run render
           cd ..
