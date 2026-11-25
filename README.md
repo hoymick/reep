@@ -130,7 +130,7 @@ The helper accepts native BNB sends only on BNB Smart Chain. Its local submissio
 
 ## Reviewing payments on Windows
 
-Open **Review transfer** from Ask REEP, review the transfer in Send, and click **Copy Binance CLI preview**. Run it in your paired Binance Agentic Wallet CLI. Incoming private requests also offer **Copy Binance CLI preview** directly. Paste the submitted transaction hash into Send to verify the receipt. The Windows helper download requires a signed release.
+Open **Review transfer** from Ask REEP, review the transfer in Send, and click **Copy Binance CLI preview**. Run it in your paired Binance Agentic Wallet CLI. Incoming private requests also offer **Copy Binance CLI preview** directly. Paste the submitted transaction hash into Send to verify the receipt. The Windows downloads are also available from the payment review. Choose x64 for Intel or AMD Windows PCs, or ARM64 for Windows on ARM. Extract the ZIP, open **REEP Wallet Helper.exe**, and leave its window open while using REEP. The Windows builds are unsigned and Smart App Control can block them.
 
 ### Building the Windows Wallet Helper
 
@@ -140,7 +140,7 @@ Build the native launcher with Python and Go. The executable includes the same l
 python tools/build-windows-wallet-helper.py --arch amd64 --output build/REEP-Wallet-Helper.exe
 ```
 
-The executable is an unsigned build for release testing. Use a [trusted code-signing provider](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control) to sign and timestamp it. Verify the signature and test launch, payment preview, and receipt handoff on Windows with Smart App Control enabled before publishing. The website continues to offer its official Binance CLI flow until a signed installer or executable passes those checks.
+The executable is an unsigned build for release testing. Use a [trusted code-signing provider](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control) to sign and timestamp it. Verify the signature and test launch, payment preview, and receipt handoff on Windows with Smart App Control enabled before publishing. The public Windows downloads are labeled unsigned. A signed release should pass these checks before replacing them.
 
 ## Private messages
 

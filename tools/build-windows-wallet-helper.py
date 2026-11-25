@@ -25,7 +25,7 @@ def main():
         shutil.copy(ROOT / "dist/reep-wallet-helper.mjs", work)
         env = {**os.environ, "GOOS": "windows", "GOARCH": args.arch, "CGO_ENABLED": "0"}
         subprocess.run(
-            ["go", "build", "-trimpath", "-buildvcs=false", "-o", str(output), "main.go"],
+            ["go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", str(output), "main.go"],
             cwd=work,
             env=env,
             check=True,

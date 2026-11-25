@@ -1,4 +1,4 @@
-import { addWalletHelperPayment, usesWindowsCli } from "./wallet-helper.mjs?v=4";
+import { addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=windows-helper-1";
 import { findTokenPool } from "./meme-chart.mjs";
 import { resolvePaymentAddress } from "./flow.mjs";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
@@ -350,7 +350,7 @@ export function mountSend() {
     copyPreview.className = "quiet";
     copyPreview.textContent = "Copy Binance CLI preview";
     preview.details.append(copyPreview);
-    if (usesWindowsCli()) {
+    if (isWindows()) {
         const nextStep = document.createElement("p");
         nextStep.append("Once you’ve checked the preview, replace REQUEST_ID with its requestId and run ");
         const execute = document.createElement("code");
@@ -505,7 +505,7 @@ export function mountSend() {
         }
         const tx = review.transaction;
         const helper = el("local-helper");
-        const supportsHelper = !usesWindowsCli() && review.agentic && tx.data === "0x" && BigInt(tx.value) > 0n &&
+        const supportsHelper = review.agentic && tx.data === "0x" && BigInt(tx.value) > 0n &&
             same(tx.to, review.recipient);
         helper.replaceChildren();
         helper.hidden = !supportsHelper || Boolean(hash) || awaitingWallet;
@@ -518,9 +518,9 @@ export function mountSend() {
             if (!saved) save(null, true);
         }
         preview.details.hidden = !review.agentic;
-        preview.details.open = Boolean(review.agentic) && helper.hidden;
+        preview.details.open = Boolean(review.agentic) && (helper.hidden || isWindows());
         preview.command.value = review.agentic ? agenticPreviewCommand(review.transaction) : "";
-        if (usesWindowsCli() && review.agentic) {
+        if (isWindows() && review.agentic) {
             preview.command.value = preview.command.value.replace(/^baw /, "baw.cmd ");
         }
         el("review").hidden = false;

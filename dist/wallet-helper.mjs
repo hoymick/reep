@@ -1,6 +1,6 @@
 import { ADDRESS, formatBNB, toWei } from "./chain.mjs";
 
-export function usesWindowsCli() {
+export function isWindows() {
     return /^Win/i.test(navigator.userAgentData?.platform || navigator.platform || "") ||
         /Windows NT/i.test(navigator.userAgent || "");
 }
@@ -12,7 +12,6 @@ export function addWalletHelperPayment(container, {amount, recipient, expires, f
         expires:expires ?? Date.now()+15*60_000
     };
     if (ADDRESS.test(from ?? "")) draft.from = from.toLowerCase();
-    if (usesWindowsCli()) return draft;
     const local = document.createElement("a");
     local.className = "primary";
     if (!sameTab) local.target = "_blank";
@@ -20,11 +19,18 @@ export function addWalletHelperPayment(container, {amount, recipient, expires, f
     local.textContent = sameTab ? "Review in Wallet Helper" : "Review in Wallet Helper ↗";
     if (chatReceipt) draft.chatReceipt = "1";
     local.href = "http://127.0.0.1:57956/#" + new URLSearchParams(draft);
-    const setup = document.createElement("a");
-    setup.className = "quiet";
-    setup.href = "/reep-wallet-helper-mac.zip?v=3";
-    setup.download = "";
-    setup.textContent = "Get Wallet Helper for Mac";
-    container.append(local, setup);
+    container.append(local);
+    const downloads = isWindows() ? [
+        ["Windows x64 (unsigned)", "/reep-wallet-helper-windows-x64.zip?v=1"],
+        ["Windows ARM64 (unsigned)", "/reep-wallet-helper-windows-arm64.zip?v=1"]
+    ] : [["Mac", "/reep-wallet-helper-mac.zip?v=3"]];
+    for (const [label, href] of downloads) {
+        const setup = document.createElement("a");
+        setup.className = "quiet";
+        setup.href = href;
+        setup.download = "";
+        setup.textContent = "Get Wallet Helper for " + label;
+        container.append(setup);
+    }
     return draft;
 }

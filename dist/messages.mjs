@@ -1,6 +1,6 @@
 import { toWei } from "./chain.mjs";
 import { agenticPreviewCommand } from "./agentic.mjs";
-import { addWalletHelperPayment, usesWindowsCli } from "./wallet-helper.mjs?v=4";
+import { addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=windows-helper-1";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 
@@ -372,13 +372,13 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             return card;
         }
         const details = element("details", {}, element("summary", { textContent: "View payment details" }),
-            element("p", { textContent: usesWindowsCli()
-                ? "Run the preview in your paired Binance CLI. Check the amount and recipient before authorizing."
+            element("p", { textContent: isWindows()
+                ? "Review locally in Wallet Helper or copy the preview for your paired Binance CLI."
                 : "Open the Wallet Helper to review and send from this device." }));
         const actions = element("div", { className: "msg-actions" });
         addWalletHelperPayment(actions, {amount:request.amount, recipient:peer.wallet, expires:request.expires, from:profile?.wallet});
         const fields = [["amount", request.amount], ["address", peer.wallet]];
-        if (usesWindowsCli()) {
+        if (isWindows()) {
             const preview = agenticPreviewCommand({from:profile.wallet,to:peer.wallet,
                 value:"0x"+toWei(request.amount).toString(16),data:"0x"});
             fields.unshift(["Binance CLI preview",preview.replace(/^baw /,"baw.cmd ")]);
