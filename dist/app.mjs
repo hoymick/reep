@@ -667,7 +667,7 @@ const screens = {
 };
 function showScreen() {
     const route = location.hash.slice(1);
-    const activeScreen = ["swap","stake","bridge"].includes(route) ? "send" : route.startsWith("request-") ? "onchain" : Object.hasOwn(screens, route) ? route : "overview";
+    const activeScreen = ["swap","stake","bridge"].includes(route) ? "send" : route.startsWith("request-") ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
     for (const link of document.querySelectorAll("[data-screen]")) {
         if (link.dataset.screen === activeScreen) link.setAttribute("aria-current", "page");

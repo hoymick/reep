@@ -1,14 +1,14 @@
 import { ADDRESS } from "./chain.mjs";
 
 const marketOrigin = "https://api.geckoterminal.com/api/v2/networks/bsc/";
-const poolIdentifier = /^0x(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
+export const poolIdentifier = /^0x(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 const money = new Intl.NumberFormat("en-US", {
     style:"currency", currency:"USD", maximumSignificantDigits: 6
 });
 const percent = new Intl.NumberFormat("en-US", {maximumFractionDigits: 2, signDisplay:"exceptZero"});
 
-async function marketRead(path) {
-    const response = await fetch(marketOrigin + path, {signal: AbortSignal.timeout(9000)});
+export async function marketRead(path, signal = AbortSignal.timeout(9000)) {
+    const response = await fetch(marketOrigin + path, {signal});
     if (!response.ok) throw Object.assign(Error("GeckoTerminal data is temporarily unavailable."), { status: response.status });
     return (await response.json()).data;
 }

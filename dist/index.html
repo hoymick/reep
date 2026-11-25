@@ -10,6 +10,7 @@
   <link rel="preload" href="fonts/luckiest-guy.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="messages.css">
+  <link rel="stylesheet" href="memecoins.css">
   <script type="module" src="app.mjs"></script>
 </head>
 <body>
@@ -23,6 +24,7 @@
         <a href="#assistant" data-screen="assistant">Ask REEP</a>
         <a href="#research" data-screen="research">Research</a>
         <a href="#markets" data-screen="markets">Markets</a>
+        <a href="#memecoins" data-screen="memecoins">Memecoins</a>
         <a href="#defi" data-screen="defi">DeFi</a>
         <a href="#wallet" data-screen="wallet">Wallet</a>
         <a href="#messages" data-screen="messages">Messages<span id="msg-nav-unread" class="msg-badge" hidden></span></a>
@@ -102,46 +104,73 @@
       </div>
     </section>
     <section id="memecoins" data-view hidden>
-      <div class="section-heading">
-        <h1>BNB Memecoins</h1>
-        <p>Discover Four.meme launches, check tokens, and review wallet-approved swaps on BNB Smart Chain.</p>
-        <a class="secondary" href="https://four.meme/" target="_blank" rel="noopener noreferrer">Open Four.meme launchpad</a>
+      <div class="meme-heading">
+        <div><h1>BNB Memecoins</h1><p>Discover and track Four.meme tokens on BNB Smart Chain.</p></div>
+        <a class="secondary" href="https://four.meme/" target="_blank" rel="noopener noreferrer">Four.meme launchpad ↗</a>
       </div>
-      <div class="resource-grid">
-        <form id="meme-filters" class="panel resource chain-fields">
-          <h2>Four.meme discovery</h2>
-          <label for="meme-feed">Feed</label>
-          <select id="meme-feed">
-            <option value="new">New launches</option>
-            <option value="hot">Hot</option>
-            <option value="progress">Near graduation</option>
-            <option value="volume">Volume ranking</option>
-            <option value="graduated">Graduated</option>
-          </select>
-          <label for="meme-query">Search by token name or symbol</label>
-          <input id="meme-query" type="search" maxlength="50" placeholder="Name or symbol">
-          <label for="meme-sort">Sort loaded results</label>
+      <section class="meme-board" aria-label="Discover memecoins">
+        <div id="meme-feeds" class="meme-feeds" role="group" aria-label="Feed">
+          <button type="button" data-feed="hot" aria-pressed="true">Movers</button>
+          <button type="button" data-feed="new" aria-pressed="false">New launches</button>
+          <button type="button" data-feed="progress" aria-pressed="false">Near graduation</button>
+          <button type="button" data-feed="volume" aria-pressed="false">Volume</button>
+          <button type="button" data-feed="graduated" aria-pressed="false">Graduated</button>
+        </div>
+        <form id="meme-filters" class="meme-toolbar">
+          <label class="sr-only" for="meme-query">Search tokens</label>
+          <input id="meme-query" type="search" maxlength="50" placeholder="Name, symbol, or contract address">
+          <button type="submit" class="primary">Search</button>
+          <label class="sr-only" for="meme-sort">Sort loaded results</label>
           <select id="meme-sort">
             <option value="feed">Feed order</option>
             <option value="change24h">24h gainers</option>
             <option value="volume24h">24h volume</option>
-            <option value="progress">Bonding curve progress</option>
+            <option value="progress">Curve progress</option>
           </select>
-          <button class="primary">Search feed</button>
+          <div id="meme-layout" class="meme-layout" role="group" aria-label="Layout">
+            <button type="button" data-layout="table" aria-pressed="true">Table</button>
+            <button type="button" data-layout="grid" aria-pressed="false">Grid</button>
+          </div>
           <button id="meme-refresh" type="button" class="quiet">Refresh</button>
         </form>
-        <form id="meme-contract-form" class="panel resource chain-fields">
-          <h2>Look up any BNB token</h2>
-          <label for="meme-contract">Token contract address</label>
-          <input id="meme-contract" class="numeric" maxlength="42" placeholder="0x…" required>
-          <button class="primary">Show token tools</button>
-          <div id="meme-contract-actions" role="status"></div>
-          <p><a href="https://www.coingecko.com/en/categories/meme-token?asset_platform_ids=binance-smart-chain" target="_blank" rel="noopener noreferrer">Browse CoinGecko’s BNB memecoin list</a></p>
-        </form>
-      </div>
-      <p id="meme-status" role="status"></p>
-      <div id="meme-list" class="resource-grid"></div>
-      <button id="meme-more" type="button" class="secondary" hidden>Load more memecoins</button>
+        <p id="meme-status" role="status"></p>
+        <div id="meme-list"></div>
+        <button id="meme-more" type="button" class="secondary" hidden>Load more memecoins</button>
+      </section>
+      <dialog id="meme-detail" class="meme-detail" aria-labelledby="meme-title">
+        <div class="meme-detail-head">
+          <div><h2 id="meme-title">Token details</h2><p id="meme-address" class="numeric"></p></div>
+          <p id="meme-head-price" class="numeric"></p>
+          <button type="button" id="meme-close" class="quiet" autofocus>Close</button>
+        </div>
+        <div class="meme-detail-body">
+          <section class="meme-chart-panel" aria-label="Token price chart">
+            <div class="meme-chart-head">
+              <h3>Price history <span>USD</span></h3>
+              <div id="meme-interval" class="meme-layout" role="group" aria-label="Chart interval">
+                <button type="button" data-interval="5m" aria-pressed="false">5m</button>
+                <button type="button" data-interval="1h" aria-pressed="true">1h</button>
+                <button type="button" data-interval="1d" aria-pressed="false">1D</button>
+              </div>
+            </div>
+            <p id="meme-chart-status" role="status"></p>
+            <canvas id="meme-chart" width="750" height="330" aria-label="USD candlestick and volume chart" hidden></canvas>
+            <p id="meme-candle" class="numeric"></p>
+            <div class="meme-activity">
+              <h3>Pool activity <span>24h</span></h3>
+              <dl id="meme-activity-stats" class="meme-stats"></dl>
+              <a id="meme-pool-link" class="quiet" target="_blank" rel="noopener noreferrer" hidden>Open pool on GeckoTerminal ↗</a>
+            </div>
+          </section>
+          <section class="meme-detail-side" aria-label="Token information and actions">
+            <div id="meme-trade" class="meme-trade"></div>
+            <h3>Token stats</h3>
+            <dl id="meme-detail-stats" class="meme-stats"></dl>
+            <div id="meme-actions" class="meme-actions"></div>
+            <p id="meme-share-status" role="status"></p>
+          </section>
+        </div>
+      </dialog>
     </section>
     <section id="research" data-view hidden>
       <div class="section-heading"><h1>Research</h1><p>Check contract evidence, tracked liquidity and token risk indicators on BNB Smart Chain.</p><a class="secondary" href="#watchlist">Open watchlist</a></div>

@@ -1,8 +1,11 @@
 import { ADDRESS } from "./chain.mjs";
 import { loadMemeFeed } from "./meme-feed.mjs";
+import { findTokenPool, intervals, loadCandles, plotCandles } from "./meme-chart.mjs";
 
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 2 });
 const compactUsd = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", notation: "compact" });
+const usd = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumSignificantDigits: 5 });
+const signedPercent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero" });
 const price = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
 const time = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -41,7 +44,6 @@ export function mountMemecoins(draft) {
     const content = el("list");
     const status = el("status");
     const search = el("query");
-    const feed = el("feed");
     const more = el("more");
     const refresh = el("refresh");
     let revision = 0;
@@ -49,10 +51,55 @@ export function mountMemecoins(draft) {
     let page = 0;
     let applied;
     let coins = [];
+    let feed = "hot";
+    let layout = "table";
+    let detailCoin;
+    let detailPool;
+    let controller;
+    let candles = [];
+    const dialog = el("detail");
+    const chart = el("chart");
+    const chartStatus = el("chart-status");
+
+    function button(name, action, className = "quiet") {
+        const control = element("button", name);
+        control.type = "button";
+        control.className = className;
+        control.addEventListener("click", action);
+        return control;
+    }
+
+    function select(group, field, current) {
+        for (const control of el(group).querySelectorAll("button")) {
+            control.setAttribute("aria-pressed", String(control.dataset[field] === current));
+        }
+    }
+
+    function tokenLink(address) {
+        const url = new URL(location.pathname, location.origin);
+        url.hash = "memecoin-" + address;
+        return url.href;
+    }
+
+    async function copy(value, label) {
+        try {
+            await navigator.clipboard.writeText(value);
+            el("share-status").textContent = label + " copied.";
+        } catch {
+            const field = element("input");
+            field.readOnly = true;
+            field.value = value;
+            field.setAttribute("aria-label", label);
+            el("share-status").replaceChildren(field);
+            field.select();
+        }
+    }
 
     function actions(address, launchpad, graduated) {
         const row = element("div");
+        const trades = element("div");
         row.className = "chain-actions";
+        trades.className = "meme-trade";
         const research = link("Risk check", "#research");
         research.addEventListener("click", () => {
             document.getElementById("contract-address").value = address;
@@ -73,12 +120,37 @@ export function mountMemecoins(draft) {
         if (graduated || !launchpad) {
             for (const [kind, title] of [["swap", "Buy preview"], ["sell", "Sell preview"]]) {
                 const preview = link(title, "#send");
+                if (kind === "swap") preview.className = "primary";
                 preview.addEventListener("click", () => draft(kind, "", "", address));
-                row.append(preview);
+                trades.append(preview);
             }
         }
-        if (launchpad) row.append(link("Open on Four.meme", "https://four.meme/token/" + address, true));
-        return row;
+        if (launchpad || !trades.childElementCount) {
+            const launch = link("Open on Four.meme", "https://four.meme/token/" + address, true);
+            (trades.childElementCount ? row : trades).append(launch);
+        }
+        return { row, trades };
+    }
+
+    const field = (value, format) => value == null || value === "" || !Number.isFinite(Number(value))
+        ? "—" : format.format(Number(value));
+    const stageLabel = coin => coin.stage === "graduated" ? "Graduated" : coin.stage === "curve" ? "Bonding curve" : "BNB token";
+    const coinName = coin => coin.name || coin.symbol || "Token " + coin.address.slice(0, 8) + "…";
+
+    function stats(list, values) {
+        list.replaceChildren(...values.map(([label, value]) => {
+            const term = element("div");
+            term.append(element("dt", label), element("dd", value));
+            return term;
+        }));
+    }
+
+    function age(created) {
+        if (!created) return "—";
+        const minutes = Math.max(0, Math.floor((Date.now() - created) / 60000));
+        if (minutes < 60) return minutes + "m";
+        if (minutes < 1440) return Math.floor(minutes / 60) + "h";
+        return Math.floor(minutes / 1440) + "d";
     }
 
     function render() {
@@ -86,31 +158,155 @@ export function mountMemecoins(draft) {
         const rows = [...coins];
         if (order !== "feed") rows.sort((a, b) => (b[order] ?? -Infinity) - (a[order] ?? -Infinity));
         content.replaceChildren();
-        for (const coin of rows) {
-            const card = element("article");
-            card.className = "panel resource meme-card";
-            const title = element("h3", coin.name || coin.symbol || "Memecoin");
-            const stage = element("span", coin.stage === "graduated" ? "Graduated" : "Bonding curve");
-            stage.className = "meme-stage";
-            const token = element("p", [coin.symbol, coin.address].filter(Boolean).join(" · "));
-            token.className = "numeric meme-address";
-            const stats = element("dl");
-            stats.className = "meme-stats";
-            for (const [label, value] of [
-                ["Price", coin.price == null || !coin.quote ? "Unavailable" : price.format(coin.price) + " " + coin.quote],
-                ["24h change", coin.change24h == null ? "Unavailable" : percent.format(coin.change24h)],
-                ["24h volume", coin.volume24h == null ? "Unavailable" : compactUsd.format(coin.volume24h)],
-                ["Curve progress", coin.stage === "graduated" ? "Complete" : coin.progress == null ? "Unavailable" : percent.format(coin.progress)],
-                ["Buy / sell tax", [coin.buyTax, coin.sellTax].map(tax => tax == null ? "Unknown" : percent.format(tax)).join(" / ")],
-                ["Created", coin.created ? time.format(new Date(coin.created)) : "Unavailable"]
-            ]) {
-                const field = element("div");
-                field.append(element("dt", label), element("dd", value));
-                stats.append(field);
+        if (!rows.length) return;
+        const table = layout === "table" ? element("table") : null;
+        const container = element(table ? "tbody" : "div");
+        container.className = table ? "" : "meme-grid";
+        const labels = ["Coin", "Price", "24h change", "24h volume", "Stage", "Age"];
+        if (table) {
+            const header = table.createTHead().insertRow();
+            for (const label of labels) {
+                const cell = element("th", label);
+                cell.scope = "col";
+                header.append(cell);
             }
-            card.append(title, stage, token, stats, actions(coin.address, true, coin.stage === "graduated"));
-            content.append(card);
+            table.append(container);
         }
+        for (const coin of rows) {
+            const row = element(table ? "tr" : "article");
+            const identity = button("", () => openToken(coin), "meme-token");
+            const avatar = element("span", (coin.symbol || coin.name || "BNB").slice(0, 2).toUpperCase());
+            avatar.className = "meme-avatar";
+            avatar.setAttribute("aria-hidden", "true");
+            const names = element("span");
+            names.append(element("strong", coinName(coin)), element("small", coin.symbol || coin.address.slice(0, 10)));
+            identity.append(avatar, names);
+            const values = [
+                coin.price == null || !coin.quote ? "—" : price.format(coin.price) + " " + coin.quote,
+                field(coin.change24h, signedPercent), field(coin.volume24h, compactUsd), stageLabel(coin), age(coin.created)
+            ];
+            const tone = coin.change24h > 0 ? "meme-up" : coin.change24h < 0 ? "meme-down" : "";
+            if (table) {
+                row.insertCell().append(identity);
+                values.forEach((value, index) => {
+                    const cell = row.insertCell();
+                    cell.textContent = value;
+                    if (index === 1) cell.className = tone;
+                });
+            } else {
+                const metrics = element("dl");
+                metrics.className = "meme-stats";
+                stats(metrics, labels.slice(1).map((label, index) => [label, values[index]]));
+                metrics.children[1].className = tone;
+                row.append(identity, metrics);
+            }
+            container.append(row);
+        }
+        content.append(table || container);
+    }
+
+    function showStats() {
+        const pool = detailPool?.attributes;
+        const base = detailPool?.relationships?.base_token?.data?.id?.toLowerCase() === "bsc_" + detailCoin.address;
+        const poolPrice = base ? pool?.base_token_price_usd : pool?.quote_token_price_usd;
+        const feedPrice = detailCoin.price != null && detailCoin.quote
+            ? price.format(detailCoin.price) + " " + detailCoin.quote : "";
+        el("head-price").textContent = field(poolPrice, usd) === "—" ? feedPrice : field(poolPrice, usd);
+        const activity = pool?.transactions?.h24;
+        const count = new Intl.NumberFormat();
+        stats(el("activity-stats"), [
+            ["Volume", field(pool?.volume_usd?.h24 ?? detailCoin.volume24h, compactUsd)],
+            ["Buys", field(base ? activity?.buys : activity?.sells, count)],
+            ["Sells", field(base ? activity?.sells : activity?.buys, count)],
+            ["Liquidity", field(pool?.reserve_in_usd, compactUsd)]
+        ]);
+        stats(el("detail-stats"), [
+            ["Stage", stageLabel(detailCoin)],
+            ["Market cap", base ? field(pool?.market_cap_usd, compactUsd) : "—"],
+            ["24h change", field(detailCoin.change24h, signedPercent)],
+            ["Age", age(detailCoin.created)],
+            ["Curve progress", detailCoin.stage === "graduated" ? "Complete" : field(detailCoin.progress, percent)],
+            ["Buy / sell tax", [detailCoin.buyTax, detailCoin.sellTax].map(tax => field(tax, percent)).join(" / ")]
+        ]);
+    }
+
+    function showCandle(index = candles.length - 1) {
+        const [time, open, high, low, close, volume] = candles[index];
+        el("candle").textContent = new Date(time * 1000).toLocaleString() + " · O " + usd.format(open) +
+            " · H " + usd.format(high) + " · L " + usd.format(low) + " · C " + usd.format(close) +
+            " · Vol " + field(volume, compactUsd);
+        plotCandles(chart, candles, value => usd.format(value), index);
+    }
+
+    async function showChart(selected) {
+        controller?.abort();
+        controller = new AbortController();
+        const signal = controller.signal;
+        const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(14000)]);
+        select("interval", "interval", selected);
+        candles = [];
+        chart.hidden = true;
+        el("candle").textContent = "";
+        chartStatus.textContent = "Loading price history…";
+        try {
+            const result = detailPool ?? await findTokenPool(detailCoin.address, requestSignal);
+            if (signal.aborted) return;
+            detailPool = result;
+            if (!detailPool) {
+                chartStatus.textContent = "No indexed DEX pool yet. Use Four.meme for bonding-curve activity.";
+                return;
+            }
+            const pool = detailPool.attributes;
+            showStats();
+            el("pool-link").href = "https://www.geckoterminal.com/bsc/pools/" + pool.address;
+            el("pool-link").hidden = false;
+            const series = await loadCandles(pool.address, detailCoin.address, selected, requestSignal);
+            if (signal.aborted) return;
+            candles = series;
+            if (!candles.length) {
+                chartStatus.textContent = "No candles for this interval yet. Try a different interval.";
+                return;
+            }
+            chartStatus.textContent = (pool.name || "DEX pool") + " · " + candles.length + " candles · GeckoTerminal";
+            chart.hidden = false;
+            showCandle();
+        } catch (error) {
+            if (signal.aborted) return;
+            chartStatus.textContent = error.status === 404
+                ? "No indexed price history yet. For a new launch, open Four.meme."
+                : "Price history is temporarily unavailable. Select an interval to retry.";
+        }
+    }
+
+    function openToken(coin) {
+        const address = coin.address;
+        detailPool = undefined;
+        detailCoin = coin;
+        el("title").textContent = coinName(coin);
+        el("address").textContent = address;
+        el("pool-link").hidden = true;
+        el("share-status").textContent = "";
+        const actionsBox = el("actions");
+        const { row, trades } = actions(address, Boolean(coin.stage), coin.stage === "graduated");
+        const tradeBox = el("trade");
+        tradeBox.replaceChildren(...trades.children);
+        actionsBox.replaceChildren(
+            row,
+            button("Copy contract", () => copy(address, "Contract address")),
+            button("Copy token link", () => copy(tokenLink(address), "Token link")),
+            link("Share in private Messages", "#messages")
+        );
+        actionsBox.lastChild.addEventListener("click", () => {
+            window.dispatchEvent(new CustomEvent("reep-share-token", { detail: tokenLink(address) }));
+        });
+        if (!coin.stage) actionsBox.append(link("Look up on Four.meme", "https://four.meme/token/" + address, true));
+        for (const anchor of dialog.querySelectorAll('a[href^="#"]')) {
+            anchor.addEventListener("click", () => dialog.close());
+        }
+        showStats();
+        if (!dialog.open) dialog.showModal();
+        el("close").focus();
+        void showChart("1h");
     }
 
     async function load(nextPage = 1) {
@@ -118,7 +314,7 @@ export function mountMemecoins(draft) {
         more.disabled = refresh.disabled = true;
         status.textContent = "Loading the Four.meme feed…";
         try {
-            const filters = nextPage === 1 ? { feed: feed.value, keyword: search.value.trim() } : applied;
+            const filters = nextPage === 1 ? { feed, keyword: search.value.trim() } : applied;
             const found = await fetchFeed({ ...filters, page: nextPage });
             if (current !== revision) return;
             page = nextPage;
@@ -133,7 +329,7 @@ export function mountMemecoins(draft) {
         } catch {
             if (current !== revision) return;
             status.textContent = coins.length ? "Four.meme is unavailable. Showing the previous results."
-                : "Four.meme is temporarily unavailable. Contract lookup and research are still available.";
+                : "Four.meme is temporarily unavailable. Search by contract address to open token details.";
         } finally {
             if (current === revision) more.disabled = refresh.disabled = false;
         }
@@ -144,22 +340,62 @@ export function mountMemecoins(draft) {
         loaded = true;
         void load();
     }
-    el("filters").addEventListener("submit", event => { event.preventDefault(); void load(); });
-    feed.addEventListener("change", () => void load());
+    el("filters").addEventListener("submit", event => {
+        event.preventDefault();
+        const address = search.value.trim().toLowerCase();
+        if (ADDRESS.test(address) && !/^0x0+$/.test(address)) {
+            openToken(coins.find(coin => coin.address === address) || { address });
+        } else {
+            void load();
+        }
+    });
+    el("feeds").addEventListener("click", event => {
+        const value = event.target.closest("button")?.dataset.feed;
+        if (!value || feed === value) return;
+        feed = value;
+        select("feeds", "feed", feed);
+        void load();
+    });
+    el("layout").addEventListener("click", event => {
+        const value = event.target.closest("button")?.dataset.layout;
+        if (!value) return;
+        layout = value;
+        select("layout", "layout", layout);
+        render();
+    });
+    el("interval").addEventListener("click", event => {
+        const value = event.target.closest("button")?.dataset.interval;
+        if (Object.hasOwn(intervals, value) && detailCoin) void showChart(value);
+    });
     el("sort").addEventListener("change", render);
     more.addEventListener("click", () => void load(page + 1));
     refresh.addEventListener("click", () => void load());
-    el("contract-form").addEventListener("submit", event => {
-        event.preventDefault();
-        const address = el("contract").value.trim().toLowerCase();
-        const output = el("contract-actions");
-        output.replaceChildren();
-        if (!ADDRESS.test(address) || /^0x0+$/.test(address)) {
-            output.textContent = "Enter a valid BNB Smart Chain token address.";
-            return;
+    el("close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+        if (dialog.open) return;
+        controller?.abort();
+        detailCoin = undefined;
+        if (/^#memecoin-0x[0-9a-f]{40}$/i.test(location.hash)) {
+            history.replaceState(null, "", "#memecoins");
         }
-        output.append(actions(address, false, false));
     });
-    window.addEventListener("hashchange", () => queueMicrotask(start));
-    start();
+    chart.addEventListener("pointermove", event => {
+        if (!candles.length) return;
+        const rect = chart.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / rect.width * chart.width;
+        const index = Math.floor((x - 15) / ((chart.width - 114) / candles.length));
+        if (index >= 0 && index < candles.length) showCandle(index);
+    });
+    chart.addEventListener("pointerleave", () => { if (candles.length) showCandle(); });
+
+    function route() {
+        const address = /^#memecoin-(0x[0-9a-f]{40})$/i.exec(location.hash)?.[1]?.toLowerCase();
+        if (view.hidden && dialog.open) dialog.close();
+        if (address && !/^0x0+$/.test(address) && detailCoin?.address !== address) {
+            openToken(coins.find(coin => coin.address === address) || { address });
+        }
+        start();
+    }
+    window.addEventListener("hashchange", () => queueMicrotask(route));
+    route();
 }

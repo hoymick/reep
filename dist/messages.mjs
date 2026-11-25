@@ -15,15 +15,18 @@ function display(wallet, handle) {
     return handle || wallet.slice(0, 8) + "…" + wallet.slice(-6);
 }
 
-function paymentRequestPath(value) {
+function ownLink(value, pattern) {
     try {
         const url = new URL(value);
-        return url.origin === location.origin && url.pathname === "/" && !url.search &&
-            /^#request-[1-9]\d{0,77}$/.test(url.hash) ? url.hash : null;
+        return url.origin === location.origin && url.pathname === location.pathname && !url.search &&
+            pattern.test(url.hash) ? url.hash : null;
     } catch {
         return null;
     }
 }
+
+const paymentRequestPath = value => ownLink(value, /^#request-[1-9]\d{0,77}$/);
+const tokenPath = value => ownLink(value, /^#memecoin-0x[0-9a-f]{40}$/i);
 
 function button(textContent, className = "quiet") {
     return element("button", { type: "button", textContent, className });
@@ -83,6 +86,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     let before;
     let lastSequence;
     let readRevision = 0;
+    let tokenDraft;
     let friendSignature;
     let friends = [];
     let refreshVersion = 0;
@@ -115,6 +119,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     }
 
     function signedOut() {
+        if (profile) tokenDraft = undefined;
         profile = device = challenge = target = undefined;
         pendingDrafts.clear();
         paymentForm.hidden = true;
@@ -303,6 +308,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         if (target?.wallet !== peer.wallet || composer.hidden) await openThread(peer);
         if (target?.wallet !== peer.wallet || root.hidden) return;
         get("thread-head").focus();
+        fillTokenDraft();
         if (matchMedia("(max-width: 720px)").matches) get("thread-head").scrollIntoView({ block: "start" });
     }
 
@@ -395,8 +401,10 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             const stamp = new Date(row.created * 1000);
             const directRequest = decodeInboxRequest(content, row.created);
             const requestPath = paymentRequestPath(content.trim());
+            const memecoinPath = tokenPath(content.trim());
             const bubble = directRequest ? renderPaymentRequest(directRequest, own, peer) : requestPath
                 ? element("p", {}, element("a", { href: requestPath, textContent: "Open BNB request #" + requestPath.slice(9) }))
+                : memecoinPath ? element("p", {}, element("a", { href: memecoinPath, textContent: "View BNB token " + memecoinPath.slice(10, 18) + "…" }))
                 : element("p", { textContent: content });
             const item = element("li", { className: own ? "msg-own" : "" }, bubble,
                 element("time", { dateTime: stamp.toISOString(), textContent: stamp.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) }));
@@ -472,6 +480,19 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         const draft = event.detail;
         if (!draft || !addressPattern.test(draft.peer) || !paymentRequestPath(draft.shareUrl)) return;
         shareDraft = draft;
+        location.hash = "messages";
+    });
+
+    function fillTokenDraft() {
+        if (!tokenDraft || !profile || !target || composer.hidden || root.hidden || compose.value.trim()) return;
+        compose.value = tokenDraft;
+        tokenDraft = undefined;
+        compose.focus();
+    }
+
+    window.addEventListener("reep-share-token", event => {
+        if (!tokenPath(event.detail)) return;
+        tokenDraft = event.detail;
         location.hash = "messages";
     });
 
@@ -588,6 +609,12 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             } catch (error) {
                 report(error);
             }
+        }
+        if (!root.hidden && tokenDraft) {
+            fillTokenDraft();
+            if (tokenDraft) message(profile
+                ? "Choose a friend to share this token. Existing message drafts stay in the composer."
+                : "Open your inbox, then choose a friend to share this token.");
         }
         await poll();
     }
