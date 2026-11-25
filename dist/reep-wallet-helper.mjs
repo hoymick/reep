@@ -57,12 +57,12 @@ const format = value => {
     return (value / unit).toString() + (fraction ? "." + fraction : "");
 };
 
-function checkDraft(input) {
+function checkDraft(input, alreadySubmitted = false) {
     const { id, amount, recipient, from, expires } = input ?? {};
     if (typeof id !== "string" || !idPattern.test(id) || !validAddress(recipient) ||
         (from && !validAddress(from)) || typeof amount !== "string" ||
         !/^\d{1,12}(?:\.\d{1,18})?$/.test(amount) ||
-        !Number.isSafeInteger(expires) || expires <= Date.now() || expires > Date.now() + 24 * 3600_000) {
+        !Number.isSafeInteger(expires) || (!alreadySubmitted && expires <= Date.now()) || expires > Date.now() + 24 * 3600_000) {
         throw Error("This REEP draft is invalid or expired. Open a fresh draft.");
     }
     const [whole, fraction = ""] = amount.split(".");
@@ -134,7 +134,7 @@ const html = nonce => `<!doctype html>
 main{max-width:33rem;margin:8vh auto;padding:1.7rem;background:#232323;border:1px solid #54574d;border-radius:1rem}
 h1{font-size:1.55rem;margin:0}p{color:#cecec8}dt{font-weight:700}dd{margin:0 0 .75rem;overflow-wrap:anywhere}
 button{font:inherit;font-weight:750;background:#b8ff39;color:#111;border:0;border-radius:.5rem;padding:.65rem .9rem;cursor:pointer}
-a{color:#b8ff39}button:disabled{opacity:.55;cursor:wait}[hidden]{display:none!important}
+a{color:#b8ff39}input{display:block;box-sizing:border-box;width:100%;padding:.6rem;margin:.4rem 0 .65rem;font:inherit}button:disabled{opacity:.55;cursor:wait}[hidden]{display:none!important}
 .overflow{overflow:auto}table{width:100%;margin-top:1rem;border-collapse:collapse}th,td{text-align:left;padding:.4rem;border-bottom:1px solid #54574d}td:last-child,th:last-child{text-align:right}td small{display:block;overflow-wrap:anywhere;color:#cecec8}
 @media(max-width:600px){main{margin:1rem}}
 </style></head><body><main><h1>REEP Wallet Helper</h1>
@@ -144,7 +144,12 @@ a{color:#b8ff39}button:disabled{opacity:.55;cursor:wait}[hidden]{display:none!im
  <div class="overflow"><table id="holdings" hidden><thead><tr><th scope="col">Token</th><th scope="col">Network</th><th scope="col">Balance</th></tr></thead><tbody></tbody></table></div>
 </section>
 <dl id="details" hidden></dl><button id="send" hidden>Confirm and send BNB</button>
-<p id="status" role="status"></p><p><a id="receipt" hidden target="_blank" rel="noopener noreferrer">View receipt on BscScan</a></p>
+<p id="status" role="status"></p>
+<section id="recovery" hidden>
+ <label for="recovery-hash">Transaction hash from Binance wallet activity</label>
+ <input id="recovery-hash" type="text" placeholder="0x…" maxlength="66" autocomplete="off" spellcheck="false">
+ <button id="check-recovery" type="button">Verify existing payment</button>
+</section><p><a id="receipt" hidden target="_blank" rel="noopener noreferrer">View receipt on BscScan</a></p>
 <p><a id="back" href="https://reep-axm.pages.dev/">Back to REEP</a> · <a href="https://web3.binance.com/en/dev-docs/products/agentic-wallet/install" target="_blank" rel="noopener noreferrer">Binance setup guide</a></p>
 </main><script nonce="${nonce}">
 const get = id => document.getElementById(id);
@@ -155,19 +160,25 @@ async function post(path, body) {
  if (!response.ok) throw Error(data.error);
  return data;
 }
+function confirmed(draft, hash, from) {
+ status("Confirmed on BNB Smart Chain.");
+ const receipt=get("receipt");
+ receipt.href="https://bscscan.com/tx/"+hash;
+ receipt.hidden=false;
+ if (draft.chatReceipt==="1") {
+  const params=new URLSearchParams({id:draft.id,hash,from});
+  const back=get("back");
+  back.href="https://reep-axm.pages.dev/?v=wallet-receipt-1#chat-receipt?"+params;
+  back.textContent="Return to Ask REEP with receipt";
+  setTimeout(()=>location.replace(back.href),1500);
+ }
+}
 async function track(draft, result) {
  for (let attempt=0; attempt<12; attempt++) {
   try {
    const receipt = await post("/receipt",{id:draft.id});
    if (receipt.state==="confirmed") {
-    status("Confirmed on BNB Smart Chain.");
-    if (draft.chatReceipt==="1") {
-     const params=new URLSearchParams({id:draft.id,hash:result.txHash,from:result.tx.from});
-     const back=get("back");
-     back.href="https://reep-axm.pages.dev/?v=wallet-receipt-1#chat-receipt?"+params;
-     back.textContent="Return to Ask REEP with receipt";
-     setTimeout(()=>location.replace(back.href),1500);
-    }
+    confirmed(draft,result.txHash,result.tx.from);
     return;
    }
    if (receipt.state==="reverted") {status("The transaction reverted on BNB Smart Chain.");return;}
@@ -183,10 +194,29 @@ function outcome(draft, result) {
   get("receipt").hidden=false;
   status("Submitted. Checking the on-chain receipt…");
   void track(draft,result);
- } else if (result.state==="approval") {
-  status("Binance is waiting for your approval in the Binance app. Check wallet activity before sending again.");
  } else {
-  status("The submission outcome is unknown. Check Binance wallet activity before attempting another payment.");
+  status(result.state==="approval"
+   ? "Approve this transfer in Binance if it is still pending. Then check the transaction in wallet activity."
+   : "The submission outcome is unknown. Check Binance wallet activity before attempting another payment.");
+  if (!result.startedAt || !result.tx) return;
+  const recovery=get("recovery"), button=get("check-recovery");
+  recovery.hidden=false;
+  button.addEventListener("click",async ()=>{
+   const hash=get("recovery-hash").value.trim().toLowerCase();
+   if (!/^0x[0-9a-f]{64}$/.test(hash)) {status("Enter the full transaction hash from Binance wallet activity.");return;}
+   button.disabled=true;
+   status("Checking the existing transfer on BNB Smart Chain…");
+   try {
+    const receipt=await post("/receipt",{id:draft.id,hash});
+    if (receipt.state==="confirmed") {
+     recovery.hidden=true;
+     confirmed(draft,hash,result.tx.from);
+    } else if (receipt.state==="reverted") status("The matching transaction reverted on BNB Smart Chain.");
+    else if (receipt.state==="mismatch") status("This hash does not match the reviewed transfer. Check the hash in wallet activity.");
+    else status("The network has not confirmed that transaction yet. Check the same hash again.");
+   } catch(error) {status(error.message);}
+   finally {button.disabled=false;}
+  });
  }
 }
 async function loadHoldings(from) {
@@ -411,8 +441,12 @@ export function createHelper({ run = baw, read = rpc, ledger = join(homedir(),".
                 throw Error("Could not check this draft’s prior submission. Check Binance wallet activity.");
             });
             if (request.url === "/preview") {
-                const draft = checkDraft(input);
-                if (record) return reply(200,record);
+                const draft = checkDraft(input, Boolean(record?.tx));
+                if (record) {
+                    if (record.tx && (record.tx.to !== draft.recipient || BigInt(record.tx.value) !== BigInt(draft.value) ||
+                        (draft.from && draft.from !== record.tx.from))) throw Error("This link no longer matches the reviewed payment.");
+                    return reply(200,record);
+                }
                 for (const [key, entry] of drafts) if (entry.expires <= Date.now()) drafts.delete(key);
                 const wallet = await run(["wallet","address"]);
                 const from = wallet.addresses?.find(row => String(row.binanceChainId) === "56")?.address?.toLowerCase();
@@ -463,14 +497,14 @@ export function createHelper({ run = baw, read = rpc, ledger = join(homedir(),".
                 let reservation;
                 try { reservation = await open(file,"wx",0o600); }
                 catch(error) { if (error.code === "EEXIST") return reply(200,{state:"unknown"}); throw error; }
-                try { await reservation.writeFile(JSON.stringify({state:"unknown"})); }
+                let outcome = {state:"unknown",tx:draft.tx,startedAt:Date.now()};
+                try { await reservation.writeFile(JSON.stringify(outcome)); }
                 finally { await reservation.close(); }
-                let outcome = {state:"unknown"};
                 try {
                     const result = await run(["contract-call","execute","--requestId",draft.requestId]);
                     if (hashPattern.test(result.txHash ?? "") && result.status === "BROADCASTED") {
-                        outcome = {state:"submitted",txHash:result.txHash,tx:draft.tx};
-                    } else if (result.status === "PENDING_CONFIRMATION") outcome = {state:"approval"};
+                        outcome = {...outcome,state:"submitted",txHash:result.txHash};
+                    } else if (result.status === "PENDING_CONFIRMATION") outcome = {...outcome,state:"approval"};
                     await writeFile(file+".new",JSON.stringify(outcome),{mode:0o600});
                     await rename(file+".new",file);
                 } catch {
@@ -478,15 +512,26 @@ export function createHelper({ run = baw, read = rpc, ledger = join(homedir(),".
                 }
                 return reply(200,outcome);
             }
-            if (!record?.tx || !hashPattern.test(record.txHash ?? "")) throw Error("This draft has no transaction hash yet.");
+            const hash = record?.txHash ?? input.hash;
+            const recovering = !record?.txHash;
+            if (!record?.tx || !hashPattern.test(hash ?? "") ||
+                (input.hash !== undefined && input.hash !== hash) ||
+                (recovering && !Number.isSafeInteger(record.startedAt))) {
+                throw Error("Enter a transaction hash from this payment’s wallet activity.");
+            }
             const [receipt, tx] = await Promise.all([
-                read("eth_getTransactionReceipt",[record.txHash]), read("eth_getTransactionByHash",[record.txHash])
+                read("eth_getTransactionReceipt",[hash]), read("eth_getTransactionByHash",[hash])
             ]);
             if (!receipt?.blockNumber || !tx) return reply(200,{state:"pending"});
-            const matches = tx.hash?.toLowerCase() === record.txHash.toLowerCase() &&
-                receipt.transactionHash?.toLowerCase() === record.txHash.toLowerCase() &&
+            let matches = tx.hash?.toLowerCase() === hash.toLowerCase() &&
+                receipt.transactionHash?.toLowerCase() === hash.toLowerCase() &&
                 tx.from?.toLowerCase() === record.tx.from && tx.to?.toLowerCase() === record.tx.to &&
                 tx.input === "0x" && quantity.test(tx.value ?? "") && BigInt(tx.value) === BigInt(record.tx.value);
+            if (matches && recovering) {
+                const block = await read("eth_getBlockByNumber",[receipt.blockNumber,false]);
+                if (!quantity.test(block?.timestamp ?? "")) return reply(200,{state:"pending"});
+                matches = BigInt(block.timestamp) >= BigInt(Math.floor(record.startedAt/1000));
+            }
             return reply(200,{state:!matches ? "mismatch" : receipt.status === "0x1" ? "confirmed" :
                 receipt.status === "0x0" ? "reverted" : "pending"});
         } catch (error) {
