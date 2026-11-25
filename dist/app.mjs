@@ -62,6 +62,7 @@ function openSendDraft(kind, amount, recipient, token = "", helperDraft) {
 const chatDraftPrefix = "reep.chat-payment.";
 const chatReceiptNotice = "reep.chat-receipt";
 const shownReceipts = new Set();
+const draftReplies = new Map();
 const receiptHash = /^0x[0-9a-f]{64}$/i;
 
 function readChatDraft(id, now = Date.now()) {
@@ -73,8 +74,14 @@ function showChatReceipt(draft, hash, reply) {
     if (shownReceipts.has(hash)) return;
     shownReceipts.add(hash);
     const text = "Sent successfully. " + draft.amount + " BNB to " + (draft.name || draft.recipient) + ".";
+    const original = draftReplies.get(draft.id);
+    if (original?.isConnected) {
+        if (reply && reply !== original) reply.remove();
+        reply = original;
+    }
     if (reply) reply.textContent = text;
     else reply = message(text);
+    draftReplies.delete(draft.id);
     const link = element("a", "View receipt on BscScan", "message-link");
     link.href = "https://bscscan.com/tx/" + hash;
     link.target = "_blank";
@@ -83,37 +90,78 @@ function showChatReceipt(draft, hash, reply) {
     chat.scrollTop = chat.scrollHeight;
 }
 
+async function checkChatPayment(draft, hash, from, reply) {
+    if (!receiptHash.test(hash ?? "")) throw Error("Enter the transaction hash from Wallet Helper or BscScan.");
+    if (!draft) throw Error("This browser no longer has the original payment draft.");
+    if (!ADDRESS.test(from ?? "")) throw Error("Select the sending Agentic Wallet in REEP before checking this receipt.");
+    if (draft.from && draft.from !== from) throw Error("The receipt sender differs from the payment draft.");
+    const transaction = {from,to:draft.recipient,value:"0x"+toWei(draft.amount).toString(16),data:"0x"};
+    const state = await confirmTransfer({transaction},hash,async (method, args) => {
+        const result = await rpc(method,args);
+        if (method === "eth_getTransactionReceipt" && result?.blockNumber) {
+            const block = await rpc("eth_getBlockByNumber",[result.blockNumber,false]);
+            if (!block?.timestamp) throw Error("The network hasn’t returned the receipt’s block yet. Try again in a moment.");
+            const time = Number(BigInt(block.timestamp)) * 1000;
+            if (time < draft.created - 60_000) throw Error("This transaction predates the payment draft.");
+        }
+        return result;
+    });
+    if (state !== "confirmed") {
+        throw Error(state === "reverted" ? "This payment reverted on BNB Smart Chain." :
+            "This payment is still pending. Try checking the receipt again in a moment.");
+    }
+    showChatReceipt(draft,hash,reply);
+    try { localStorage.setItem(chatReceiptNotice,JSON.stringify({id:draft.id,hash})); } catch {}
+}
+
 async function verifyChatReceipt(route) {
     const params = new URLSearchParams(route.slice("chat-receipt?".length));
     const id = params.get("id") || "";
     const hash = params.get("hash")?.toLowerCase();
     const from = params.get("from")?.toLowerCase();
     const reply = message("Checking the BNB Smart Chain receipt…");
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !receiptHash.test(hash ?? "") || !ADDRESS.test(from ?? "")) {
+        reply.textContent = "The Wallet Helper returned invalid receipt details.";
+        return;
+    }
+    const check = async () => {
+        reply.textContent = "Checking the BNB Smart Chain receipt…";
+        try {
+            if (shownReceipts.has(hash)) reply.remove();
+            else await checkChatPayment(readChatDraft(id),hash,from,reply);
+            if (location.hash === "#" + route) history.replaceState(history.state,"","#assistant");
+        } catch (error) {
+            reply.textContent = error.message || "REEP could not verify the payment receipt.";
+            const retry = element("button","Check again","quiet");
+            retry.type = "button";
+            retry.addEventListener("click",()=>void check(),{once:true});
+            reply.append(retry);
+        }
+    };
+    await check();
+}
+
+async function findChatReceipt(hash) {
+    const reply = message("Checking the BNB Smart Chain receipt…");
     try {
-        if (!/^[0-9a-f-]{36}$/i.test(id) || !receiptHash.test(hash ?? "") || !ADDRESS.test(from ?? "")) {
-            throw Error("The Wallet Helper returned invalid receipt details.");
+        if (shownReceipts.has(hash)) {
+            reply.textContent = "This receipt is already confirmed in chat.";
+            return;
         }
-        const draft = readChatDraft(id);
-        if (!draft) throw Error("Open the receipt on BscScan. This browser no longer has the original payment draft.");
-        if (draft.from && draft.from !== from) throw Error("The receipt sender differs from the payment draft.");
-        const transaction = {from,to:draft.recipient,value:"0x"+toWei(draft.amount).toString(16),data:"0x"};
-        const state = await confirmTransfer({transaction},hash,async (method, args) => {
-            const result = await rpc(method,args);
-            if (method === "eth_getTransactionReceipt" && result?.blockNumber) {
-                const block = await rpc("eth_getBlockByNumber",[result.blockNumber,false]);
-                const time = Number(BigInt(block.timestamp)) * 1000;
-                if (time < draft.created - 60_000) throw Error("This transaction predates the payment draft.");
-            }
-            return result;
-        });
-        if (state !== "confirmed") {
-            throw Error(state === "reverted" ? "This payment reverted on BNB Smart Chain." :
-                "The payment receipt is still pending. Refresh this page to check it again.");
-        }
-        if (shownReceipts.has(hash)) reply.remove();
-        else showChatReceipt(draft,hash,reply);
-        try { localStorage.setItem(chatReceiptNotice,JSON.stringify({id,hash})); } catch {}
-        if (location.hash === "#" + route) history.replaceState(history.state,"","#assistant");
+        const sent = await rpc("eth_getTransactionByHash",[hash]);
+        if (!sent) throw Error("This transaction is not available on BNB Smart Chain yet.");
+        const from = sent.from?.toLowerCase();
+        const to = sent.to?.toLowerCase();
+        const value = BigInt(sent.value);
+        const block = sent.blockNumber && await rpc("eth_getBlockByNumber",[sent.blockNumber,false]);
+        const minedAt = block?.timestamp ? Number(BigInt(block.timestamp)) * 1000 : Date.now();
+        const match = Object.keys(localStorage).filter(key => key.startsWith(chatDraftPrefix))
+            .map(key => readChatDraft(key.slice(chatDraftPrefix.length)))
+            .filter(draft => draft && draft.recipient === to && (draft.from || agenticAddress()) === from &&
+                toWei(draft.amount) === value && draft.created <= minedAt + 60_000)
+            .sort((left,right) => right.created - left.created)[0];
+        if (!match) throw Error("This receipt does not match a recent payment draft in this browser.");
+        await checkChatPayment(match,hash,from,reply);
     } catch (error) {
         reply.textContent = error.message || "REEP could not verify the payment receipt.";
     }
@@ -131,20 +179,41 @@ window.addEventListener("storage", event => {
 function showWalletHelperDraft(reply, draft) {
     const actions = element("span", "", "chat-choices");
     const helperDraft = addWalletHelperPayment(actions, { ...draft, from:agenticAddress(), chatReceipt:true });
+    const storedDraft = {...helperDraft, name:draft.name, created:Date.now()};
+    draftReplies.set(helperDraft.id, reply);
     try {
-        const now = Date.now();
         for (const key of Object.keys(localStorage)) {
-            if (key.startsWith(chatDraftPrefix) && !readChatDraft(key.slice(chatDraftPrefix.length), now)) {
+            if (key.startsWith(chatDraftPrefix) && !readChatDraft(key.slice(chatDraftPrefix.length), storedDraft.created)) {
                 localStorage.removeItem(key);
             }
         }
-        localStorage.setItem(chatDraftPrefix + helperDraft.id, JSON.stringify({
-            ...helperDraft, name:draft.name, created:now
-        }));
+        localStorage.setItem(chatDraftPrefix + helperDraft.id, JSON.stringify(storedDraft));
     } catch {}
     reply.append(actions);
     const help = element("small", "Open the Wallet Helper to review and send on this device.");
     reply.append(help);
+    const receipt = element("details", "", "message-link");
+    const input = element("input", "", "numeric");
+    input.placeholder = "0x… transaction hash";
+    input.setAttribute("aria-label","BNB Smart Chain transaction hash");
+    input.maxLength = 66;
+    const button = element("button","Verify receipt","quiet");
+    button.type = "button";
+    const note = element("small","");
+    note.setAttribute("role","status");
+    receipt.append(element("summary","Check payment receipt"),input,button,note);
+    reply.append(receipt);
+    button.addEventListener("click", async () => {
+        button.disabled = true;
+        note.textContent = "Checking BNB Smart Chain…";
+        try {
+            await checkChatPayment(storedDraft,input.value.trim().toLowerCase(),storedDraft.from || agenticAddress());
+        } catch (error) {
+            note.textContent = error.message || "REEP could not verify the payment receipt.";
+        } finally {
+            button.disabled = false;
+        }
+    });
     chat.scrollTop = chat.scrollHeight;
     return helperDraft;
 }
@@ -481,6 +550,12 @@ byId("chat-form").addEventListener("submit", event => {
     clearChoices();
     message(command, true);
     promptInput.value = "";
+    const receiptCommand = /^receipt\s+(0x[0-9a-f]{64})$/i.exec(command);
+    if (receiptCommand) {
+        guided = undefined;
+        void findChatReceipt(receiptCommand[1].toLowerCase());
+        return;
+    }
     const simple = command.toLowerCase().replace(/[!.?]+$/, "");
     if (/^(hi|hello|hey|help|start|cancel)$/.test(simple)) {
         const greeting = /^(hi|hello|hey)$/.test(simple) ? "Hey, I’m REEP. What would you like to do?"
@@ -532,9 +607,19 @@ byId("clear").addEventListener("click", () => {
     modelRequest = undefined;
     modelHistory = [];
     chat.replaceChildren();
+    draftReplies.clear();
+    shownReceipts.clear();
+    try { localStorage.removeItem(chatReceiptNotice); } catch {}
     showChatMenu(false, "Hey, I’m REEP. What would you like to do?");
 });
 showChatMenu(false, "Hey, I’m REEP. What would you like to do?");
+if (!location.hash.startsWith("#chat-receipt?")) {
+    try {
+        const {id,hash} = JSON.parse(localStorage.getItem(chatReceiptNotice) || "{}");
+        const draft = readChatDraft(id);
+        if (draft && receiptHash.test(hash ?? "")) showChatReceipt(draft,hash);
+    } catch {}
+}
 
 async function checkAccount(account) {
     const revision = ++accountRevision;
@@ -650,8 +735,6 @@ walletSwitch.addEventListener("click", async () => {
         walletSwitch.disabled = false;
     }
 });
-byId("clear").click();
-
 const miniChat = byId("mini-chat");
 const miniToggle = byId("mini-toggle");
 const chatPanel = byId("chat-panel");
