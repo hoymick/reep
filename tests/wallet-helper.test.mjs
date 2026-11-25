@@ -14,8 +14,10 @@ const requestId = "e615654ad5754bcc9dc8779e65659557";
 test("local confirmation binds the exact BNB transfer and rejects duplicate execution", async () => {
     const ledger = await mkdtemp(join(tmpdir(),"reep-wallet-"));
     let executions = 0;
+    let developerMode = true;
     let amount = "100000000000000";
     const server = createHelper({ledger, run: async args => {
+        if (args[1] === "settings") return {devMode:{enabled:developerMode}};
         if (args[0] === "wallet") return {addresses:[{binanceChainId:"56",address:from}]};
         if (args[1] === "preview") {
             assert.deepEqual(args,["contract-call","preview","--binanceChainId","56","--from",from,
@@ -51,6 +53,11 @@ test("local confirmation binds the exact BNB transfer and rejects duplicate exec
         const draft = {id:"11111111-1111-4111-8111-111111111111",amount:"0.0001",recipient,from,expires:Date.now()+60000};
         assert.equal((await post("/preview",draft,"https://reep-axm.pages.dev")).status,403);
         assert.equal((await post("/send",{id:draft.id})).status,400);
+        developerMode = false;
+        const blocked = await post("/preview",draft);
+        assert.equal(blocked.status,400);
+        assert.match((await blocked.json()).error,/Developer Mode is off or expired/);
+        developerMode = true;
         amount = "100000000000001";
         assert.equal((await post("/preview",draft)).status,400);
         assert.equal(executions,0);

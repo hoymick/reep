@@ -21,9 +21,9 @@ export function addWalletHelperPayment(container, {amount, recipient, expires, f
     local.href = "http://127.0.0.1:57956/#" + new URLSearchParams(draft);
     container.append(local);
     const downloads = isWindows() ? [
-        ["Windows x64 (unsigned)", "/reep-wallet-helper-windows-x64.zip?v=1"],
-        ["Windows ARM64 (unsigned)", "/reep-wallet-helper-windows-arm64.zip?v=1"]
-    ] : [["Mac", "/reep-wallet-helper-mac.zip?v=3"]];
+        ["Windows x64 (unsigned)", "/reep-wallet-helper-windows-x64.zip?v=2"],
+        ["Windows ARM64 (unsigned)", "/reep-wallet-helper-windows-arm64.zip?v=2"]
+    ] : [["Mac", "/reep-wallet-helper-mac.zip?v=4"]];
     for (const [label, href] of downloads) {
         const setup = document.createElement("a");
         setup.className = "quiet";

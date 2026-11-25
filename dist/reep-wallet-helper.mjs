@@ -64,10 +64,16 @@ async function baw(args) {
             key === "amount" && typeof value === "number" && /^\d+$/.test(context?.source) ? context.source : value);
     } catch { throw Error("Binance did not return readable payment details."); }
     if (!result.success || !result.data) {
-        const error = result.error?.name;
-        if (error === "NOT_LOGGED_IN") throw Error("Pair this device with your Agentic Wallet using Binance’s official CLI sign-in.");
-        if (error === "DNS_RESOLVE_FAILED") throw Error("This device could not reach Binance. Check your connection and try again.");
-        throw Error("Binance rejected the request. Check your wallet session, Developer Mode and wallet limits.");
+        const name = result.error?.name;
+        const code = String(result.error?.code ?? "");
+        const step = args.slice(0,2).join(" ");
+        if (name === "NOT_LOGGED_IN") throw Error("Pair this PC with your Agentic Wallet using Binance’s official CLI sign-in.");
+        if (name === "DNS_RESOLVE_FAILED") throw Error("This device could not reach Binance. Check your connection and try again.");
+        if (code === "351802") throw Error("Binance Developer Mode expired. In the Binance app, open Agentic Wallet settings and enable it again.");
+        if (code === "351804") throw Error("Binance reports that this wallet exceeds the Developer Mode balance cap.");
+        const details = [/^[A-Z][A-Z0-9_]{0,63}$/.test(name ?? "") ? name : "",
+            /^-?[0-9]{1,12}$/.test(code) ? code : ""].filter(Boolean);
+        throw Error("Binance rejected " + step + (details.length ? " (" + details.join(" ") + ")" : "") + ".");
     }
     return result.data;
 }
@@ -219,6 +225,12 @@ export function createHelper({ run = baw, read = rpc, ledger = join(homedir(),".
                 if (!validAddress(from)) throw Error("The signed-in Binance wallet has no BNB Smart Chain address.");
                 if (draft.from && draft.from !== from) throw Error("The signed-in wallet differs from the wallet selected in REEP.");
                 if (from === draft.recipient) throw Error("Choose a recipient different from your sending wallet.");
+                const settings = await run(["wallet","settings"]);
+                const mode = settings.devMode;
+                if (mode?.enabled === false || (mode?.expiresAt && Date.parse(mode.expiresAt) <= Date.now())) {
+                    throw Error("Developer Mode is off or expired. In the Binance app, open Agentic Wallet → Settings → Developer Mode, then reopen this draft.");
+                }
+                if (mode?.balanceExceeded === true) throw Error("This wallet exceeds Binance’s Developer Mode balance cap.");
                 const tx = {from,to:draft.recipient,value:asHex(BigInt(draft.value)),data:"0x"};
                 const [preview, gas, gasPrice] = await Promise.all([
                     run(["contract-call","preview","--binanceChainId","56","--from",from,"--to",draft.recipient,
