@@ -1,3 +1,4 @@
+import { addAIProPayment } from "./ai-pro.mjs";
 import { mountMemecoins } from "./memecoins.mjs";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs";
@@ -11,8 +12,8 @@ import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
-import { MAINNET, formatBNB, rpc } from "./chain.mjs";
-import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment } from "./flow.mjs";
+import { MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
+import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs";
 
 const byId = id => document.getElementById(id);
 const chat = byId("chat");
@@ -58,6 +59,15 @@ function openSendDraft(kind, amount, recipient, token = "") {
     byId("send-form").dispatchEvent(new Event("reep-action-draft"));
 }
 
+function showAIProDraft(reply, draft) {
+    const actions = element("span", "", "chat-choices");
+    addAIProPayment(actions, draft);
+    reply.append(actions);
+    const help = element("small", "Paste into Binance AI Pro and confirm there. The recipient must be saved in your Binance Wallet Address Book.");
+    reply.append(help);
+    chat.scrollTop = chat.scrollHeight;
+}
+
 async function answerAction({kind, args}) {
     const [first, second, third] = args;
     if (kind === "named-send") {
@@ -67,6 +77,7 @@ async function answerAction({kind, args}) {
             if (!reply.isConnected) return;
             const expires = Date.now() + 60000;
             reply.textContent = `Send ${draft.amount} BNB (about ${first} USD) to ${draft.name}, ${draft.recipient}. Price used: ${draft.price} USD per BNB from GeckoTerminal. Network fees are separate.`;
+            showAIProDraft(reply, {amount:draft.amount, recipient:draft.recipient, expires});
             actionLink(reply, "Review transfer", "#send", () => {
                 if (Date.now() > expires) {
                     reply.textContent = "This USD estimate expired. Repeat the command for a fresh quote.";
@@ -122,11 +133,26 @@ async function answerAction({kind, args}) {
         actionLink(message("Open request #" + first + " to check the recipient and exact amount."), "Open payment request", "#request-" + first);
         return;
     }
-    if (["native","token","swap","sell","stake","unstake","claim"].includes(kind)) {
+    if (kind === "native") {
+        const reply = message("Checking the payment details…");
+        try {
+            const amount = formatBNB(toWei(first));
+            const recipient = await resolvePaymentAddress(second, rpc);
+            if (!reply.isConnected) return;
+            reply.textContent = "Draft for " + amount + " BNB on BNB Smart Chain to " +
+                (recipient.name ? recipient.name + " · " : "") + recipient.address + ".";
+            showAIProDraft(reply, {amount, recipient:recipient.address});
+            actionLink(reply, "Review transfer", "#send", () => openSendDraft("native", amount, recipient.address));
+        } catch (error) {
+            reply.textContent = error.message || "The payment draft could not be prepared.";
+        }
+        return;
+    }
+    if (["token","swap","sell","stake","unstake","claim"].includes(kind)) {
         const swap = kind === "swap" || kind === "sell";
         const amount = kind === "claim" ? "" : first;
         const recipient = kind === "claim" ? first : kind === "token" ? third : swap ? "" : second;
-        const label = {native:"Review transfer",token:"Review token transfer",swap:"Review swap",sell:"Review swap",
+        const label = {token:"Review token transfer",swap:"Review swap",sell:"Review swap",
             stake:"Review staking",unstake:"Review unstake",claim:"Review claim"}[kind];
         actionLink(message("I prepared a draft. Check the details on BNB Smart Chain before approving in your wallet."), label,
             "#send", () => openSendDraft(kind, amount, recipient, kind === "token" || swap ? second : ""));
@@ -318,9 +344,9 @@ function acceptGuide(input) {
     }
     if (amount) {
         const isName = namedRecipient.test(input);
-        if (kind === "send" && usd ? !isName : !validAddress.test(input)) {
+        if (kind === "send" && usd ? !isName : !validAddress.test(input) && !(kind === "send" && isName)) {
             return askGuide(usd ? "Enter the recipient’s registered .ai name, such as hoymick.ai."
-                : "Paste the full 0x address to continue.");
+                : kind === "send" ? "Enter a registered .ai name or full 0x wallet address." : "Paste the full 0x address to continue.");
         }
         guided = undefined;
         const action = kind === "send" ? usd ? "named-send" : "native" : kind;

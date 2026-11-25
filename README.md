@@ -116,6 +116,10 @@ Create request and Pay each open one transaction approval when the connected bro
 | Care and Phone Pocket | Need BNB-specific contracts and acceptance flows. Any phone flow must preserve user confirmation for each asset action. |
 | Porti-specific key storage | REEP needs a wallet-owned equivalent that does not collect private keys or pairing credentials. |
 
+## Binance AI Pro payment handoff
+
+In Ask REEP or the mini chat, enter a request such as `send 0.001 BNB to hoymick.ai` or use a full wallet address. REEP resolves the name on BNB Smart Chain and shows the exact amount and address. Copy the instruction and paste it into [Binance AI Pro](https://ai.binance.com/) to review it with your existing Agentic Wallet. AI Pro access and a saved recipient in the Binance Wallet Address Book are required. Confirmation happens in Binance.
+
 ## Private messages
 
 You can request BNB in an accepted chat. Enter an amount and send the request. REEP delivers an encrypted request card and an in-app alert while the payer is signed in and REEP is visible. The payer can copy a ready-to-paste payment instruction and open [Binance AI Pro](https://ai.binance.com/) to review and confirm a direct BNB Smart Chain transfer from their existing Agentic Wallet. This requires AI Pro access and the recipient’s address in the Binance Wallet Address Book. The amount and recipient can also be copied separately. This inbox request expires after 24 hours and has no on-chain request ID. Direct transfers can be checked in the sending wallet or on BscScan.
