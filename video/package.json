@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "render": "remotion render src.jsx REEP ../reep-mainnet-walkthrough.mp4 --codec=h264 --crf=26 --concurrency=4"
+    "render": "remotion render src.jsx REEP ../reep-mainnet-walkthrough.mp4 --codec=h264 --crf=26 --concurrency=2 --image-format=jpeg --jpeg-quality=82"
   },
   "dependencies": {
     "@remotion/cli": "4",

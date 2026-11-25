@@ -5,7 +5,7 @@ await mkdir("public",{recursive:true});
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
- const targets=[".hero","#agentic-address","#holdings-helper-downloads","#agentic-holdings","#chat-form","#send-form","#send-review","#chat-panel","#chain-amount","#chain-id","#msg-start","#msg-auth","#msg-auth","[data-view] .section-heading","#defi .section-heading","#watch-address"];
+ const targets=[".hero","#agentic-address","#holdings-helper-downloads","#agentic-holdings","#chat-form","#send-form","#send-review","#chat-panel","#chain-amount","#chain-id","#msg-start","#msg-auth","#msg-auth","[data-view] .section-heading","#defi .section-heading","#bridge-panel","#chain-id","#watch-address"];
  for(const [i,[route]] of scenes.entries()){
   await page.goto("http://127.0.0.1:8913/#"+route,{waitUntil:"domcontentloaded"});
   await page.locator("[data-view]:not([hidden])").first().waitFor({timeout:15000});

@@ -105,6 +105,20 @@
     "For staking, choose a validator and enter the amount. Review the network requirements and any estimated fees. Unstaking and claiming use their own reviews. Each action needs its own confirmation when you proceed."
   ],
   [
+    "bridge",
+    "Preview cross-chain delivery",
+    "BNB → native ETH on Base, Arbitrum One or Ethereum",
+    "Open Cross-chain delivery. Enter the sending amount in BNB, choose a destination network, and enter the receiving wallet and refund address. Read the quote, including the destination amount, fees, and expiry.",
+    "In a real transfer, confirm that the destination and refund addresses are correct before sending the source amount. The quote and the resulting settlement are separate. This recording stops at the review."
+  ],
+  [
+    "request-1",
+    "See a real mainnet payment",
+    "Request 1 · Paid on BNB Smart Chain",
+    "This is the published link for REEP Request number one, an existing payment on BNB Smart Chain. Two Agent ID wallets created and paid the request for zero point zero zero zero zero zero zero one B N B.",
+    "Open its B S C Scan receipt from the REEP repository to see the successful transaction and the on-chain payment event. This payment predates this walkthrough. The approval illustrations earlier in the video are for explanation."
+  ],
+  [
     "watchlist",
     "Track addresses and tokens",
     "Watchlist · REEP Apps",
