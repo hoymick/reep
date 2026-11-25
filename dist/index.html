@@ -8,7 +8,7 @@
   <meta name="description" content="REEP is an Agent ID payments workspace for BNB Chain.">
   <title>REEP | Payment requests on BNB Chain</title>
   <link rel="preload" href="fonts/luckiest-guy.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=gold-1">
+  <link rel="stylesheet" href="style.css?v=mini-motion-1">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
   <script type="module" src="app.mjs?v=receipt-recovery-1"></script>
@@ -37,33 +37,62 @@
       <a class="walkthrough-link" href="#walkthrough" data-screen="walkthrough">Payment guide</a>
     </div>
 
-    <section id="overview" data-view>
-      <div class="hero">
-        <div class="hero-content">
-          <p class="eyebrow"><span aria-hidden="true">✦</span> Your BNB Chain companion</p>
-          <h1>On-chain,<br><span class="hero-outline">meet REEP.</span></h1>
-          <p class="hero-description">Draft BNB payment requests in chat, check your wallet’s Agent ID, and explore BNB Chain from one workspace.</p>
-          <div class="hero-actions"><a class="primary" href="#assistant">Ask REEP</a><a class="secondary" href="#walkthrough">Payment guide</a></div>
-        </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="hero-target"></div>
-          <span class="hero-spark spark-one">✦</span><span class="hero-spark spark-two">✧</span>
-          <div class="hero-mascot"><img src="art/reep-mascot.webp" width="678" height="760" alt="" fetchpriority="high"></div>
-          <span class="mascot-sticker">REEP<span>!</span></span>
-        </div>
+    <section id="overview" data-view aria-labelledby="overview-title">
+      <header class="overview-intro">
+        <h1 id="overview-title">Your BNB workspace.</h1>
+        <p>Send BNB, request a payment, or message someone by Agent ID.</p>
+      </header>
+
+      <div class="overview-grid">
+        <section class="overview-payments" aria-labelledby="overview-payments-title">
+          <div class="overview-payments-header">
+            <h2 id="overview-payments-title">Payments</h2>
+            <span><span aria-hidden="true">◆</span> BNB Smart Chain</span>
+          </div>
+          <div class="overview-payment-actions">
+            <a href="#send">
+              <strong>Send BNB</strong>
+              <span>Pay a wallet address or Agent ID.</span>
+              <span class="overview-arrow" aria-hidden="true">→</span>
+            </a>
+            <a href="#onchain">
+              <strong>Request BNB</strong>
+              <span>Create a payment link to share.</span>
+              <span class="overview-arrow" aria-hidden="true">→</span>
+            </a>
+          </div>
+        </section>
+
+        <nav class="overview-account" aria-label="Wallet and messages">
+          <a class="overview-account-link" href="#wallet">
+            <span class="card-icon" aria-hidden="true">◆</span>
+            <span><strong>Wallet</strong><small>Check your balance and Agent ID.</small></span>
+            <span class="overview-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="overview-account-link" href="#messages">
+            <span class="card-icon" aria-hidden="true">✦</span>
+            <span><strong>Messages</strong><small>Find friends and open your inbox.</small></span>
+            <span class="overview-arrow" aria-hidden="true">→</span>
+          </a>
+        </nav>
       </div>
 
-      <section class="dashboard" aria-labelledby="dashboard-title">
-        <div class="dashboard-heading"><h2 id="dashboard-title">Your workspace</h2><span class="tag">BNB Smart Chain mainnet</span></div>
-        <div class="summary">
-          <a href="#onchain"><span class="card-icon request-icon" aria-hidden="true"></span><small>Payment requests</small><strong data-payment-status>Awaiting activation</strong><span class="card-action">Open on-chain payments</span></a>
-          <a href="#wallet"><span class="card-icon" aria-hidden="true">✦</span><small>Wallet identity</small><strong>Agent ID</strong><span class="card-action">Check your connected wallet</span></a>
-          <a href="#apps"><span class="card-icon" aria-hidden="true">◆</span><small>Ecosystem</small><strong>BNB Chain</strong><span class="card-action">Explore apps and tools</span></a>
+      <section class="overview-tools" aria-labelledby="overview-tools-title">
+        <h2 id="overview-tools-title">Explore REEP</h2>
+        <div class="overview-tool-grid">
+          <a href="#assistant">
+            <strong>Ask REEP</strong><span class="overview-arrow" aria-hidden="true">→</span>
+            <small>Ask a question or draft an action.</small>
+          </a>
+          <a href="#memecoins">
+            <strong>Memecoins</strong><span class="overview-arrow" aria-hidden="true">→</span>
+            <small>Browse tokens and price charts.</small>
+          </a>
+          <a href="#defi">
+            <strong>DeFi</strong><span class="overview-arrow" aria-hidden="true">→</span>
+            <small>Review swaps and staking.</small>
+          </a>
         </div>
-        <section class="overview-bottom panel">
-          <div><h2>Start with a payment request</h2><p>Draft a BNB amount in chat. Creating or paying a request requires Agent ID and wallet approval.</p></div>
-          <a class="secondary" href="#assistant">Draft in chat</a>
-        </section>
       </section>
     </section>
 
