@@ -82,6 +82,7 @@
       <div class="resource-grid">
         <div class="panel resource">
           <h2>BNB Chain pools</h2>
+          <a class="secondary" href="#memecoins">Explore BNB memecoins</a>
           <button type="button" class="secondary" id="market-trending">Load trending pools</button>
           <form id="market-search" class="chain-fields">
             <label for="market-address">Token contract address</label>
@@ -98,6 +99,48 @@
           <canvas id="market-chart" width="640" height="260" hidden aria-label="Hourly USD price chart"></canvas>
         </div>
       </div>
+    </section>
+    <section id="memecoins" data-view hidden>
+      <div class="section-heading">
+        <h1>BNB Memecoins</h1>
+        <p>Discover Four.meme launches, check tokens, and review wallet-approved swaps on BNB Smart Chain.</p>
+        <a class="secondary" href="https://four.meme/" target="_blank" rel="noopener noreferrer">Open Four.meme launchpad</a>
+      </div>
+      <div class="resource-grid">
+        <form id="meme-filters" class="panel resource chain-fields">
+          <h2>Four.meme discovery</h2>
+          <label for="meme-feed">Feed</label>
+          <select id="meme-feed">
+            <option value="new">New launches</option>
+            <option value="hot">Hot</option>
+            <option value="progress">Near graduation</option>
+            <option value="volume">Volume ranking</option>
+            <option value="graduated">Graduated</option>
+          </select>
+          <label for="meme-query">Search by token name or symbol</label>
+          <input id="meme-query" type="search" maxlength="50" placeholder="Name or symbol">
+          <label for="meme-sort">Sort loaded results</label>
+          <select id="meme-sort">
+            <option value="feed">Feed order</option>
+            <option value="change24h">24h gainers</option>
+            <option value="volume24h">24h volume</option>
+            <option value="progress">Bonding curve progress</option>
+          </select>
+          <button class="primary">Search feed</button>
+          <button id="meme-refresh" type="button" class="quiet">Refresh</button>
+        </form>
+        <form id="meme-contract-form" class="panel resource chain-fields">
+          <h2>Look up any BNB token</h2>
+          <label for="meme-contract">Token contract address</label>
+          <input id="meme-contract" class="numeric" maxlength="42" placeholder="0x…" required>
+          <button class="primary">Show token tools</button>
+          <div id="meme-contract-actions" role="status"></div>
+          <p><a href="https://www.coingecko.com/en/categories/meme-token?asset_platform_ids=binance-smart-chain" target="_blank" rel="noopener noreferrer">Browse CoinGecko’s BNB memecoin list</a></p>
+        </form>
+      </div>
+      <p id="meme-status" role="status"></p>
+      <div id="meme-list" class="resource-grid"></div>
+      <button id="meme-more" type="button" class="secondary" hidden>Load more memecoins</button>
     </section>
     <section id="research" data-view hidden>
       <div class="section-heading"><h1>Research</h1><p>Check contract evidence, tracked liquidity and token risk indicators on BNB Smart Chain.</p><a class="secondary" href="#watchlist">Open watchlist</a></div>
@@ -119,6 +162,7 @@
           <p>Review a PancakeSwap V2 quote or check a cross-chain delivery through NEAR Intents.</p>
           <a class="primary" href="#swap">Swap on PancakeSwap</a>
           <a class="secondary" href="#bridge">Get a bridge quote</a>
+          <a class="secondary" href="#memecoins">Explore BNB memecoins</a>
         </section>
         <form class="panel resource chain-fields" id="defi-position-form">
           <h2>Native staking position</h2>
@@ -147,6 +191,8 @@
           <select id="watch-kind"><option value="wallet">Wallet</option><option value="token">Token contract</option></select>
           <label for="watch-address">Public address</label>
           <input id="watch-address" class="numeric" placeholder="0x…" maxlength="42" required>
+          <label id="watch-target-field" for="watch-target" hidden>USD price alert (optional)</label>
+          <input id="watch-target" inputmode="decimal" maxlength="35" placeholder="0.00001" hidden>
           <button class="primary">Save to watchlist</button>
           <p id="watch-status" role="status"></p>
         </form>
@@ -391,6 +437,14 @@
       <div class="appearance-control"><label for="appearance">Appearance</label><select id="appearance"><option value="auto">Auto · day / night</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
     </footer>
   </main>
+
+  <aside id="watch-price-notice" class="msg-notification panel" aria-label="Token price alert" hidden>
+    <div role="status"><strong>Token price target reached</strong><p id="watch-price-text"></p></div>
+    <div class="chain-actions">
+      <a href="#watchlist" class="primary">Open watchlist</a>
+      <button id="watch-price-dismiss" class="quiet" type="button">Dismiss</button>
+    </div>
+  </aside>
 
   <aside id="msg-notification" class="msg-notification panel" aria-label="Message notification" hidden>
     <div role="status"><strong>New message</strong><p id="msg-notification-text"></p></div>

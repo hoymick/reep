@@ -1,3 +1,4 @@
+import { mountMemecoins } from "./memecoins.mjs";
 import { fetchResearch, formatUsd, mountResearch, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs";
 import { mountMessages } from "./messages.mjs";
@@ -145,6 +146,7 @@ async function answerAction({kind, args}) {
         research:["Open token research","#research","contract-address","research-checks"],
         chart:["Open token pools","#markets","market-address","market-search"],
         markets:["Open markets","#markets"],
+        memecoins:["Open BNB memecoins","#memecoins"],
         apps:["Open REEP Apps","#apps"],
         wallet:["Open wallet","#wallet"]
     };
@@ -653,6 +655,7 @@ const screens = {
     assistant: "Ask REEP",
     research: "Research",
     defi: "DeFi",
+    memecoins: "BNB Memecoins",
     wallet: "Wallet",
     walkthrough: "Payment guide",
     onchain: "On-chain payments",
@@ -717,6 +720,7 @@ mountMarketTools();
 mountResearch();
 mountSend();
 mountDefi({ wallet: () => connectedAccount, draft: openSendDraft });
+mountMemecoins(openSendDraft);
 mountBridge();
 if (location.hash === "#bridge") byId("bridge-panel").scrollIntoView();
 

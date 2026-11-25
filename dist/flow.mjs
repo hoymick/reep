@@ -34,6 +34,7 @@ export function parseAction(command) {
         ["watch-wallet", new RegExp("^watch wallet " + address + "$", "i")],
         ["watch-token", new RegExp("^watch token " + address + "$", "i")],
         ["markets", /^(?:markets|trending pools|(?:24h )?gainers)$/i],
+        ["memecoins", /^(?:(?:show|find|trending) )?(?:bnb )?(?:meme ?coins|four[.]meme)[.!?]?$/i],
         ["apps", /^(?:apps|show apps|explore apps)$/i],
         ["wallet", /^(?:connect wallet|check wallet|wallet balance)$/i]
     ];

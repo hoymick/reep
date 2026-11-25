@@ -472,3 +472,12 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #research-results dt, #defi-position dt { font-weight: 700; }
 #research-results dd, #defi-position dd { margin: 0 0 .55rem; overflow-wrap: anywhere; }
 #defi-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.meme-card { min-width: 0; }
+.meme-stage { display: inline-block; padding: .15rem .5rem; border: 1px solid var(--rule); border-radius: .45rem; font-size: .84rem; }
+.meme-address { overflow-wrap: anywhere; }
+.meme-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.meme-stats dt { font-weight: 700; }
+.meme-stats dd { margin: .2rem 0 0; overflow-wrap: anywhere; }
+#meme-more { margin-top: 1rem; }
+#watch-price-notice { inset-inline-start: 1rem; inset-inline-end: auto; }

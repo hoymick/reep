@@ -1,4 +1,12 @@
+import { lookupMarket } from "./research-providers.mjs";
+import { formatUsd } from "./research.mjs";
 import { ADDRESS, formatBNB, rpc } from "./chain.mjs";
+
+const positivePrice = input => /^(?:0|[1-9]\d{0,19})(?:\.\d{1,40})?$/.test(input ?? "") && /[1-9]/.test(input);
+function scaledPrice(value) {
+    const [whole, fraction = ""] = value.split(".");
+    return BigInt(whole + fraction.padEnd(40, "0"));
+}
 
 export function mountWatchlist() {
     const key = "reep.watchlist.v1";
@@ -8,6 +16,15 @@ export function mountWatchlist() {
     let checking = false;
     const values = new Map();
     const refreshing = new Set();
+    const priceNotice = document.getElementById("watch-price-notice");
+    const targetField = el("target");
+    const targetLabel = el("target-field");
+    function showTargetField() {
+        targetField.hidden = targetLabel.hidden = el("kind").value !== "token";
+    }
+    el("kind").addEventListener("change", showTargetField);
+    showTargetField();
+    document.getElementById("watch-price-dismiss").addEventListener("click", () => { priceNotice.hidden = true; });
     const auto = document.createElement("input");
     auto.type = "checkbox";
     const autoLabel = document.createElement("label");
@@ -17,8 +34,11 @@ export function mountWatchlist() {
         const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
         if (Array.isArray(saved)) {
             entries = saved.filter(item => item && (item.kind === "wallet" || item.kind === "token")
-                && typeof item.address === "string" && ADDRESS.test(item.address)).slice(0, 25).map(({kind, address, sample}) => ({
+                && typeof item.address === "string" && ADDRESS.test(item.address)).slice(0, 25).map(({kind, address, sample, target, priceSample}) => ({
                 kind, address: address.toLowerCase(),
+                target: kind === "token" && positivePrice(target) ? target : undefined,
+                priceSample: positivePrice(priceSample?.value) && Number.isFinite(priceSample.time)
+                    ? { value: priceSample.value, time: priceSample.time } : undefined,
                 sample: sample && typeof sample.raw === "string" && /^\d{1,78}$/.test(sample.raw)
                     && Number.isFinite(sample.time)
                     ? {raw: sample.raw, time: sample.time,
@@ -52,6 +72,40 @@ export function mountWatchlist() {
         return latest + " · Checked " + checkedAt + change;
     }
 
+    function priceDetail(entry) {
+        const target = "Target " + formatUsd(entry.target);
+        if (!entry.priceSample) return target + " · Check to load the current USD price.";
+        const reached = scaledPrice(entry.priceSample.value) >= scaledPrice(entry.target);
+        return "Price " + formatUsd(entry.priceSample.value) + " · " + target +
+            (reached ? " · Target reached" : "") + " · Checked " + new Date(entry.priceSample.time).toLocaleTimeString();
+    }
+
+    async function refreshPrice(entry) {
+        if (!entry.target) return;
+        let current = values.get(entry);
+        try {
+            const data = await lookupMarket(entry.address);
+            const value = data?.price;
+            if (!positivePrice(value)) throw Error("No tracked price");
+            if (!entries.includes(entry)) return;
+            const target = scaledPrice(entry.target);
+            const crossed = scaledPrice(value) >= target &&
+                (!entry.priceSample || scaledPrice(entry.priceSample.value) < target);
+            entry.priceSample = { value, time: Date.now() };
+            current = values.get(entry);
+            if (current?.price) current.price.textContent = priceDetail(entry);
+            if (crossed) {
+                document.getElementById("watch-price-text").textContent = (data.symbol || entry.address) +
+                    " reached " + formatUsd(value) + " (target " + formatUsd(entry.target) + ").";
+                priceNotice.hidden = false;
+            }
+            try { localStorage.setItem(key, JSON.stringify(entries)); } catch {}
+        } catch {
+            current = values.get(entry);
+            if (current?.price) current.price.textContent = priceDetail(entry) + " · Latest price unavailable";
+        }
+    }
+
     async function refresh(entry) {
         const view = values.get(entry);
         if (!view || refreshing.has(entry)) return;
@@ -83,6 +137,7 @@ export function mountWatchlist() {
                 ? describe(entry, entry.sample) + " · Latest check unavailable"
                 : "Chain data is unavailable. Try again later or use BscScan.";
         } finally {
+            await refreshPrice(entry);
             refreshing.delete(entry);
             const current = values.get(entry);
             if (current) current.check.disabled = false;
@@ -124,7 +179,8 @@ export function mountWatchlist() {
             const check = element("button", entry.kind === "wallet" ? "Check BNB balance" : "Check token contract");
             check.className = "secondary";
             check.disabled = refreshing.has(entry);
-            values.set(entry, {value, check});
+            const price = entry.target ? element("p", priceDetail(entry)) : undefined;
+            values.set(entry, {value, check, price});
             check.addEventListener("click", () => refresh(entry));
             const remove = element("button", "Remove");
             remove.className = "quiet";
@@ -136,7 +192,9 @@ export function mountWatchlist() {
             const actions = element("div", "");
             actions.className = "chain-actions";
             actions.append(check, remove);
-            row.append(element("h3", entry.kind === "wallet" ? "Wallet" : "Token"), address, value, actions);
+            row.append(element("h3", entry.kind === "wallet" ? "Wallet" : "Token"), address, value);
+            if (price) row.append(price);
+            row.append(actions);
             list.append(row);
         }
     }
@@ -146,10 +204,19 @@ export function mountWatchlist() {
         const address = el("address").value.trim().toLowerCase();
         const kind = el("kind").value;
         if (!ADDRESS.test(address) || !["wallet", "token"].includes(kind)) return report("Enter a valid public address.");
-        if (entries.some(item => item.address === address && item.kind === kind)) return report("This address is already saved.");
-        if (entries.length >= 25) return report("Remove an address before adding another.");
-        entries.push({address, kind});
+        const target = kind === "token" ? targetField.value.trim() : "";
+        if (target && !positivePrice(target)) return report("Enter a positive USD price using decimal notation.");
+        const current = entries.find(item => item.address === address && item.kind === kind);
+        if (current) {
+            if (!target) return report("This address is already saved.");
+            current.target = target;
+            current.priceSample = undefined;
+        } else {
+            if (entries.length >= 25) return report("Remove an address before adding another.");
+            entries.push({address, kind, target: target || undefined});
+        }
         el("address").value = "";
+        targetField.value = "";
         save();
         render();
     });

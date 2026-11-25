@@ -80,6 +80,12 @@ The production Pages project uses the `AI` binding and a dedicated D1 database n
 - [Research](https://reep-axm.pages.dev/#research) shows BNB Smart Chain bytecode, standard ownership and proxy evidence alongside GeckoTerminal market coverage and GoPlus token-risk indicators. Each provider can report missing or unavailable data. These indicators are evidence, not a token safety determination.
 - [DeFi](https://reep-axm.pages.dev/#defi) shows a wallet’s delegated BNB, queued withdrawals and claimable BNB for a validator. It links to PancakeSwap V2 quotes, native staking reviews and NEAR Intents bridge quotes. Transactions still require explicit wallet approval. Funded swap, staking and bridge settlement remain to be verified.
 
+## BNB memecoins
+
+- [BNB Memecoins](https://reep-axm.pages.dev/#memecoins) uses Four.meme for new, hot, bonding-curve, volume and graduated feeds. Search by name or symbol and sort the loaded results by 24-hour change, volume or curve progress. You can also enter any BNB Smart Chain token contract directly.
+- Open Research for live market and GoPlus risk data, Markets for GeckoTerminal pool charts, or Watchlist to save a token and set an optional USD price target. Price alerts use GeckoTerminal prices and check once per minute when automatic checks are enabled and REEP is visible.
+- Buy and sell shortcuts open PancakeSwap V2 previews for supported pools. Bonding-curve trading and token creation open Four.meme. No trade is submitted from the discovery page.
+
 ## Run the website
 
 Serve `dist/` over localhost or HTTPS. Open Ask REEP to draft a payment request or use On-chain payments to look up an existing request. The wallet screen reads the connected wallet’s BNB balance and Agent ID using the mainnet RPC. The live site uses the verified mainnet deployment.
