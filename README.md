@@ -132,6 +132,16 @@ The helper accepts native BNB sends only on BNB Smart Chain. Its local submissio
 
 Open **Review transfer** from Ask REEP, review the transfer in Send, and click **Copy Binance CLI preview**. Run it in your paired Binance Agentic Wallet CLI. Incoming private requests also offer **Copy Binance CLI preview** directly. Paste the submitted transaction hash into Send to verify the receipt. The Windows helper download requires a signed release.
 
+### Building the Windows Wallet Helper
+
+Build the native launcher with Python and Go. The executable includes the same local review as the Mac app and uses the existing Node.js and official Binance CLI installation on the payer’s PC.
+
+```sh
+python tools/build-windows-wallet-helper.py --arch amd64 --output build/REEP-Wallet-Helper.exe
+```
+
+The executable is an unsigned build for release testing. Use a [trusted code-signing provider](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control) to sign and timestamp it. Verify the signature and test launch, payment preview, and receipt handoff on Windows with Smart App Control enabled before publishing. The website continues to offer its official Binance CLI flow until a signed installer or executable passes those checks.
+
 ## Private messages
 
 You can request BNB in an accepted chat. Enter an amount and send the request. REEP delivers an encrypted request card and an in-app alert while the payer is signed in and REEP is visible. The payer can open the Wallet Helper to review and confirm a direct BNB Smart Chain transfer from their existing Agentic Wallet. The amount and recipient can also be copied separately. This inbox request expires after 24 hours and has no on-chain request ID. Direct transfers can be checked in the sending wallet or on BscScan.

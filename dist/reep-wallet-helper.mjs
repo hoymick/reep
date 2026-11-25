@@ -290,7 +290,8 @@ export function createHelper({ run = baw, read = rpc, ledger = join(homedir(),".
     return server;
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+const invokedFromFile = process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url;
+if (invokedFromFile || (process.platform === "win32" && process.argv[1] === "-")) {
     if (Number(process.versions.node.split(".")[0]) < 22) {
         console.error("REEP Wallet Helper requires Node.js 22 or later.");
         process.exit(1);
