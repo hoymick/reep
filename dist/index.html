@@ -25,7 +25,7 @@
         <a href="#wallet" data-screen="wallet">Wallet</a>
         <a href="#messages" data-screen="messages">Messages<span id="msg-nav-unread" class="msg-badge" hidden></span></a>
       </nav>
-      <button id="connect" class="primary" aria-haspopup="dialog">Connect wallet</button>
+      <button id="connect" class="primary" aria-haspopup="dialog">Connect browser wallet</button>
     </div>
   </header>
 
@@ -124,8 +124,24 @@
       </div>
     </section>
     <section id="wallet" data-view hidden>
-      <div class="section-heading"><h1>Wallet</h1><p>Check whether your connected wallet holds an Agent ID on BNB Chain.</p></div>
-      <div class="panel resource identity"><span class="card-icon" aria-hidden="true">✦</span><div><h2>Agent ID</h2><p id="connected-wallet" class="numeric" hidden></p><p id="identity" role="status">Connect a wallet to check its Agent ID on BNB Chain.</p><p id="connected-balance" class="numeric" hidden></p><p id="wallet-network-status" role="status"></p><button id="wallet-connect" class="secondary" aria-haspopup="dialog">Connect wallet</button> <button id="wallet-switch" class="secondary" hidden>Switch to BNB Chain</button> <a class="secondary" href="#send">Send BNB or tokens</a></div></div>
+      <div class="section-heading"><h1>Wallet</h1><p>Manage your wallet and check its Agent ID on BNB Smart Chain.</p></div>
+      <div class="panel resource identity">
+        <span class="card-icon" aria-hidden="true">✦</span>
+        <div>
+          <h2>Wallet status</h2>
+          <p id="connected-wallet" class="numeric" hidden></p>
+          <p id="identity" role="status">Select an Agentic Wallet or connect a browser wallet to check its Agent ID.</p>
+          <p id="connected-balance" class="numeric" hidden></p>
+          <a class="secondary" href="#send">Send BNB or tokens</a>
+          <details id="browser-wallet-options">
+            <summary>Browser wallet options</summary>
+            <p id="browser-wallet-account" class="numeric"></p>
+            <p id="wallet-network-status" role="status"></p>
+            <button id="wallet-connect" class="secondary" aria-haspopup="dialog">Connect browser wallet</button>
+            <button id="wallet-switch" class="secondary" hidden>Switch to BNB Chain</button>
+          </details>
+        </div>
+      </div>
     </section>
     <section id="send" data-view hidden>
       <div class="section-heading"><h1>Send or swap</h1><p>Review transfers, swaps and validator delegations on BNB Smart Chain mainnet.</p></div>

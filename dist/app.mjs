@@ -377,14 +377,11 @@ showChatMenu(false, "Hey, I’m REEP. What would you like to do?");
 
 async function checkAccount(account) {
     const revision = ++accountRevision;
-    connect.classList.toggle("numeric", Boolean(account));
     if (!account) {
         byId("connected-balance").hidden = true;
-        connect.textContent = "Connect wallet";
-        identity.textContent = "Connect a wallet to check its Agent ID on BNB Chain.";
+        identity.textContent = "Select an Agentic Wallet or connect a browser wallet to check its Agent ID.";
         return;
     }
-    connect.textContent = account.slice(0, 6) + "…" + account.slice(-4);
     identity.textContent = "Checking Agent ID on BNB Chain…";
     const balance = byId("connected-balance");
     balance.hidden = false;
@@ -449,21 +446,45 @@ async function refreshWalletNetwork() {
     if (revision === networkRevision) showWalletNetwork(chainId);
 }
 
-mountAgenticAddress();
-mountWalletPicker();
-onWalletAccount(account => {
-    connectedAccount = account;
-    walletConnect.textContent = account ? "Change wallet" : "Connect wallet";
-    connectedWallet.hidden = !account;
-    connectedWallet.textContent = account ? "Connected via " + selectedWalletName() + " · " + account : "";
-    void refreshWalletNetwork();
-    void checkAccount(account);
-});
-onWalletNetwork(showWalletNetwork);
-connect.addEventListener("click", async () => {
+function updateWalletSelection() {
+    const agentic = agenticAddress();
+    const active = agentic || connectedAccount;
+    connect.classList.toggle("numeric", Boolean(connectedAccount && !agentic));
+    connect.textContent = agentic ? "Agentic Wallet" : connectedAccount
+        ? connectedAccount.slice(0, 6) + "…" + connectedAccount.slice(-4) : "Connect browser wallet";
+    if (agentic) connect.removeAttribute("aria-haspopup");
+    else connect.setAttribute("aria-haspopup", "dialog");
+    connectedWallet.hidden = !active;
+    connectedWallet.textContent = agentic ? "Selected Agentic Wallet · " + agentic : connectedAccount
+        ? "Connected via " + selectedWalletName() + " · " + connectedAccount : "";
+    walletConnect.textContent = connectedAccount ? "Change browser wallet" : "Connect browser wallet";
+    const browserDetails = byId("browser-wallet-options");
+    browserDetails.open = !agentic;
+    byId("browser-wallet-account").textContent = agentic && connectedAccount
+        ? "Connected via " + selectedWalletName() + " · " + connectedAccount : "";
+    void checkAccount(active);
+}
+
+async function openBrowserWallet() {
     const session = await chooseWallet();
     if (session) location.hash = "wallet";
+}
+
+mountAgenticAddress();
+mountWalletPicker();
+updateWalletSelection();
+window.addEventListener("reep-agentic-address", updateWalletSelection);
+onWalletAccount(account => {
+    connectedAccount = account;
+    updateWalletSelection();
+    void refreshWalletNetwork();
 });
+onWalletNetwork(showWalletNetwork);
+connect.addEventListener("click", () => {
+    if (agenticAddress()) location.hash = "wallet";
+    else void openBrowserWallet();
+});
+walletConnect.addEventListener("click", openBrowserWallet);
 walletSwitch.addEventListener("click", async () => {
     const provider = selectedProvider();
     walletSwitch.disabled = true;
@@ -632,7 +653,6 @@ document.querySelector(".skip-link").addEventListener("click", event => {
 window.addEventListener("hashchange", showScreen);
 showScreen();
 mountMessages({ provider: selectedProvider, wallet: () => connectedAccount, agenticAddress });
-byId("wallet-connect").addEventListener("click", () => connect.click());
 byId("research-form").addEventListener("submit", event => {
     event.preventDefault();
     const address = byId("contract-address").value;
