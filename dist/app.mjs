@@ -13,7 +13,7 @@ import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
 import { MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
-import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs";
+import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=payment-drafts-2";
 
 const byId = id => document.getElementById(id);
 const chat = byId("chat");
@@ -396,6 +396,11 @@ byId("chat-form").addEventListener("submit", event => {
     if (action) {
         guided = undefined;
         void answerAction(action);
+        return;
+    }
+    if (/^send\s+\S+\s+(?:bnb|usd)\b/i.test(command)) {
+        guided = undefined;
+        message("To prepare a BNB payment, use “send 0.001 BNB to” followed by a registered .ai name or a full wallet address.");
         return;
     }
     const amount = parseAmount(command);

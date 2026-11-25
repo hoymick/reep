@@ -1,3 +1,5 @@
+import { parseAction } from "../../dist/flow.mjs";
+
 const model = "@cf/ibm-granite/granite-4.0-h-micro";
 const system = [
     "You are REEP, a friendly assistant for BNB Smart Chain. Give concise explanations and ask a useful follow-up if needed.",
@@ -38,6 +40,10 @@ export async function onRequestPost({request, env}) {
     }
     const prompt = typeof payload?.prompt === "string" ? payload.prompt.trim() : "";
     if (!prompt || prompt.length > 250) return reply(400,{error:"Enter a question shorter than 251 characters."});
+    const action = parseAction(prompt);
+    if (["native","named-send"].includes(action?.kind)) {
+        return reply(200,{answer:"This is a payment draft. Reload REEP and enter the command again to see the payment review and Binance AI Pro buttons."});
+    }
     const prior = Array.isArray(payload.history) ? payload.history.slice(-6).filter(row =>
         (row?.role === "user" || row?.role === "assistant") && typeof row.content === "string" && row.content.length <= 850) : [];
     try {
