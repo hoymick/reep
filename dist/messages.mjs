@@ -1,6 +1,6 @@
 import { toWei } from "./chain.mjs";
 import { agenticPreviewCommand } from "./agentic.mjs";
-import { addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=helper-diagnostics-1";
+import { addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=wallet-holdings-1";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 

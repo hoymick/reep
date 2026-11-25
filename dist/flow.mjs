@@ -16,6 +16,7 @@ export function parseAction(command) {
     const amount = "(\\d{1,30}(?:\\.\\d{1,18})?)";
     const balanceTarget = "(0x[0-9a-f]{40}|[a-z0-9]{3,15}\\.ai)";
     const rules = [
+        ["holdings", /^(?:(?:(?:show(?: me)?|list|check|view) )?(?:all )?(?:my )?(?:agentic wallet |wallet )?(?:token holdings|token balances|tokens|holdings|portfolio)|what (?:tokens|assets) do i hold(?: in (?:my )?(?:agentic )?wallet)?|(?:what(?: is|'s) |show(?: me)? |check )?(?:my )?(?:agentic wallet balance|balance in (?:my )?agentic wallet))[.!?]*$/i],
         ["balance", /^(?:(?:please\s+)?(?:(?:what(?: is|'s)|how much is)\s+|(?:can you\s+)?(?:check|show(?: me)?|get|tell me)\s+)?(?:my\s+)?(?:(?:bnb|wallet)\s+)?balance|how much bnb (?:do i have|is in my wallet))[.!?]*$/i],
         ["balance", new RegExp("^(?:check |show (?:me )?|what(?: is|'s) (?:the )?)?(?:bnb |wallet )?balance (?:of |for )?" + balanceTarget + "[.!?]*$", "i")],
         ["token-price", /^(?:(?:what(?: is|'s) (?:the )?)?(?:current )?bnb price|price of bnb)[.!?]?$/i],

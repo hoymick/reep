@@ -1,11 +1,11 @@
-import { addWalletHelperPayment } from "./wallet-helper.mjs?v=helper-diagnostics-1";
+import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=wallet-holdings-1";
 import { mountMemecoins } from "./memecoins.mjs";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs";
-import { mountMessages } from "./messages.mjs?v=helper-diagnostics-1";
+import { mountMessages } from "./messages.mjs?v=wallet-holdings-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
-import { confirmTransfer, mountSend } from "./send.mjs?v=helper-diagnostics-1";
+import { confirmTransfer, mountSend } from "./send.mjs?v=wallet-holdings-1";
 import { mountBridge } from "./bridge.mjs";
 import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
@@ -13,7 +13,7 @@ import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
 import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
-import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=wallet-receipt-1";
+import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=wallet-holdings-1";
 
 const byId = id => document.getElementById(id);
 const chat = byId("chat");
@@ -151,6 +151,16 @@ function showWalletHelperDraft(reply, draft) {
 
 async function answerAction({kind, args}) {
     const [first, second, third] = args;
+    if (kind === "holdings") {
+        const reply = message("View tokens reported by your paired Binance Agentic Wallet.");
+        const link = element("a", "View token holdings", "message-link");
+        link.href = walletHoldingsUrl(agenticAddress());
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        reply.append(link);
+        actionLink(reply, "Wallet setup and downloads", "#wallet");
+        return;
+    }
     if (kind === "balance") {
         const wallet = agenticAddress() || connectedAccount;
         if (first || wallet) return replyWithWalletBalance(first || wallet);
@@ -601,6 +611,7 @@ function updateWalletSelection() {
     browserDetails.open = !agentic;
     byId("browser-wallet-account").textContent = agentic && connectedAccount
         ? "Connected via " + selectedWalletName() + " · " + connectedAccount : "";
+    byId("agentic-holdings").href = walletHoldingsUrl(agentic);
     void checkAccount(active);
 }
 
@@ -610,6 +621,7 @@ async function openBrowserWallet() {
 }
 
 mountAgenticAddress();
+addWalletHelperDownloads(byId("holdings-helper-downloads"));
 mountWalletPicker();
 updateWalletSelection();
 window.addEventListener("reep-agentic-address", updateWalletSelection);

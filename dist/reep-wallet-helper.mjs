@@ -100,9 +100,14 @@ main{max-width:33rem;margin:8vh auto;padding:1.7rem;background:#232323;border:1p
 h1{font-size:1.55rem;margin:0}p{color:#cecec8}dt{font-weight:700}dd{margin:0 0 .75rem;overflow-wrap:anywhere}
 button{font:inherit;font-weight:750;background:#b8ff39;color:#111;border:0;border-radius:.5rem;padding:.65rem .9rem;cursor:pointer}
 a{color:#b8ff39}button:disabled{opacity:.55;cursor:wait}[hidden]{display:none!important}
+.overflow{overflow:auto}table{width:100%;margin-top:1rem;border-collapse:collapse}th,td{text-align:left;padding:.4rem;border-bottom:1px solid #54574d}td:last-child,th:last-child{text-align:right}td small{display:block;overflow-wrap:anywhere;color:#cecec8}
 @media(max-width:600px){main{margin:1rem}}
 </style></head><body><main><h1>REEP Wallet Helper</h1>
-<p>Review a BNB transfer from your Binance Agentic Wallet on this device.</p>
+<p id="intro">Review a BNB transfer from your Binance Agentic Wallet on this device.</p>
+<section id="portfolio" hidden>
+ <button id="refresh-holdings" type="button">Refresh holdings</button>
+ <div class="overflow"><table id="holdings" hidden><thead><tr><th scope="col">Token</th><th scope="col">Network</th><th scope="col">Balance</th></tr></thead><tbody></tbody></table></div>
+</section>
 <dl id="details" hidden></dl><button id="send" hidden>Confirm and send BNB</button>
 <p id="status" role="status"></p><p><a id="receipt" hidden target="_blank" rel="noopener noreferrer">View receipt on BscScan</a></p>
 <p><a id="back" href="https://reep-axm.pages.dev/">Back to REEP</a> · <a href="https://web3.binance.com/en/dev-docs/products/agentic-wallet/install" target="_blank" rel="noopener noreferrer">Binance setup guide</a></p>
@@ -149,7 +154,46 @@ function outcome(draft, result) {
   status("The submission outcome is unknown. Check Binance wallet activity before attempting another payment.");
  }
 }
+async function loadHoldings(from) {
+ const refresh=get("refresh-holdings");
+ refresh.disabled=true;
+ status("Reading token balances from your paired Binance wallet…");
+ const table=get("holdings");
+ table.hidden=true;
+ const rows=table.tBodies[0];
+ rows.replaceChildren();
+ try {
+  const {holdings}=await post("/portfolio",{from});
+  for (const {symbol,address,network,balance} of holdings) {
+   const row=rows.insertRow();
+   const token=row.insertCell();
+   token.textContent=symbol;
+   if(address) {
+    const contract=document.createElement("small");
+    contract.textContent=address;
+    token.append(contract);
+   }
+   row.insertCell().textContent=network;
+   row.insertCell().textContent=balance;
+  }
+  table.hidden=!holdings.length;
+  status(holdings.length ? "Balances reported by Binance for this wallet." : "Binance returned no non-zero token balances.");
+ } catch(error) {
+  status(error.message || "Token balances are unavailable.");
+ } finally {
+  refresh.disabled=false;
+ }
+}
 async function start() {
+ if (location.hash.slice(1).split("?")[0]==="portfolio") {
+  document.querySelector("h1").textContent="Agentic Wallet holdings";
+  get("intro").textContent="Read-only balances from your paired Binance Agentic Wallet.";
+  get("back").href="https://reep-axm.pages.dev/#wallet";
+  get("portfolio").hidden=false;
+  const from=new URLSearchParams(location.hash.slice("#portfolio?".length)).get("from") || "";
+  get("refresh-holdings").addEventListener("click",()=>void loadHoldings(from));
+  return loadHoldings(from);
+ }
  if (!location.hash) {status("Helper is running. Open a BNB payment draft in REEP and choose Review in Wallet Helper.");return;}
  const draft=Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
  draft.expires=Number(draft.expires);
@@ -198,7 +242,7 @@ export function createHelper({ run = baw, read = rpc, ledger = join(homedir(),".
                 "'; style-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
             return reply(200,html(nonce),"text/html; charset=utf-8");
         }
-        if (request.method !== "POST" || !["/preview","/send","/receipt"].includes(request.url)) return reply(404,{error:"Unknown helper action."});
+        if (request.method !== "POST" || !["/preview","/send","/receipt","/portfolio"].includes(request.url)) return reply(404,{error:"Unknown helper action."});
         if (request.headers.origin !== origin || request.headers["sec-fetch-site"] && request.headers["sec-fetch-site"] !== "same-origin" ||
             (sessions.get(request.headers["x-reep-local"]) ?? 0) <= Date.now() ||
             request.headers["content-type"] !== "application/json") return reply(403,{error:"Use the local review tab to approve a payment."});
@@ -209,6 +253,26 @@ export function createHelper({ run = baw, read = rpc, ledger = join(homedir(),".
                 if (body.length > 2500) return reply(413,{error:"Payment draft is too large."});
             }
             const input = JSON.parse(body);
+            if (request.url === "/portfolio") {
+                const expected = input?.from || "";
+                if (expected && !validAddress(expected)) throw Error("The selected Agentic Wallet address is invalid.");
+                const {addresses} = await run(["wallet","address"]);
+                const from = addresses?.find(row => String(row.binanceChainId) === "56")?.address;
+                if (!validAddress(from)) throw Error("The paired Binance wallet has no BNB Smart Chain address.");
+                if (expected && from.toLowerCase() !== expected.toLowerCase()) {
+                    throw Error("The paired Binance wallet differs from the wallet selected in REEP.");
+                }
+                const balances = await run(["wallet","balance","--hideLowValue","false"]);
+                if (!Array.isArray(balances)) throw Error("Binance did not return a token balance list.");
+                const networks = new Map(addresses.map(row => [String(row.binanceChainId),row.chainName]));
+                const holdings = balances.map(row => ({
+                    symbol:typeof row?.symbol === "string" ? row.symbol : "Token",
+                    address:typeof row?.address === "string" ? row.address : "",
+                    network:networks.get(String(row?.binanceChainId)) ?? String(row?.binanceChainId ?? "Unknown"),
+                    balance:typeof row?.balance === "string" ? row.balance : String(row?.balance ?? "")
+                }));
+                return reply(200,{holdings});
+            }
             const id = input?.id;
             if (typeof id !== "string" || !idPattern.test(id)) throw Error("Invalid payment draft.");
             const file = join(ledger,id+".json");

@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="messages.css">
   <link rel="stylesheet" href="memecoins.css">
-  <script type="module" src="app.mjs?v=helper-diagnostics-1"></script>
+  <script type="module" src="app.mjs?v=wallet-holdings-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -206,6 +206,11 @@
           <p id="identity" role="status">Select an Agentic Wallet or connect a browser wallet to check its Agent ID.</p>
           <p id="connected-balance" class="numeric" hidden></p>
           <a class="secondary" href="#send">Send BNB or tokens</a>
+          <a id="agentic-holdings" class="secondary" target="_blank" rel="noopener noreferrer">View token holdings</a>
+          <details>
+            <summary>Wallet Helper downloads</summary>
+            <div id="holdings-helper-downloads" class="chain-actions"></div>
+          </details>
           <details id="browser-wallet-options">
             <summary>Browser wallet options</summary>
             <p id="browser-wallet-account" class="numeric"></p>

@@ -5,6 +5,11 @@ export function isWindows() {
         /Windows NT/i.test(navigator.userAgent || "");
 }
 
+export function walletHoldingsUrl(address) {
+    const from = ADDRESS.test(address ?? "") ? "?" + new URLSearchParams({from:address}) : "";
+    return "http://127.0.0.1:57956/#portfolio" + from;
+}
+
 export function addWalletHelperPayment(container, {amount, recipient, expires, from, id, chatReceipt = false, sameTab = false}) {
     if (!ADDRESS.test(recipient) || /^0x0+$/i.test(recipient)) throw Error("Enter a valid BNB wallet address.");
     const draft = {
@@ -20,10 +25,15 @@ export function addWalletHelperPayment(container, {amount, recipient, expires, f
     if (chatReceipt) draft.chatReceipt = "1";
     local.href = "http://127.0.0.1:57956/#" + new URLSearchParams(draft);
     container.append(local);
+    addWalletHelperDownloads(container);
+    return draft;
+}
+
+export function addWalletHelperDownloads(container) {
     const downloads = isWindows() ? [
-        ["Windows x64 (unsigned)", "/reep-wallet-helper-windows-x64.zip?v=2"],
-        ["Windows ARM64 (unsigned)", "/reep-wallet-helper-windows-arm64.zip?v=2"]
-    ] : [["Mac", "/reep-wallet-helper-mac.zip?v=4"]];
+        ["Windows x64 (unsigned)", "/reep-wallet-helper-windows-x64.zip?v=3"],
+        ["Windows ARM64 (unsigned)", "/reep-wallet-helper-windows-arm64.zip?v=3"]
+    ] : [["Mac", "/reep-wallet-helper-mac.zip?v=5"]];
     for (const [label, href] of downloads) {
         const setup = document.createElement("a");
         setup.className = "quiet";
@@ -32,5 +42,4 @@ export function addWalletHelperPayment(container, {amount, recipient, expires, f
         setup.textContent = "Get Wallet Helper for " + label;
         container.append(setup);
     }
-    return draft;
 }

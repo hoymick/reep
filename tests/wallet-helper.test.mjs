@@ -15,10 +15,16 @@ test("local confirmation binds the exact BNB transfer and rejects duplicate exec
     const ledger = await mkdtemp(join(tmpdir(),"reep-wallet-"));
     let executions = 0;
     let developerMode = true;
+    let balanceReads = 0;
     let amount = "100000000000000";
     const server = createHelper({ledger, run: async args => {
         if (args[1] === "settings") return {devMode:{enabled:developerMode}};
-        if (args[0] === "wallet") return {addresses:[{binanceChainId:"56",address:from}]};
+        if (args[1] === "address") return {addresses:[{binanceChainId:"56",chainName:"BSC",address:from}]};
+        if (args[1] === "balance") {
+            assert.deepEqual(args,["wallet","balance","--hideLowValue","false"]);
+            balanceReads++;
+            return [{symbol:"BNB",binanceChainId:"56",address:"",balance:"0.000000000000000001"}];
+        }
         if (args[1] === "preview") {
             assert.deepEqual(args,["contract-call","preview","--binanceChainId","56","--from",from,
                 "--to",recipient,"--value","100000000000000","--inputData","0x"]);
@@ -52,6 +58,12 @@ test("local confirmation binds the exact BNB transfer and rejects duplicate exec
         });
         const draft = {id:"11111111-1111-4111-8111-111111111111",amount:"0.0001",recipient,from,expires:Date.now()+60000};
         assert.equal((await post("/preview",draft,"https://reep-axm.pages.dev")).status,403);
+        assert.equal((await post("/portfolio",{from},"https://reep-axm.pages.dev")).status,403);
+        assert.equal((await post("/portfolio",{from:recipient})).status,400);
+        assert.equal(balanceReads,0);
+        assert.deepEqual(await (await post("/portfolio",{from})).json(),
+            {holdings:[{symbol:"BNB",network:"BSC",address:"",balance:"0.000000000000000001"}]});
+        assert.equal(executions,0);
         assert.equal((await post("/send",{id:draft.id})).status,400);
         developerMode = false;
         const blocked = await post("/preview",draft);

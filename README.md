@@ -142,6 +142,10 @@ python tools/build-windows-wallet-helper.py --arch amd64 --output build/REEP-Wal
 
 The executable is an unsigned build for release testing. Use a [trusted code-signing provider](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control) to sign and timestamp it. Verify the signature and test launch, payment preview, and receipt handoff on Windows with Smart App Control enabled before publishing. The public Windows downloads are labeled unsigned. A signed release should pass these checks before replacing them.
 
+## Agentic Wallet balances
+
+Wallet shows the selected address’s native BNB balance on BNB Smart Chain. Choose **View token holdings** in Wallet or ask **Show my token holdings** in Ask REEP to open the local Wallet Helper and see non-zero balances Binance reports across supported chains. Use an updated helper and a paired Binance session. The holdings view reads wallet data locally and never asks for payment approval.
+
 ## Private messages
 
 You can request BNB in an accepted chat. Enter an amount and send the request. REEP delivers an encrypted request card and an in-app alert while the payer is signed in and REEP is visible. The payer can open the Wallet Helper to review and confirm a direct BNB Smart Chain transfer from their existing Agentic Wallet. The amount and recipient can also be copied separately. This inbox request expires after 24 hours and has no on-chain request ID. Direct transfers can be checked in the sending wallet or on BscScan.
