@@ -1,0 +1,24 @@
+name: Check REEP walkthrough render
+on:
+  push:
+    branches: [demo/reep-render-status]
+    paths: ['.github/workflows/reep-render-status.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  status:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Save render status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api 'repos/hoymick/reep/actions/workflows/reep-video.yml/runs?branch=demo%2Fremotion-mainnet-walkthrough&per_page=2' --jq '[.workflow_runs[] | {id, status, conclusion, html_url, head_sha}]' > render-status.json
+          git config user.name "REEP video build"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add render-status.json
+          git commit -m "Record walkthrough render status"
+          git push origin HEAD:demo/reep-render-status
