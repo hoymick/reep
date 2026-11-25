@@ -1,4 +1,6 @@
-import { addWalletHelperPayment } from "./wallet-helper.mjs?v=3";
+import { toWei } from "./chain.mjs";
+import { agenticPreviewCommand } from "./agentic.mjs";
+import { addWalletHelperPayment, usesWindowsCli } from "./wallet-helper.mjs?v=4";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 
@@ -370,15 +372,24 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             return card;
         }
         const details = element("details", {}, element("summary", { textContent: "View payment details" }),
-            element("p", { textContent: "Open the Wallet Helper to review and send from this device." }));
+            element("p", { textContent: usesWindowsCli()
+                ? "Run the preview in your paired Binance CLI. Check the amount and recipient before authorizing."
+                : "Open the Wallet Helper to review and send from this device." }));
         const actions = element("div", { className: "msg-actions" });
         addWalletHelperPayment(actions, {amount:request.amount, recipient:peer.wallet, expires:request.expires, from:profile?.wallet});
-        for (const [label, value] of [["amount", request.amount], ["address", peer.wallet]]) {
+        const fields = [["amount", request.amount], ["address", peer.wallet]];
+        if (usesWindowsCli()) {
+            const preview = agenticPreviewCommand({from:profile.wallet,to:peer.wallet,
+                value:"0x"+toWei(request.amount).toString(16),data:"0x"});
+            fields.unshift(["Binance CLI preview",preview.replace(/^baw /,"baw.cmd ")]);
+        }
+        for (const [label, value] of fields) {
             const control = button("Copy " + label);
             control.addEventListener("click", () => run(control, async () => {
                 if (Date.now() >= request.expires) throw Error("This request has expired.");
                 await navigator.clipboard.writeText(value);
-                message(label === "address" ? "Recipient address copied." : "BNB amount copied.");
+                message(label === "address" ? "Recipient address copied." :
+                    label === "amount" ? "BNB amount copied." : "Preview command copied.");
             }));
             actions.append(control);
         }

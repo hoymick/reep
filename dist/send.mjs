@@ -1,4 +1,4 @@
-import { addWalletHelperPayment } from "./wallet-helper.mjs?v=3";
+import { addWalletHelperPayment, usesWindowsCli } from "./wallet-helper.mjs?v=4";
 import { findTokenPool } from "./meme-chart.mjs";
 import { resolvePaymentAddress } from "./flow.mjs";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
@@ -345,6 +345,28 @@ export function mountSend() {
         refreshAgenticName();
     });
     const preview = addAgenticPreview(el("confirm"));
+    const copyPreview = document.createElement("button");
+    copyPreview.type = "button";
+    copyPreview.className = "quiet";
+    copyPreview.textContent = "Copy Binance CLI preview";
+    preview.details.append(copyPreview);
+    if (usesWindowsCli()) {
+        const nextStep = document.createElement("p");
+        nextStep.append("Once you’ve checked the preview, replace REQUEST_ID with its requestId and run ");
+        const execute = document.createElement("code");
+        execute.textContent = "baw.cmd contract-call execute --requestId REQUEST_ID --json";
+        nextStep.append(execute, ". Paste the returned transaction hash below.");
+        preview.details.append(nextStep);
+    }
+    copyPreview.addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(preview.command.value);
+            report("Preview command copied.");
+        } catch {
+            preview.command.select();
+            report("Copy the selected preview command.");
+        }
+    });
 
     const reverse = document.createElement("option");
     reverse.value = "sell";
@@ -483,7 +505,7 @@ export function mountSend() {
         }
         const tx = review.transaction;
         const helper = el("local-helper");
-        const supportsHelper = review.agentic && tx.data === "0x" && BigInt(tx.value) > 0n &&
+        const supportsHelper = !usesWindowsCli() && review.agentic && tx.data === "0x" && BigInt(tx.value) > 0n &&
             same(tx.to, review.recipient);
         helper.replaceChildren();
         helper.hidden = !supportsHelper || Boolean(hash) || awaitingWallet;
@@ -498,6 +520,9 @@ export function mountSend() {
         preview.details.hidden = !review.agentic;
         preview.details.open = Boolean(review.agentic) && helper.hidden;
         preview.command.value = review.agentic ? agenticPreviewCommand(review.transaction) : "";
+        if (usesWindowsCli() && review.agentic) {
+            preview.command.value = preview.command.value.replace(/^baw /, "baw.cmd ");
+        }
         el("review").hidden = false;
     }
 

@@ -116,17 +116,21 @@ Create request and Pay each open one transaction approval when the connected bro
 | Care and Phone Pocket | Need BNB-specific contracts and acceptance flows. Any phone flow must preserve user confirmation for each asset action. |
 | Porti-specific key storage | REEP needs a wallet-owned equivalent that does not collect private keys or pairing credentials. |
 
-## REEP Wallet Helper for macOS and Windows
+## REEP Wallet Helper for macOS
 
 After a one-time setup, the helper lets an existing Binance Agentic Wallet send native BNB from a REEP draft without typing Terminal commands per payment. It runs on the payer’s computer. REEP’s hosted site never receives the wallet session. From Send, the helper opens a local review in the same browser tab, where the payer sees their signed-in address, the recipient, exact BNB amount and estimated gas before confirming.
 
 1. Install Node.js 22 or newer and set up `baw` with the [official Binance CLI guide](https://web3.binance.com/en/dev-docs/products/agentic-wallet/install). Complete Binance pairing and enable Developer Mode using Binance’s own flow. A computer already paired via CLI can reuse that session.
-2. In a REEP payment draft, download the helper for your operating system and extract the whole ZIP. On Mac, open **REEP Wallet Helper.app**. On Windows, open **Start REEP Wallet Helper.cmd** and leave its window open. The Mac app is unsigned.
+2. In a REEP payment draft, download **Get Wallet Helper for Mac**, extract the ZIP, and open **REEP Wallet Helper.app**. The Mac app is unsigned.
 3. In REEP chat or a private request, choose **Review in Wallet Helper**. Check the local preview, then click **Confirm and send BNB**. If Binance requires app approval, finish in Binance. Use the BscScan receipt link to check a broadcast transfer.
 
 For Ask REEP payment drafts, the updated helper returns to the chat when the transfer confirms. REEP verifies the receipt and shows **Sent successfully** with a BscScan link. Ask REEP can also read the current BNB balance of your saved Agentic Wallet, a public address or a registered .ai name.
 
 The helper accepts native BNB sends only on BNB Smart Chain. Its local submission record prevents replaying the same draft. If the outcome is unknown or waiting for Binance, check the wallet activity before starting another payment. The local review cannot mark a REEP contract request paid using a direct BNB transfer.
+
+## Reviewing payments on Windows
+
+Open **Review transfer** from Ask REEP, review the transfer in Send, and click **Copy Binance CLI preview**. Run it in your paired Binance Agentic Wallet CLI. Incoming private requests also offer **Copy Binance CLI preview** directly. Paste the submitted transaction hash into Send to verify the receipt. The Windows helper download requires a signed release.
 
 ## Private messages
 
