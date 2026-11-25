@@ -1,6 +1,6 @@
 import { toWei } from "./chain.mjs";
 import { agenticPreviewCommand } from "./agentic.mjs";
-import { addWalletHelperDownloads, addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=inbox-helper-1";
+import { addWalletHelperDownloads, addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=receipt-recovery-1";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 
@@ -68,6 +68,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     const auth = get("auth");
     const inbox = get("inbox");
     const status = get("status");
+    const retrySignIn = get("retry-signin");
     const address = get("wallet");
     const discoverable = get("discoverable");
     const cli = get("cli");
@@ -86,6 +87,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     let profile;
     let device;
     let challenge;
+    let resumeSignIn;
     let target;
     let before;
     let lastSequence;
@@ -140,7 +142,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         transcript.replaceChildren();
     }
 
-    async function loadProfile() {
+    async function loadProfile({ strict = false } = {}) {
         try {
             const result = await api("me");
             const currentDevice = await loadDevice(result.profile.wallet);
@@ -158,11 +160,14 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             await refreshFriends();
             await openShareDraft();
         } catch (error) {
+            if (strict && !profile) throw error;
             if (!root.hidden && error.status !== 401) report(error);
         }
     }
 
     async function start(useBrowser, manual = false) {
+        resumeSignIn = undefined;
+        retrySignIn.hidden = true;
         const nextWallet = (useBrowser ? wallet?.() : address.value.trim())?.toLowerCase();
         if (!addressPattern.test(nextWallet ?? "")) throw new Error(useBrowser
             ? "Connect your browser wallet first, or enter your Binance Agentic Wallet address."
@@ -543,6 +548,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     }));
     document.getElementById("msg-notification-close").addEventListener("click", closeNotification);
 
+    retrySignIn.addEventListener("click", () => run(retrySignIn, completeHelperSignIn));
     get("start").addEventListener("click", () => run(get("start"), () => start(false)));
     get("browser").addEventListener("click", () => run(get("browser"), () => start(true)));
     get("start-manual").addEventListener("click", () => run(get("start-manual"), () => start(false,true)));
@@ -613,6 +619,37 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         }));
     });
 
+    async function completeHelperSignIn() {
+        const pending = resumeSignIn;
+        if (!pending) return;
+        retrySignIn.hidden = true;
+        if (pending.proof && pending.expiresAt * 1000 <= Date.now()) {
+            resumeSignIn = undefined;
+            throw new Error("This inbox sign-in expired. Start again in Messages.");
+        }
+        const controls = [get("start"), get("browser"), get("start-manual")];
+        for (const control of controls) control.disabled = true;
+        message("Opening your inbox…");
+        try {
+            if (pending.proof) {
+                await api("verify", { nonce: pending.nonce, signature: pending.proof });
+                pending.proof = undefined;
+            }
+            await loadProfile({strict:true});
+            resumeSignIn = undefined;
+            message("");
+        } catch (error) {
+            if (!error.status || error.status === 429 || error.status >= 500) {
+                retrySignIn.hidden = false;
+            } else {
+                resumeSignIn = undefined;
+            }
+            throw error;
+        } finally {
+            for (const control of controls) control.disabled = false;
+        }
+    }
+
     async function returnFromHelper() {
         const params = new URLSearchParams(location.hash.slice("#messages-signin?".length));
         history.replaceState(history.state,"","#messages");
@@ -621,14 +658,13 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             sessionStorage.removeItem(inboxHandoff);
             const nonce = params.get("nonce");
             const proof = params.get("signature");
-            if (!pending || pending.expiresAt * 1000 <= Date.now() || pending.nonce !== nonce ||
-                !/^[0-9a-f]{64}$/i.test(nonce ?? "") || !/^0x[0-9a-f]{130}$/i.test(proof ?? "")) {
+            if (!pending || !Number.isSafeInteger(pending.expiresAt) || pending.expiresAt * 1000 <= Date.now() ||
+                pending.nonce !== nonce || !/^[0-9a-f]{64}$/i.test(nonce ?? "") ||
+                !/^0x[0-9a-f]{130}$/i.test(proof ?? "")) {
                 throw new Error("This inbox sign-in is invalid or expired. Start again in Messages.");
             }
-            challenge = {nonce};
-            message("Opening your inbox…");
-            await verify(proof);
-            message("");
+            resumeSignIn = {nonce, proof, expiresAt:pending.expiresAt};
+            await completeHelperSignIn();
         } catch (error) {
             report(error);
         }

@@ -17,6 +17,10 @@ test("local confirmation binds the exact BNB transfer and rejects duplicate exec
     let developerMode = true;
     let balanceReads = 0;
     let amount = "100000000000000";
+    let requiresApproval = false;
+    let minedAt = 0;
+    let mismatchedRecipient = false;
+    let receiptAvailable = true;
     const server = createHelper({ledger, run: async args => {
         if (args[1] === "settings") return {devMode:{enabled:developerMode}};
         if (args[1] === "address") return {addresses:[{binanceChainId:"56",chainName:"BSC",address:from}]};
@@ -28,22 +32,28 @@ test("local confirmation binds the exact BNB transfer and rejects duplicate exec
         if (args[1] === "preview") {
             assert.deepEqual(args,["contract-call","preview","--binanceChainId","56","--from",from,
                 "--to",recipient,"--value","100000000000000","--inputData","0x"]);
-            return {requestId, requireConfirmation:false, expiresAt:Date.now()+60000,
+            return {requestId, requireConfirmation:requiresApproval, expiresAt:Date.now()+60000,
                 parsedTx:{transactionType:"Send", amount, recipient},
                 simulationResult:{simulationCode:"000000000",simulationErrorDetail:null},risks:{}};
         }
         assert.deepEqual(args,["contract-call","execute","--requestId",requestId]);
         executions++;
-        return {status:"BROADCASTED",txHash:hash};
+        return requiresApproval ? {status:"PENDING_CONFIRMATION"} : {status:"BROADCASTED",txHash:hash};
     }, read: async (method, params) => {
         if (method === "eth_estimateGas") {
             assert.equal(params[0].value,"0x5af3107a4000");
             return "0x5208";
         }
         if (method === "eth_gasPrice") return "0x3b9aca00";
+        if (method === "eth_getBlockByNumber") {
+            assert.deepEqual(params,["0x1",false]);
+            return {timestamp:"0x"+minedAt.toString(16)};
+        }
         assert.deepEqual(params,[hash]);
-        if (method === "eth_getTransactionReceipt") return {blockNumber:"0x1",status:"0x1",transactionHash:hash};
-        return {hash, from, to:recipient, input:"0x", value:"0x5af3107a4000"};
+        if (method === "eth_getTransactionReceipt") {
+            return receiptAvailable ? {blockNumber:"0x1",status:"0x1",transactionHash:hash} : null;
+        }
+        return {hash, from, to:mismatchedRecipient ? from : recipient, input:"0x", value:"0x5af3107a4000"};
     }});
     try {
         server.listen(0,"127.0.0.1");
@@ -83,6 +93,33 @@ test("local confirmation binds the exact BNB transfer and rejects duplicate exec
         assert.equal((await (await post("/send",{id:draft.id,approval:preview.approval})).json()).txHash,hash);
         assert.equal(executions,1);
         assert.deepEqual(await (await post("/receipt",{id:draft.id})).json(),{state:"confirmed"});
+        assert.equal((await post("/receipt",{id:draft.id,hash:"0x"+"b".repeat(64)})).status,400);
+
+        requiresApproval = true;
+        const pending = {...draft,id:"22222222-2222-4222-8222-222222222222"};
+        const pendingPreview = await (await post("/preview",pending)).json();
+        assert.equal(pendingPreview.requiresApproval,true);
+        const confirmation = await (await post("/send",{id:pending.id,approval:pendingPreview.approval})).json();
+        assert.equal(confirmation.state,"approval");
+        assert.equal(confirmation.tx.from,from);
+        const expired = {...pending,expires:Date.now()-1};
+        assert.equal((await (await post("/preview",expired)).json()).state,"approval");
+        assert.equal((await post("/preview",{...expired,recipient:from})).status,400);
+        assert.equal((await post("/receipt",{id:pending.id})).status,400);
+        assert.equal((await post("/receipt",{id:pending.id,hash},"https://reep-axm.pages.dev")).status,403);
+        const checkExisting = async () => (await (await post("/receipt",{id:pending.id,hash})).json()).state;
+        receiptAvailable = false;
+        assert.equal(await checkExisting(),"pending");
+        receiptAvailable = true;
+        minedAt = Math.floor(confirmation.startedAt/1000)-1;
+        assert.equal(await checkExisting(),"mismatch");
+        minedAt += 2;
+        mismatchedRecipient = true;
+        assert.equal(await checkExisting(),"mismatch");
+        mismatchedRecipient = false;
+        assert.equal(await checkExisting(),"confirmed");
+        assert.equal((await (await post("/send",{id:pending.id,approval:pendingPreview.approval})).json()).state,"approval");
+        assert.equal(executions,2);
     } finally {
         await new Promise(resolve => server.close(resolve));
         await rm(ledger,{recursive:true,force:true});

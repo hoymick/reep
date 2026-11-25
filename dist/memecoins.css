@@ -1,12 +1,12 @@
 body:has(#memecoins:not([hidden])) #main-content { width: min(112rem, calc(100% - 2.5rem)); }
 body:has(#memecoins:not([hidden])) .workspace-bar { display: none; }
 #memecoins {
-  --desk-bg: #111319;
-  --desk-raised: #191c24;
-  --desk-line: #2b303a;
-  --desk-text: #f2f4f7;
-  --desk-dim: #a1aaba;
-  --desk-accent: #c2f56d;
+  --desk-bg: #111111;
+  --desk-raised: #1c1c1c;
+  --desk-line: #39352c;
+  --desk-text: #f7f5ed;
+  --desk-dim: #c3beb0;
+  --desk-accent: var(--accent);
   --meme-up: #61e5aa;
   --meme-down: #ff829c;
   color-scheme: dark;
@@ -31,7 +31,7 @@ body:has(#memecoins:not([hidden])) .workspace-bar { display: none; }
   font: 650 .78rem/1.3 system-ui, sans-serif;
 }
 #memecoins :is(.meme-search-button, .meme-trade .primary) {
-  color: #141c0b;
+  color: var(--ink);
   background: var(--desk-accent);
   border-color: var(--desk-accent);
 }
@@ -57,7 +57,7 @@ body:has(#memecoins:not([hidden])) .workspace-bar { display: none; }
 }
 .meme-feeds button { border-radius: 0; border-bottom-width: 2px; padding-block: .8rem; }
 .meme-feeds button[aria-pressed="true"] { color: var(--desk-accent); border-bottom-color: var(--desk-accent); }
-.meme-layout button[aria-pressed="true"] { color: var(--desk-text); background: #2a303a; }
+.meme-layout button[aria-pressed="true"] { color: var(--desk-text); background: #393126; }
 .meme-layout { border: 1px solid var(--desk-line); border-radius: .4rem; padding: .1rem; }
 .meme-toolbar { justify-content: flex-end; padding-bottom: .35rem; }
 .meme-toolbar :is(input,select), #meme-share-status input {
@@ -96,15 +96,15 @@ body:has(#memecoins:not([hidden])) .workspace-bar { display: none; }
   overflow: hidden;
   border-radius: .4rem;
   color: var(--desk-accent);
-  background: #272f23;
+  background: #3a2f11;
   font: 750 .77rem system-ui, sans-serif;
 }
 .meme-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .meme-up { color: var(--meme-up); }
 .meme-down { color: var(--meme-down); }
 .meme-detail {
-  --rule: #262b35;
-  --muted: #a1aaba;
+  --rule: #39352c;
+  --muted: #c3beb0;
   max-width: none;
   width: min(108rem, calc(100vw - 1.7rem));
   max-height: calc(100dvh - 1.7rem);
@@ -116,7 +116,7 @@ body:has(#memecoins:not([hidden])) .workspace-bar { display: none; }
   padding: 0;
   color: var(--desk-text);
 }
-.meme-detail::backdrop { background: #080911db; }
+.meme-detail::backdrop { background: #080808db; }
 .meme-detail-head { padding: .75rem 1rem; border-bottom: 1px solid var(--desk-line); }
 .meme-detail-head h2 { font: 750 1.4rem/1.25 system-ui, sans-serif; }
 .meme-detail-head p { overflow-wrap: anywhere; font-size: .78rem; }
