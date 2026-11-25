@@ -299,8 +299,6 @@ main:focus { outline: none; }
 .section-heading p { margin-top: .55rem; color: #232c18; font-size: 1.05rem; }
 .resource-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .resource { display: grid; justify-items: start; gap: .7rem; padding: 1.25rem; }
-.research-form { max-width: 42rem; }
-.research-form label { font: 560 .78rem/1.35 var(--heading); }
 .identity { display: flex; align-items: flex-start; gap: .9rem; }
 .identity p, .identity button { margin-top: .5rem; }
 .steps { margin: 0; padding-left: 1.25rem; }
@@ -434,12 +432,10 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #chain-receipt-link a, .notice a { text-decoration: underline; text-underline-offset: .15em; }
 .request-share { margin-inline-start: .6rem; }
 @media (max-width: 520px) { .chain-result dl { grid-template-columns: 1fr; } }
-#research .section-heading a { margin-top: .75rem; }
 .watch-row { width: 100%; min-width: 0; overflow-wrap: anywhere; padding: .75rem 0; border-top: 1px solid var(--rule); }
 .watch-row h3 { margin: 0; }
 .watch-row a { text-decoration: underline; }
 .watch-row p { margin-block: .35rem; }
-#research-results { margin: 0; max-width: 100%; padding-inline-start: 1.2rem; overflow-wrap: anywhere; }
 #deploy-account, #deploy-contract-address { overflow-wrap: anywhere; }
 #deploy-confirmed a { text-decoration: underline; }
 #send .chain-result { margin-top: 0; }
@@ -462,13 +458,10 @@ input::placeholder { color: var(--muted); opacity: 1; }
 
 .chat-ai-note { margin: .35rem 0 0; font-size: .78rem; color: var(--muted, var(--text)); }
 
-.research-form { max-width: none; }
 #contract-address { max-width: 37rem; }
-#research-results:not(:empty) { margin-block: 1rem; }
-#research-results h3 { margin-bottom: .45rem; }
-#research-results dl, #defi-position { margin-block: .45rem 1rem; }
-#research-results dt, #defi-position dt { font-weight: 700; }
-#research-results dd, #defi-position dd { margin: 0 0 .55rem; overflow-wrap: anywhere; }
+#defi-position { margin-block: .45rem 1rem; }
+#defi-position dt { font-weight: 700; }
+#defi-position dd { margin: 0 0 .55rem; overflow-wrap: anywhere; }
 #defi-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .meme-card { min-width: 0; }

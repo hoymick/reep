@@ -107,18 +107,13 @@ export function mountMemecoins(draft) {
         const trades = element("div");
         row.className = "chain-actions";
         trades.className = "meme-trade";
-        const research = link("Risk check", "#research");
-        research.addEventListener("click", () => {
-            document.getElementById("contract-address").value = address;
-            document.getElementById("research-form").requestSubmit();
-        });
         const watch = link("Watch token", "#watchlist");
         watch.addEventListener("click", () => {
             document.getElementById("watch-kind").value = "token";
             document.getElementById("watch-address").value = address;
             document.getElementById("watch-kind").dispatchEvent(new Event("change"));
         });
-        row.append(research, watch);
+        row.append(watch);
         if (graduated || !launchpad) {
             for (const [kind, title] of [["swap", "Buy preview"], ["sell", "Sell preview"]]) {
                 const preview = link(title, "#send");

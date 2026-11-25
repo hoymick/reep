@@ -1,5 +1,5 @@
 import { mountMemecoins } from "./memecoins.mjs";
-import { fetchResearch, formatUsd, mountResearch, securitySignals, wrappedBNB } from "./research.mjs";
+import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs";
 import { mountMessages } from "./messages.mjs";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
@@ -98,10 +98,7 @@ async function answerAction({kind, args}) {
                     : findings.length ? "GoPlus reported these indicators: " + findings.map(([label]) => label).join(", ") + "."
                         : "GoPlus did not flag any of the checked risk indicators as positive. Some checks may be unknown.";
             }
-            actionLink(reply, "Open token research", "#research", () => {
-                byId("contract-address").value = contract;
-                byId("research-form").requestSubmit();
-            });
+            actionLink(reply, "Open token chart", "#memecoin-" + contract);
         } catch (error) {
             if (reply.isConnected) reply.textContent = error.message || "Live data is unavailable.";
         }
@@ -146,18 +143,13 @@ async function answerAction({kind, args}) {
         return;
     }
     const actions = {
-        research:["Open token research","#research","contract-address","research-checks"],
         markets:["Open BNB memecoin movers","#memecoins"],
         memecoins:["Open BNB memecoins","#memecoins"],
         apps:["Open REEP Apps","#apps"],
         wallet:["Open wallet","#wallet"]
     };
-    const [label, hash, field, control] = actions[kind];
-    actionLink(message(label + " to continue."), label, hash, () => {
-        if (!field) return;
-        byId(field).value = first;
-        byId(control).click();
-    });
+    const [label, hash] = actions[kind];
+    actionLink(message(label + " to continue."), label, hash);
 }
 
 const promptInput = byId("prompt");
@@ -237,7 +229,7 @@ function showChatMenu(more = false, greeting = "What would you like to do?") {
     guided = undefined;
     const options = more
         ? [["Stake BNB", () => startGuide("stake")],
-            ["Research a token", () => startGuide("research")],
+            ["Check token risk", () => startGuide("research")],
             ["Memecoins", () => void answerAction({kind:"memecoins",args:[]})],
             ["Agentic Wallet", () => void answerAction({kind:"wallet",args:[]})],
             ["Back", () => showChatMenu()]]
@@ -321,7 +313,7 @@ function acceptGuide(input) {
     if (kind === "research") {
         if (!validAddress.test(input)) return askGuide("Paste the full 0x token contract address.");
         guided = undefined;
-        return void answerAction({kind,args:[input]});
+        return void answerAction({kind:"token-risk",args:[input]});
     }
     if (amount) {
         const isName = namedRecipient.test(input);
@@ -371,7 +363,7 @@ byId("chat-form").addEventListener("submit", event => {
     }
     const guide = {"request":"request","request bnb":"request","pay":"pay","pay a request":"pay",
         "send":"send","send bnb":"send","swap":"swap","swap bnb":"swap","stake":"stake","stake bnb":"stake",
-        "research":"research","research a token":"research"}[simple];
+        "research":"research","research a token":"research","check token risk":"research"}[simple];
     if (typeof guide === "string") return startGuide(guide);
     const action = parseAction(command);
     if (action) {
@@ -654,7 +646,6 @@ const screens = {
     overview: "Overview",
     apps: "REEP Apps",
     assistant: "Ask REEP",
-    research: "Research",
     defi: "DeFi",
     memecoins: "BNB Memecoins",
     wallet: "Wallet",
@@ -667,9 +658,9 @@ const screens = {
 };
 function showScreen() {
     let route = location.hash.slice(1);
-    if (route === "markets") {
-        route = "memecoins";
-        history.replaceState(history.state, "", "#memecoins");
+    if (route === "markets" || route === "research") {
+        route = route === "markets" ? "memecoins" : "assistant";
+        history.replaceState(history.state, "", "#" + route);
     }
     const activeScreen = ["swap","stake","bridge"].includes(route) ? "send" : route.startsWith("request-") ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
@@ -720,7 +711,6 @@ mountOnchain();
 mountWatchlist();
 
 mountDeployment();
-mountResearch();
 mountSend();
 mountDefi({ wallet: () => connectedAccount, draft: openSendDraft });
 mountMemecoins(openSendDraft);

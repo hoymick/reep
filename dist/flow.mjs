@@ -17,7 +17,7 @@ export function parseAction(command) {
     const rules = [
         ["token-price", /^(?:(?:what(?: is|'s) (?:the )?)?(?:current )?bnb price|price of bnb)[.!?]?$/i],
         ["token-price", new RegExp("^(?:price(?: of)?|token price) " + address + "[.!?]?$", "i")],
-        ["token-risk", new RegExp("^(?:risk|risk check|check token) " + address + "[.!?]?$", "i")],
+        ["token-risk", new RegExp("^(?:risk|risk check|check token|research) " + address + "[.!?]?$", "i")],
         ["defi", /^(?:defi|staking position|check staking|my staking position)[.!?]?$/i],
         ["bridge", new RegExp("^bridge " + amount + " bnb to (base|arbitrum|ethereum) " + address + "$", "i")],
         ["named-send", new RegExp("^send\\s+\\$?" + amount + "\\s+usd(?:\\s+worth)?\\s+of\\s+bnb\\s+to\\s+([a-z0-9]{3,15}\\.ai)[.!]?$", "i")],
@@ -29,7 +29,6 @@ export function parseAction(command) {
         ["stake", new RegExp("^stake " + amount + " bnb (?:with|to) " + address + "$", "i")],
         ["unstake", new RegExp("^unstake " + amount + " bnb from " + address + "$", "i")],
         ["claim", new RegExp("^claim(?: unstaked)? bnb from " + address + "$", "i")],
-        ["research", new RegExp("^research " + address + "$", "i")],
         ["chart", new RegExp("^chart " + address + "$", "i")],
         ["watch-wallet", new RegExp("^watch wallet " + address + "$", "i")],
         ["watch-token", new RegExp("^watch token " + address + "$", "i")],
@@ -109,7 +108,7 @@ export function answerQuestion(command) {
         return "BNB is the native token used for fees on BNB Smart Chain. REEP currently lets you draft payment requests denominated in BNB.";
     }
     if (/reep|help|^h(?:i|ello)\b/.test(question)) {
-        return "Try “Request 0.001 BNB”, “Pay request 1”, “24h gainers”, or “Send 0.001 BNB to 0x…” using a full wallet address. I can also open swap, stake, unstake, token research, and watchlist drafts.";
+        return "Try “Request 0.001 BNB”, “Pay request 1”, “24h gainers”, or “Send 0.001 BNB to 0x…” using a full wallet address. I can also open swap, stake, unstake, token risk checks, and watchlist drafts.";
     }
     return "Try “Help” for commands or “What is Agent ID?” for an explanation.";
 }
