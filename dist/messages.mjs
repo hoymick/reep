@@ -1,3 +1,4 @@
+import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 
 const addressPattern = /^0x[0-9a-f]{40}$/i;
@@ -69,6 +70,9 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     const composer = get("composer");
     const compose = get("compose");
     const older = get("older");
+    const paymentForm = get("payment-form");
+    const paymentAmount = get("payment-amount");
+    const notificationTitle = document.getElementById("msg-notification-title");
     const notification = document.getElementById("msg-notification");
     const navUnread = document.getElementById("msg-nav-unread");
     const notificationOpen = document.getElementById("msg-notification-open");
@@ -84,13 +88,15 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     let refreshVersion = 0;
     let lastAcknowledged = 0;
     let notificationPeer;
+    let notificationRequest;
     let notificationTimer;
     let routedPeer;
+    let routedRequest;
     let shareDraft;
     let initialized = false;
     const notified = new Map();
     let polling = false;
-    let pendingDraft;
+    const pendingDrafts = new Map();
 
     function message(text) {
         status.textContent = text;
@@ -109,7 +115,9 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     }
 
     function signedOut() {
-        profile = device = challenge = target = pendingDraft = undefined;
+        profile = device = challenge = target = undefined;
+        pendingDrafts.clear();
+        paymentForm.hidden = true;
         friendSignature = undefined;
         friends = [];
         notified.clear();
@@ -188,17 +196,41 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     function closeNotification() {
         clearTimeout(notificationTimer);
         notification.hidden = true;
-        notificationPeer = undefined;
+        notificationPeer = notificationRequest = undefined;
     }
 
     function showNotification(peer) {
         notificationPeer = peer;
-        document.getElementById("msg-notification-text").textContent = "From " + display(peer.wallet, peer.handle);
+        notificationRequest = undefined;
+        notificationTitle.textContent = "New message";
+        notificationOpen.textContent = "Open chat";
+        const label = display(peer.wallet, peer.handle);
+        const detail = document.getElementById("msg-notification-text");
+        detail.textContent = "From " + label;
         notification.hidden = false;
+        void describeNotification(peer, label, detail);
         clearTimeout(notificationTimer);
         notificationTimer = setTimeout(() => {
             if (!notification.contains(document.activeElement)) closeNotification();
         }, 10000);
+    }
+
+    async function describeNotification(peer, label, detail) {
+        const session = profile;
+        try {
+            const { messages, publicKey } = await api("thread", { peer: peer.wallet, before: peer.latest_unread + 1 });
+            const latest = messages.find(row => row.sequence === peer.latest_unread && row.sender === peer.wallet);
+            if (!latest || profile !== session || notificationPeer !== peer) return;
+            const plaintext = await decryptMessage(await keyFor(peer, publicKey), latest, session.wallet);
+            const request = decodeInboxRequest(plaintext, latest.created);
+            if (!request || request.expires <= Date.now() || notificationPeer !== peer) return;
+            notificationRequest = latest.sequence;
+            notificationTitle.textContent = "Payment requested";
+            detail.textContent = label + " requested " + request.amount + " BNB.";
+            notificationOpen.textContent = "Review request";
+        } catch {
+            // Keep the standard notification if the request cannot be decrypted.
+        }
     }
 
     function renderFriends() {
@@ -289,7 +321,8 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         target = peer;
         before = lastSequence = undefined;
         lastAcknowledged = 0;
-        pendingDraft = undefined;
+        paymentForm.hidden = true;
+        paymentAmount.value = "";
         transcript.replaceChildren();
         compose.value = "";
         thread.hidden = false;
@@ -318,6 +351,34 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         if (revision === readRevision) lastAcknowledged = Math.max(lastAcknowledged, sequence);
     }
 
+    function renderPaymentRequest(request, own, peer) {
+        const card = element("div", { className: "msg-payment-request" },
+            element("strong", { textContent: request.amount + " BNB requested" }));
+        if (own) {
+            card.append(element("p", { textContent: "Your contact can pay this request in their wallet." }));
+            return card;
+        }
+        if (request.expires <= Date.now()) {
+            card.append(element("p", { textContent: "This request has expired." }));
+            return card;
+        }
+        const details = element("details", {}, element("summary", { textContent: "View payment details" }),
+            element("p", { textContent: "Open Binance → Wallet → Agentic Wallet → Send. Use BNB Smart Chain and the amount and address below." }));
+        const actions = element("div", { className: "msg-actions" });
+        for (const [label, value] of [["amount", request.amount], ["address", peer.wallet]]) {
+            const control = button("Copy " + label);
+            control.addEventListener("click", () => run(control, async () => {
+                if (Date.now() >= request.expires) throw Error("This request has expired.");
+                await navigator.clipboard.writeText(value);
+                message(label === "address" ? "Recipient address copied." : "BNB amount copied.");
+            }));
+            actions.append(control);
+        }
+        details.append(element("p", { className: "numeric", textContent: request.amount + " BNB · " + peer.wallet }), actions);
+        card.append(details);
+        return card;
+    }
+
     async function readThread(cursor, revision = readRevision) {
         const peer = target;
         const session = profile;
@@ -332,12 +393,15 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             const recipient = own ? peer.wallet : session.wallet;
             const content = await decryptMessage(key, row, recipient).catch(() => "This message could not be decrypted.");
             const stamp = new Date(row.created * 1000);
+            const directRequest = decodeInboxRequest(content, row.created);
             const requestPath = paymentRequestPath(content.trim());
-            const bubble = requestPath
+            const bubble = directRequest ? renderPaymentRequest(directRequest, own, peer) : requestPath
                 ? element("p", {}, element("a", { href: requestPath, textContent: "Open BNB request #" + requestPath.slice(9) }))
                 : element("p", { textContent: content });
-            return element("li", { className: own ? "msg-own" : "" }, bubble,
+            const item = element("li", { className: own ? "msg-own" : "" }, bubble,
                 element("time", { dateTime: stamp.toISOString(), textContent: stamp.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) }));
+            if (directRequest) item.dataset.paymentSequence = row.sequence;
+            return item;
         }));
         if (revision !== readRevision) return;
         if (cursor) {
@@ -363,15 +427,8 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         older.hidden = !before;
     }
 
-    function paymentDraft(kind) {
+    function paymentDraft() {
         if (!target || !profile) return;
-        if (kind === "request") {
-            document.getElementById("chain-sender").value = profile.wallet;
-            document.getElementById("chain-payer").value = target.handle || target.wallet;
-            document.getElementById("chain-amount").value = "";
-            location.hash = "onchain";
-            return;
-        }
         const form = document.getElementById("send-form");
         document.getElementById("send-kind").value = "native";
         document.getElementById("send-recipient").value = target.handle || target.wallet;
@@ -405,8 +462,12 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         }
     }
 
-    get("request-bnb").addEventListener("click", () => paymentDraft("request"));
-    get("send-bnb").addEventListener("click", () => paymentDraft("send"));
+    get("request-bnb").addEventListener("click", () => {
+        if (!target || !profile || composer.hidden) return;
+        paymentForm.hidden = !paymentForm.hidden;
+        if (!paymentForm.hidden) paymentAmount.focus();
+    });
+    get("send-bnb").addEventListener("click", paymentDraft);
     window.addEventListener("reep-share-payment", event => {
         const draft = event.detail;
         if (!draft || !addressPattern.test(draft.peer) || !paymentRequestPath(draft.shareUrl)) return;
@@ -414,15 +475,28 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         location.hash = "messages";
     });
 
+    async function revealNotification(peer, sequence) {
+        await revealThread(peer);
+        if (!sequence || target?.wallet !== peer.wallet) return;
+        if (sequence > (lastSequence ?? 0)) await readThread();
+        const details = transcript.querySelector('[data-payment-sequence="' + sequence + '"] details');
+        if (details) {
+            details.open = true;
+            details.scrollIntoView({ block: "nearest" });
+        }
+    }
+
     notificationOpen.addEventListener("click", () => run(notificationOpen, async () => {
         const peer = notificationPeer;
+        const sequence = notificationRequest;
         closeNotification();
         if (!peer) return;
         if (root.hidden) {
             routedPeer = peer;
+            routedRequest = sequence;
             location.hash = "messages";
         } else {
-            await revealThread(peer);
+            await revealNotification(peer, sequence);
         }
     }));
     document.getElementById("msg-notification-close").addEventListener("click", closeNotification);
@@ -450,31 +524,49 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         });
     });
     older.addEventListener("click", () => run(older, () => readThread(before)));
+    async function sendChat(text, onSent) {
+        const peer = target;
+        const session = profile;
+        const revision = readRevision;
+        if (!text || !peer || !session) return;
+        if (encoder.encode(text).length > 4000) throw new Error("Shorten this message before sending.");
+        const key = peer.wallet + ":" + text;
+        let payload = pendingDrafts.get(key);
+        if (!payload) {
+            const result = await api("thread", { peer: peer.wallet });
+            if (revision !== readRevision) return;
+            const cryptoKey = await keyFor(peer, result.publicKey);
+            payload = await encryptMessage(cryptoKey, text, session.wallet, peer.wallet);
+            if (revision !== readRevision) return;
+            if (pendingDrafts.size >= 20) pendingDrafts.delete(pendingDrafts.keys().next().value);
+            pendingDrafts.set(key, payload);
+        }
+        await api("send", { peer: peer.wallet, ...payload });
+        pendingDrafts.delete(key);
+        if (revision !== readRevision) return;
+        onSent();
+        await readThread(null, revision);
+        if (revision === readRevision) transcript.scrollTop = transcript.scrollHeight;
+        await refreshFriends();
+    }
+
     composer.addEventListener("submit", event => {
         event.preventDefault();
-        run(get("send"), async () => {
+        run(get("send"), () => {
             const text = compose.value.trim();
-            const peer = target;
-            const session = profile;
-            const revision = readRevision;
-            if (!text || !peer) return;
-            if (encoder.encode(text).length > 4000) throw new Error("Shorten this message before sending.");
-            if (pendingDraft?.text !== text || pendingDraft.peer !== peer.wallet) {
-                const result = await api("thread", { peer: peer.wallet });
-                if (revision !== readRevision) return;
-                const key = await keyFor(peer, result.publicKey);
-                const payload = await encryptMessage(key, text, session.wallet, peer.wallet);
-                if (revision !== readRevision) return;
-                pendingDraft = { text, peer: peer.wallet, payload };
-            }
-            await api("send", { peer: peer.wallet, ...pendingDraft.payload });
-            if (revision !== readRevision) return;
-            pendingDraft = undefined;
-            if (compose.value.trim() === text) compose.value = "";
-            await readThread(null, revision);
-            if (revision === readRevision) transcript.scrollTop = transcript.scrollHeight;
-            await refreshFriends();
+            return sendChat(text, () => {
+                if (compose.value.trim() === text) compose.value = "";
+            });
         });
+    });
+
+    paymentForm.addEventListener("submit", event => {
+        event.preventDefault();
+        run(get("payment-send"), () => sendChat(encodeInboxRequest(paymentAmount.value), () => {
+            paymentForm.hidden = true;
+            paymentAmount.value = "";
+            message("Payment request sent.");
+        }));
     });
 
     async function checkRoute() {
@@ -485,8 +577,9 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         }
         if (!root.hidden && routedPeer && profile) {
             const peer = routedPeer;
-            routedPeer = undefined;
-            try { await revealThread(peer); } catch (error) { report(error); }
+            const sequence = routedRequest;
+            routedPeer = routedRequest = undefined;
+            try { await revealNotification(peer, sequence); } catch (error) { report(error); }
         }
         if (!root.hidden && shareDraft && profile) {
             try {

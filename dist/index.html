@@ -417,9 +417,16 @@
                 <h2 id="msg-peer-name"></h2><p id="msg-peer-wallet"></p>
                 <div class="msg-actions msg-payment-actions">
                   <button id="msg-send-bnb" type="button" class="quiet">Send BNB</button>
-                  <button id="msg-request-bnb" type="button" class="quiet">Request BNB</button>
+                  <button id="msg-request-bnb" type="button" class="quiet">Request payment</button>
                 </div>
               </header>
+              <form id="msg-payment-form" class="msg-composer" hidden>
+                <div>
+                  <label for="msg-payment-amount">Amount in BNB</label>
+                  <input id="msg-payment-amount" inputmode="decimal" placeholder="0.01" maxlength="31" required>
+                </div>
+                <button id="msg-payment-send" class="primary">Send request</button>
+              </form>
               <button type="button" class="quiet msg-older" id="msg-older" hidden>Load older messages</button>
               <ol id="msg-transcript" class="msg-transcript" aria-label="Conversation" tabindex="0"></ol>
               <form id="msg-composer" class="msg-composer" hidden>
@@ -448,7 +455,7 @@
   </aside>
 
   <aside id="msg-notification" class="msg-notification panel" aria-label="Message notification" hidden>
-    <div role="status"><strong>New message</strong><p id="msg-notification-text"></p></div>
+    <div role="status"><strong id="msg-notification-title">New message</strong><p id="msg-notification-text"></p></div>
     <div class="msg-actions">
       <button id="msg-notification-open" class="primary" type="button">Open chat</button>
       <button id="msg-notification-close" class="quiet" type="button" aria-label="Dismiss message notification">Dismiss</button>

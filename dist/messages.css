@@ -86,3 +86,8 @@
 .msg-payment-actions { margin-top: .65rem; }
 .msg-payment-actions button { font-size: .78rem; }
 .msg-transcript li a { color: inherit; font-weight: 750; }
+
+.msg-payment-request details { margin-top: .35rem; }
+.msg-payment-request p { margin-block: .35rem; }
+#msg-payment-form label { display: block; }
+#msg-payment-amount { width: 100%; }
