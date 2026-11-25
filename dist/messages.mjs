@@ -1,4 +1,4 @@
-import { addWalletHelperPayment } from "./wallet-helper.mjs";
+import { addWalletHelperPayment } from "./wallet-helper.mjs?v=2";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 

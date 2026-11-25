@@ -124,6 +124,8 @@ After a one-time setup, the helper lets an existing Binance Agentic Wallet send 
 2. In a REEP payment draft, download **Wallet Helper for Mac**, unzip it and open **REEP Wallet Helper.app**. This package is unsigned. Only run it if you trust the REEP source. Developers can run the same helper with `node dist/reep-wallet-helper.mjs`.
 3. In REEP chat or a private request, choose **Review in Wallet Helper**. Check the local preview, then click **Confirm and send BNB**. If Binance requires app approval, finish in Binance. Use the BscScan receipt link to check a broadcast transfer.
 
+For Ask REEP payment drafts, the updated helper returns to the chat when the transfer confirms. REEP verifies the receipt and shows **Sent successfully** with a BscScan link. Ask REEP can also read the current BNB balance of your saved Agentic Wallet, a public address or a registered .ai name.
+
 The helper accepts native BNB sends only on BNB Smart Chain. Its local submission record prevents replaying the same draft. If the outcome is unknown or waiting for Binance, check the wallet activity before starting another payment. The local review cannot mark a REEP contract request paid using a direct BNB transfer.
 
 ## Private messages

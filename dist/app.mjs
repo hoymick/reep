@@ -1,19 +1,19 @@
-import { addWalletHelperPayment } from "./wallet-helper.mjs";
+import { addWalletHelperPayment } from "./wallet-helper.mjs?v=2";
 import { mountMemecoins } from "./memecoins.mjs";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs";
-import { mountMessages } from "./messages.mjs?v=wallet-helper-3";
+import { mountMessages } from "./messages.mjs?v=wallet-receipt-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
-import { mountSend } from "./send.mjs?v=wallet-helper-3";
+import { confirmTransfer, mountSend } from "./send.mjs?v=wallet-receipt-1";
 import { mountBridge } from "./bridge.mjs";
 import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
-import { MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
-import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=wallet-helper-1";
+import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
+import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=wallet-receipt-1";
 
 const byId = id => document.getElementById(id);
 const chat = byId("chat");
@@ -59,9 +59,89 @@ function openSendDraft(kind, amount, recipient, token = "", helperDraft) {
     byId("send-form").dispatchEvent(new CustomEvent("reep-action-draft", {detail:helperDraft}));
 }
 
+const chatDraftPrefix = "reep.chat-payment.";
+const chatReceiptNotice = "reep.chat-receipt";
+const shownReceipts = new Set();
+const receiptHash = /^0x[0-9a-f]{64}$/i;
+
+function readChatDraft(id, now = Date.now()) {
+    const draft = JSON.parse(localStorage.getItem(chatDraftPrefix + id) || "null");
+    return draft?.created > now - 86400_000 ? draft : null;
+}
+
+function showChatReceipt(draft, hash, reply) {
+    if (shownReceipts.has(hash)) return;
+    shownReceipts.add(hash);
+    const text = "Sent successfully. " + draft.amount + " BNB to " + (draft.name || draft.recipient) + ".";
+    if (reply) reply.textContent = text;
+    else reply = message(text);
+    const link = element("a", "View receipt on BscScan", "message-link");
+    link.href = "https://bscscan.com/tx/" + hash;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    reply.append(link);
+    chat.scrollTop = chat.scrollHeight;
+}
+
+async function verifyChatReceipt(route) {
+    const params = new URLSearchParams(route.slice("chat-receipt?".length));
+    const id = params.get("id") || "";
+    const hash = params.get("hash")?.toLowerCase();
+    const from = params.get("from")?.toLowerCase();
+    const reply = message("Checking the BNB Smart Chain receipt…");
+    try {
+        if (!/^[0-9a-f-]{36}$/i.test(id) || !receiptHash.test(hash ?? "") || !ADDRESS.test(from ?? "")) {
+            throw Error("The Wallet Helper returned invalid receipt details.");
+        }
+        const draft = readChatDraft(id);
+        if (!draft) throw Error("Open the receipt on BscScan. This browser no longer has the original payment draft.");
+        if (draft.from && draft.from !== from) throw Error("The receipt sender differs from the payment draft.");
+        const transaction = {from,to:draft.recipient,value:"0x"+toWei(draft.amount).toString(16),data:"0x"};
+        const state = await confirmTransfer({transaction},hash,async (method, args) => {
+            const result = await rpc(method,args);
+            if (method === "eth_getTransactionReceipt" && result?.blockNumber) {
+                const block = await rpc("eth_getBlockByNumber",[result.blockNumber,false]);
+                const time = Number(BigInt(block.timestamp)) * 1000;
+                if (time < draft.created - 60_000) throw Error("This transaction predates the payment draft.");
+            }
+            return result;
+        });
+        if (state !== "confirmed") {
+            throw Error(state === "reverted" ? "This payment reverted on BNB Smart Chain." :
+                "The payment receipt is still pending. Refresh this page to check it again.");
+        }
+        if (shownReceipts.has(hash)) reply.remove();
+        else showChatReceipt(draft,hash,reply);
+        try { localStorage.setItem(chatReceiptNotice,JSON.stringify({id,hash})); } catch {}
+        if (location.hash === "#" + route) history.replaceState(history.state,"","#assistant");
+    } catch (error) {
+        reply.textContent = error.message || "REEP could not verify the payment receipt.";
+    }
+}
+
+window.addEventListener("storage", event => {
+    if (event.key !== chatReceiptNotice || !event.newValue) return;
+    try {
+        const {id,hash} = JSON.parse(event.newValue);
+        const draft = readChatDraft(id);
+        if (draft && receiptHash.test(hash ?? "")) showChatReceipt(draft,hash);
+    } catch {}
+});
+
 function showWalletHelperDraft(reply, draft) {
     const actions = element("span", "", "chat-choices");
-    const helperDraft = addWalletHelperPayment(actions, { ...draft, from:agenticAddress() });
+    const helperDraft = addWalletHelperPayment(actions, { ...draft, from:agenticAddress(), chatReceipt:true });
+    try {
+        const now = Date.now();
+        for (const key of Object.keys(localStorage)) {
+            if (key.startsWith(chatDraftPrefix) && !readChatDraft(key.slice(chatDraftPrefix.length), now)) {
+                localStorage.removeItem(key);
+            }
+        }
+        localStorage.setItem(chatDraftPrefix + helperDraft.id, JSON.stringify({
+            ...helperDraft, name:draft.name, created:now
+        }));
+    } catch {}
     reply.append(actions);
     const help = element("small", "Open the Wallet Helper to review and send on this device.");
     reply.append(help);
@@ -71,6 +151,13 @@ function showWalletHelperDraft(reply, draft) {
 
 async function answerAction({kind, args}) {
     const [first, second, third] = args;
+    if (kind === "balance") {
+        const wallet = agenticAddress() || connectedAccount;
+        if (first || wallet) return replyWithWalletBalance(first || wallet);
+        actionLink(message("Add your Agentic Wallet address in Wallet, or ask for the balance of a specific .ai name or wallet address."),
+            "Open Wallet", "#wallet");
+        return;
+    }
     if (kind === "named-send") {
         const reply = message("Checking the payment recipient and current BNB/USD price…");
         try {
@@ -78,7 +165,7 @@ async function answerAction({kind, args}) {
             if (!reply.isConnected) return;
             const expires = Date.now() + 60000;
             reply.textContent = `Send ${draft.amount} BNB (about ${first} USD) to ${draft.name}, ${draft.recipient}. Price used: ${draft.price} USD per BNB from GeckoTerminal. Network fees are separate.`;
-            const helperDraft = showWalletHelperDraft(reply, {amount:draft.amount, recipient:draft.recipient, expires});
+            const helperDraft = showWalletHelperDraft(reply, {amount:draft.amount, recipient:draft.recipient, name:draft.name, expires});
             actionLink(reply, "Review transfer", "#send", () => {
                 if (Date.now() > expires) {
                     reply.textContent = "This USD estimate expired. Repeat the command for a fresh quote.";
@@ -142,7 +229,7 @@ async function answerAction({kind, args}) {
             if (!reply.isConnected) return;
             reply.textContent = "Draft for " + amount + " BNB on BNB Smart Chain to " +
                 (recipient.name ? recipient.name + " · " : "") + recipient.address + ".";
-            const helperDraft = showWalletHelperDraft(reply, {amount, recipient:recipient.address});
+            const helperDraft = showWalletHelperDraft(reply, {amount, recipient:recipient.address, name:recipient.name});
             actionLink(reply, "Review transfer", "#send", () => openSendDraft("native", amount, recipient.address, "", helperDraft));
         } catch (error) {
             reply.textContent = error.message || "The payment draft could not be prepared.";
@@ -296,16 +383,18 @@ function walletSuggestions(address) {
     ];
 }
 
-async function replyWithWalletBalance(address) {
+async function replyWithWalletBalance(target) {
     const reply = message("Reading the BNB balance on mainnet…");
+    let wallet;
     try {
-        const value = await rpc("eth_getBalance", [address,"latest"]);
+        wallet = await resolvePaymentAddress(target, rpc);
+        const value = await rpc("eth_getBalance", [wallet.address,"latest"]);
         if (!/^0x[0-9a-f]+$/i.test(value ?? "")) throw Error("Balance unavailable.");
-        reply.textContent = "Wallet balance: " + formatBNB(value) + " BNB.";
-    } catch {
-        reply.textContent = "I couldn’t load the BNB balance. Try again in a moment.";
+        reply.textContent = (wallet.name || wallet.address) + " has " + formatBNB(value) + " BNB on BNB Smart Chain.";
+    } catch (error) {
+        reply.textContent = error.message || "I couldn’t load the BNB balance. Try again in a moment.";
     }
-    if (chat.lastElementChild === reply) addChatChoices(reply, walletSuggestions(address));
+    if (wallet && chat.lastElementChild === reply) addChatChoices(reply, walletSuggestions(wallet.address));
 }
 
 async function replyToAddress(address) {
@@ -372,7 +461,7 @@ function acceptGuide(input) {
     askGuide(kind === "swap" ? "Paste the output token’s BNB Smart Chain contract address."
         : kind === "stake" ? "Paste the validator’s operator address."
         : inDollars ? "Who should receive it? Enter their registered .ai name."
-        : "Who should receive it? Paste their full 0x wallet address.");
+        : "Who should receive it? Enter their .ai name or full 0x wallet address.");
 }
 
 byId("chat-form").addEventListener("submit", event => {
@@ -683,7 +772,8 @@ function showScreen() {
         route = route === "markets" ? "memecoins" : "assistant";
         history.replaceState(history.state, "", "#" + route);
     }
-    const activeScreen = ["swap","stake","bridge"].includes(route) ? "send" : route.startsWith("request-") ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
+    const chatReceiptRoute = route.startsWith("chat-receipt?");
+    const activeScreen = chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : route.startsWith("request-") ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
     for (const link of document.querySelectorAll("[data-screen]")) {
         if (link.dataset.screen === activeScreen) link.setAttribute("aria-current", "page");
@@ -699,6 +789,7 @@ function showScreen() {
     if (openedFromMini) byId("prompt").focus();
     if (route === "bridge" && byId("bridge-panel")) byId("bridge-panel").scrollIntoView();
     else window.scrollTo(0, 0);
+    if (chatReceiptRoute) void verifyChatReceipt(route);
 }
 document.querySelector(".skip-link").addEventListener("click", event => {
     event.preventDefault();

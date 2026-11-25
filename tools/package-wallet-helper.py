@@ -27,7 +27,7 @@ with ZipFile(root / "dist/reep-wallet-helper-mac.zip", "w", ZIP_DEFLATED) as pac
         "CFBundleIdentifier": "com.reep.wallet-helper",
         "CFBundleExecutable": "launch",
         "CFBundlePackageType": "APPL",
-        "CFBundleVersion": "1",
+        "CFBundleVersion": "2",
         "LSUIElement": True,
     })
     for name, data, mode in [

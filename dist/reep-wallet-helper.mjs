@@ -87,7 +87,7 @@ a{color:#b8ff39}button:disabled{opacity:.55;cursor:wait}[hidden]{display:none!im
 <p>Review a BNB transfer from your Binance Agentic Wallet on this device.</p>
 <dl id="details" hidden></dl><button id="send" hidden>Confirm and send BNB</button>
 <p id="status" role="status"></p><p><a id="receipt" hidden target="_blank" rel="noopener noreferrer">View receipt on BscScan</a></p>
-<p><a href="https://reep-axm.pages.dev/">Back to REEP</a> · <a href="https://web3.binance.com/en/dev-docs/products/agentic-wallet/install" target="_blank" rel="noopener noreferrer">Binance setup guide</a></p>
+<p><a id="back" href="https://reep-axm.pages.dev/">Back to REEP</a> · <a href="https://web3.binance.com/en/dev-docs/products/agentic-wallet/install" target="_blank" rel="noopener noreferrer">Binance setup guide</a></p>
 </main><script nonce="${nonce}">
 const get = id => document.getElementById(id);
 const status = text => { get("status").textContent = text; };
@@ -97,24 +97,34 @@ async function post(path, body) {
  if (!response.ok) throw Error(data.error);
  return data;
 }
-async function track(id) {
+async function track(draft, result) {
  for (let attempt=0; attempt<12; attempt++) {
   try {
-   const result = await post("/receipt",{id});
-   if (result.state==="confirmed") {status("Confirmed on BNB Smart Chain.");return;}
-   if (result.state==="reverted") {status("The transaction reverted on BNB Smart Chain.");return;}
-   if (result.state==="mismatch") {status("The receipt does not match this payment. Check wallet activity.");return;}
+   const receipt = await post("/receipt",{id:draft.id});
+   if (receipt.state==="confirmed") {
+    status("Confirmed on BNB Smart Chain.");
+    if (draft.chatReceipt==="1") {
+     const params=new URLSearchParams({id:draft.id,hash:result.txHash,from:result.tx.from});
+     const back=get("back");
+     back.href="https://reep-axm.pages.dev/?v=wallet-receipt-1#chat-receipt?"+params;
+     back.textContent="Return to Ask REEP with receipt";
+     setTimeout(()=>location.replace(back.href),1500);
+    }
+    return;
+   }
+   if (receipt.state==="reverted") {status("The transaction reverted on BNB Smart Chain.");return;}
+   if (receipt.state==="mismatch") {status("The receipt does not match this payment. Check wallet activity.");return;}
   } catch {}
   await new Promise(resolve=>setTimeout(resolve,4500));
  }
  status("Submitted. Open BscScan to check confirmation.");
 }
-function outcome(id, result) {
+function outcome(draft, result) {
  if (result.txHash) {
   get("receipt").href="https://bscscan.com/tx/"+result.txHash;
   get("receipt").hidden=false;
   status("Submitted. Checking the on-chain receipt…");
-  void track(id);
+  void track(draft,result);
  } else if (result.state==="approval") {
   status("Binance is waiting for your approval in the Binance app. Check wallet activity before sending again.");
  } else {
@@ -128,7 +138,7 @@ async function start() {
  status("Checking the signed-in wallet and previewing this BNB transfer…");
  try {
   const data=await post("/preview",draft);
-  if (data.state) {outcome(draft.id,data);return;}
+  if (data.state) {outcome(draft,data);return;}
   for (const [label,value] of [["Amount",data.amount+" BNB"],["From",data.from],["To",data.recipient],
      ["Network","BNB Smart Chain"],["Estimated network fee",data.fee+" BNB"]]) {
    const term=document.createElement("dt"), description=document.createElement("dd");
@@ -142,7 +152,7 @@ async function start() {
    if (!event.isTrusted) return;
    send.disabled=true;
    status("Submitting your reviewed payment…");
-   try {outcome(draft.id,await post("/send",{id:draft.id,approval:data.approval}));}
+   try {outcome(draft,await post("/send",{id:draft.id,approval:data.approval}));}
    catch(error) {status(error.message);}
   },{once:true});
  } catch(error) {status(error.message||"The payment could not be previewed.");}
