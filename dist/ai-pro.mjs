@@ -1,6 +1,6 @@
 import { ADDRESS, formatBNB, toWei } from "./chain.mjs";
 
-export function addAIProPayment(container, {amount, recipient, expires}) {
+export function addAIProPayment(container, {amount, recipient, expires, from}) {
     if (!ADDRESS.test(recipient) || /^0x0+$/i.test(recipient)) throw Error("Enter a valid BNB wallet address.");
     const bnb = formatBNB(toWei(amount));
     const instruction = "Prepare a transfer of " + bnb + " BNB from my Binance Agentic Wallet on BNB Smart Chain (chain ID 56) to " +
@@ -35,5 +35,19 @@ export function addAIProPayment(container, {amount, recipient, expires}) {
             field.select();
         }
     });
-    container.append(copy, open, status);
+    const local = document.createElement("a");
+    local.className = "primary";
+    local.target = "_blank";
+    local.rel = "noopener noreferrer";
+    local.textContent = "Review in Wallet Helper ↗";
+    const draft = new URLSearchParams({id:crypto.randomUUID(),amount:bnb,recipient,
+        expires:String(expires ?? Date.now()+15*60_000)});
+    if (ADDRESS.test(from ?? "")) draft.set("from",from);
+    local.href = "http://127.0.0.1:57956/#" + draft;
+    const setup = document.createElement("a");
+    setup.className = "quiet";
+    setup.href = "/reep-wallet-helper-mac.zip";
+    setup.download = "";
+    setup.textContent = "Get Wallet Helper for Mac";
+    container.append(local, setup, copy, open, status);
 }

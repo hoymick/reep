@@ -1,0 +1,292 @@
+import { createServer } from "node:http";
+import { randomBytes } from "node:crypto";
+import { execFile } from "node:child_process";
+import { mkdir, open, readFile, rename, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+
+const exec = promisify(execFile);
+const host = "127.0.0.1";
+const port = 57956;
+const addressPattern = /^0x[0-9a-f]{40}$/i;
+const hashPattern = /^0x[0-9a-f]{64}$/i;
+const idPattern = /^[0-9a-f-]{36}$/i;
+const quantity = /^0x[0-9a-f]{1,64}$/i;
+const unit = 10n ** 18n;
+const validAddress = value => typeof value === "string" && addressPattern.test(value) && !/^0x0+$/i.test(value);
+const asHex = value => "0x" + value.toString(16);
+const format = value => {
+    const fraction = (value % unit).toString().padStart(18,"0").replace(/0+$/,"");
+    return (value / unit).toString() + (fraction ? "." + fraction : "");
+};
+
+function checkDraft(input) {
+    const { id, amount, recipient, from, expires } = input ?? {};
+    if (typeof id !== "string" || !idPattern.test(id) || !validAddress(recipient) ||
+        (from && !validAddress(from)) || typeof amount !== "string" ||
+        !/^\d{1,12}(?:\.\d{1,18})?$/.test(amount) ||
+        !Number.isSafeInteger(expires) || expires <= Date.now() || expires > Date.now() + 24 * 3600_000) {
+        throw Error("This REEP draft is invalid or expired. Open a fresh draft.");
+    }
+    const [whole, fraction = ""] = amount.split(".");
+    const wei = BigInt(whole) * unit + BigInt(fraction.padEnd(18,"0"));
+    if (wei <= 0n) throw Error("Enter a positive BNB amount.");
+    return {id, amount:format(wei), value:wei.toString(), recipient:recipient.toLowerCase(),
+        from:from ? from.toLowerCase() : "", expires};
+}
+
+async function baw(args) {
+    let stdout;
+    try {
+        ({stdout} = await exec("baw", [...args,"--json"], {shell:false, timeout:25_000, maxBuffer:256_000}));
+    } catch (error) {
+        if (error.code === "ENOENT") throw Error("Binance’s baw CLI is missing or unavailable. Complete the one-time Binance CLI setup.");
+        if (!error.killed && error.stdout) stdout = error.stdout;
+        else throw Error("Binance did not return a response.");
+    }
+    let result;
+    try {
+        result = JSON.parse(stdout, (key, value, context) =>
+            key === "amount" && typeof value === "number" && /^\d+$/.test(context?.source) ? context.source : value);
+    } catch { throw Error("Binance did not return readable payment details."); }
+    if (!result.success || !result.data) {
+        const error = result.error?.name;
+        if (error === "NOT_LOGGED_IN") throw Error("Pair this device with your Agentic Wallet using Binance’s official CLI sign-in.");
+        if (error === "DNS_RESOLVE_FAILED") throw Error("This device could not reach Binance. Check your connection and try again.");
+        throw Error("Binance rejected the request. Check your wallet session, Developer Mode and wallet limits.");
+    }
+    return result.data;
+}
+
+async function rpc(method, params) {
+    for (const url of ["https://bsc-dataseed.bnbchain.org","https://bsc-rpc.publicnode.com"]) {
+        try {
+            const response = await fetch(url,{
+                method:"POST", headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({jsonrpc:"2.0",id:1,method,params}), signal:AbortSignal.timeout(5500)
+            });
+            const data = await response.json();
+            if (response.ok && data && !data.error && Object.hasOwn(data,"result")) return data.result;
+        } catch {}
+    }
+    throw Error("BNB Smart Chain data is temporarily unavailable.");
+}
+
+const html = nonce => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REEP Wallet Helper</title><style nonce="${nonce}">
+:root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;background:#151515;color:#fff}body{margin:0}
+main{max-width:33rem;margin:8vh auto;padding:1.7rem;background:#232323;border:1px solid #54574d;border-radius:1rem}
+h1{font-size:1.55rem;margin:0}p{color:#cecec8}dt{font-weight:700}dd{margin:0 0 .75rem;overflow-wrap:anywhere}
+button{font:inherit;font-weight:750;background:#b8ff39;color:#111;border:0;border-radius:.5rem;padding:.65rem .9rem;cursor:pointer}
+a{color:#b8ff39}button:disabled{opacity:.55;cursor:wait}[hidden]{display:none!important}
+@media(max-width:600px){main{margin:1rem}}
+</style></head><body><main><h1>REEP Wallet Helper</h1>
+<p>Review a BNB transfer from your Binance Agentic Wallet on this device.</p>
+<dl id="details" hidden></dl><button id="send" hidden>Confirm and send BNB</button>
+<p id="status" role="status"></p><p><a id="receipt" hidden target="_blank" rel="noopener noreferrer">View receipt on BscScan</a></p>
+<p><a href="https://reep-axm.pages.dev/">Back to REEP</a> · <a href="https://web3.binance.com/en/dev-docs/products/agentic-wallet/install" target="_blank" rel="noopener noreferrer">Binance setup guide</a></p>
+</main><script nonce="${nonce}">
+const get = id => document.getElementById(id);
+const status = text => { get("status").textContent = text; };
+async function post(path, body) {
+ const response = await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-REEP-Local":"${nonce}"},body:JSON.stringify(body)});
+ const data = await response.json();
+ if (!response.ok) throw Error(data.error);
+ return data;
+}
+async function track(id) {
+ for (let attempt=0; attempt<12; attempt++) {
+  try {
+   const result = await post("/receipt",{id});
+   if (result.state==="confirmed") {status("Confirmed on BNB Smart Chain.");return;}
+   if (result.state==="reverted") {status("The transaction reverted on BNB Smart Chain.");return;}
+   if (result.state==="mismatch") {status("The receipt does not match this payment. Check wallet activity.");return;}
+  } catch {}
+  await new Promise(resolve=>setTimeout(resolve,4500));
+ }
+ status("Submitted. Open BscScan to check confirmation.");
+}
+function outcome(id, result) {
+ if (result.txHash) {
+  get("receipt").href="https://bscscan.com/tx/"+result.txHash;
+  get("receipt").hidden=false;
+  status("Submitted. Checking the on-chain receipt…");
+  void track(id);
+ } else if (result.state==="approval") {
+  status("Binance is waiting for your approval in the Binance app. Check wallet activity before sending again.");
+ } else {
+  status("The submission outcome is unknown. Check Binance wallet activity before attempting another payment.");
+ }
+}
+async function start() {
+ if (!location.hash) {status("Helper is running. Open a BNB payment draft in REEP and choose Review in Wallet Helper.");return;}
+ const draft=Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+ draft.expires=Number(draft.expires);
+ status("Checking the signed-in wallet and previewing this BNB transfer…");
+ try {
+  const data=await post("/preview",draft);
+  if (data.state) {outcome(draft.id,data);return;}
+  for (const [label,value] of [["Amount",data.amount+" BNB"],["From",data.from],["To",data.recipient],
+     ["Network","BNB Smart Chain"],["Estimated network fee",data.fee+" BNB"]]) {
+   const term=document.createElement("dt"), description=document.createElement("dd");
+   term.textContent=label;description.textContent=value;get("details").append(term,description);
+  }
+  get("details").hidden=false;
+  status(data.requiresApproval ? "Binance will ask you to approve this transfer in its app." : "Confirming can send this transfer immediately.");
+  const send=get("send");
+  send.hidden=false;
+  send.addEventListener("click",async event=>{
+   if (!event.isTrusted) return;
+   send.disabled=true;
+   status("Submitting your reviewed payment…");
+   try {outcome(draft.id,await post("/send",{id:draft.id,approval:data.approval}));}
+   catch(error) {status(error.message);}
+  },{once:true});
+ } catch(error) {status(error.message||"The payment could not be previewed.");}
+}
+void start();
+</script></body></html>`;
+
+export function createHelper({ run = baw, read = rpc, ledger = join(homedir(),".reep-wallet-helper") } = {}) {
+    const sessions = new Map();
+    const drafts = new Map();
+    const server = createServer(async (request,response) => {
+        const origin = "http://" + host + ":" + server.address().port;
+        const reply = (status,value,type="application/json") => {
+            response.writeHead(status,{"Content-Type":type,"Cache-Control":"no-store",
+                "X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"});
+            response.end(type === "application/json" ? JSON.stringify(value) : value);
+        };
+        if (request.headers.host !== origin.slice(7)) return reply(403,{error:"Open the local REEP Wallet Helper."});
+        if (request.method === "GET" && request.url === "/") {
+            const nonce = randomBytes(24).toString("base64url");
+            for (const [key, expiry] of sessions) if (expiry <= Date.now()) sessions.delete(key);
+            if (sessions.size >= 256) sessions.delete(sessions.keys().next().value);
+            sessions.set(nonce,Date.now()+30*60_000);
+            response.setHeader("Content-Security-Policy","default-src 'none'; script-src 'nonce-"+nonce+
+                "'; style-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+            return reply(200,html(nonce),"text/html; charset=utf-8");
+        }
+        if (request.method !== "POST" || !["/preview","/send","/receipt"].includes(request.url)) return reply(404,{error:"Unknown helper action."});
+        if (request.headers.origin !== origin || request.headers["sec-fetch-site"] && request.headers["sec-fetch-site"] !== "same-origin" ||
+            (sessions.get(request.headers["x-reep-local"]) ?? 0) <= Date.now() ||
+            request.headers["content-type"] !== "application/json") return reply(403,{error:"Use the local review tab to approve a payment."});
+        try {
+            let body = "";
+            for await (const part of request) {
+                body += part;
+                if (body.length > 2500) return reply(413,{error:"Payment draft is too large."});
+            }
+            const input = JSON.parse(body);
+            const id = input?.id;
+            if (typeof id !== "string" || !idPattern.test(id)) throw Error("Invalid payment draft.");
+            const file = join(ledger,id+".json");
+            const record = await readFile(file,"utf8").then(JSON.parse).catch(error => {
+                if (error.code === "ENOENT") return null;
+                throw Error("Could not check this draft’s prior submission. Check Binance wallet activity.");
+            });
+            if (request.url === "/preview") {
+                const draft = checkDraft(input);
+                if (record) return reply(200,record);
+                for (const [key, entry] of drafts) if (entry.expires <= Date.now()) drafts.delete(key);
+                const wallet = await run(["wallet","address"]);
+                const from = wallet.addresses?.find(row => String(row.binanceChainId) === "56")?.address?.toLowerCase();
+                if (!validAddress(from)) throw Error("The signed-in Binance wallet has no BNB Smart Chain address.");
+                if (draft.from && draft.from !== from) throw Error("The signed-in wallet differs from the wallet selected in REEP.");
+                if (from === draft.recipient) throw Error("Choose a recipient different from your sending wallet.");
+                const tx = {from,to:draft.recipient,value:asHex(BigInt(draft.value)),data:"0x"};
+                const [preview, gas, gasPrice] = await Promise.all([
+                    run(["contract-call","preview","--binanceChainId","56","--from",from,"--to",draft.recipient,
+                        "--value",draft.value,"--inputData","0x"]),
+                    read("eth_estimateGas",[tx]), read("eth_gasPrice",[])
+                ]);
+                const parsed = preview.parsedTx;
+                const amount = parsed?.amount;
+                const exact = typeof amount === "string" ? /^\d+$/.test(amount) : Number.isSafeInteger(amount);
+                if (parsed?.transactionType !== "Send" || parsed.recipient?.toLowerCase() !== draft.recipient ||
+                    !exact || BigInt(amount) !== BigInt(draft.value) ||
+                    preview.simulationResult?.simulationCode !== "000000000" || preview.simulationResult.simulationErrorDetail ||
+                    preview.simulationResult.authorityChanges?.length || preview.simulationResult.allowanceChanges?.length ||
+                    preview.risks?.riskDetails?.length || preview.risks?.riskBehaviors?.length ||
+                    Object.keys(preview.risks?.addresses ?? {}).length ||
+                    !/^[a-z0-9-]{10,80}$/i.test(preview.requestId ?? "") ||
+                    typeof preview.requireConfirmation !== "boolean" ||
+                    !Number.isSafeInteger(Number(preview.expiresAt)) || Number(preview.expiresAt) <= Date.now()) {
+                    throw Error("Binance’s preview did not match the reviewed BNB transfer or returned a risk. Nothing was submitted.");
+                }
+                if (!quantity.test(gas ?? "") || !quantity.test(gasPrice ?? "")) throw Error("A network fee estimate is unavailable.");
+                const approval = randomBytes(24).toString("base64url");
+                if (!drafts.has(id) && drafts.size >= 64) drafts.delete(drafts.keys().next().value);
+                drafts.set(id,{approval,session:request.headers["x-reep-local"],tx,requestId:preview.requestId,
+                    expires:Math.min(draft.expires,Number(preview.expiresAt))});
+                return reply(200,{approval,from,recipient:draft.recipient,amount:draft.amount,
+                    fee:format(BigInt(gas)*BigInt(gasPrice)),requiresApproval:preview.requireConfirmation});
+            }
+            if (request.url === "/send") {
+                if (record) return reply(200,record);
+                const draft = drafts.get(id);
+                if (!draft || draft.approval !== input.approval || draft.session !== request.headers["x-reep-local"] ||
+                    draft.expires <= Date.now()) throw Error("This preview expired or changed. Reopen the payment draft in REEP.");
+                drafts.delete(id);
+                await mkdir(ledger,{recursive:true,mode:0o700});
+                let reservation;
+                try { reservation = await open(file,"wx",0o600); }
+                catch(error) { if (error.code === "EEXIST") return reply(200,{state:"unknown"}); throw error; }
+                try { await reservation.writeFile(JSON.stringify({state:"unknown"})); }
+                finally { await reservation.close(); }
+                let outcome = {state:"unknown"};
+                try {
+                    const result = await run(["contract-call","execute","--requestId",draft.requestId]);
+                    if (hashPattern.test(result.txHash ?? "") && result.status === "BROADCASTED") {
+                        outcome = {state:"submitted",txHash:result.txHash,tx:draft.tx};
+                    } else if (result.status === "PENDING_CONFIRMATION") outcome = {state:"approval"};
+                    await writeFile(file+".new",JSON.stringify(outcome),{mode:0o600});
+                    await rename(file+".new",file);
+                } catch {
+                    // Keep the reservation after any ambiguous execution result.
+                }
+                return reply(200,outcome);
+            }
+            if (!record?.tx || !hashPattern.test(record.txHash ?? "")) throw Error("This draft has no transaction hash yet.");
+            const [receipt, tx] = await Promise.all([
+                read("eth_getTransactionReceipt",[record.txHash]), read("eth_getTransactionByHash",[record.txHash])
+            ]);
+            if (!receipt?.blockNumber || !tx) return reply(200,{state:"pending"});
+            const matches = tx.hash?.toLowerCase() === record.txHash.toLowerCase() &&
+                receipt.transactionHash?.toLowerCase() === record.txHash.toLowerCase() &&
+                tx.from?.toLowerCase() === record.tx.from && tx.to?.toLowerCase() === record.tx.to &&
+                tx.input === "0x" && quantity.test(tx.value ?? "") && BigInt(tx.value) === BigInt(record.tx.value);
+            return reply(200,{state:!matches ? "mismatch" : receipt.status === "0x1" ? "confirmed" :
+                receipt.status === "0x0" ? "reverted" : "pending"});
+        } catch (error) {
+            return reply(400,{error:error instanceof SyntaxError ? "Invalid local payment request." : error.message});
+        }
+    });
+    return server;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+    if (Number(process.versions.node.split(".")[0]) < 22) {
+        console.error("REEP Wallet Helper requires Node.js 22 or later.");
+        process.exit(1);
+    }
+    const address = "http://"+host+":"+port+"/";
+    const show = () => {
+        if (process.platform === "darwin" && process.argv.includes("--open")) execFile("/usr/bin/open",[address],()=>{});
+    };
+    const server = createHelper();
+    server.on("error", error => {
+        if (error.code === "EADDRINUSE") {
+            console.error("REEP Wallet Helper is already running or its port is in use.");
+            show();
+        } else console.error("The REEP Wallet Helper could not start.");
+        process.exitCode = 1;
+    });
+    server.listen(port,host,() => {
+        console.log("REEP Wallet Helper is running at "+address);
+        show();
+    });
+}

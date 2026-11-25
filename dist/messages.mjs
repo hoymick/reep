@@ -1,4 +1,4 @@
-import { addAIProPayment } from "./ai-pro.mjs";
+import { addAIProPayment } from "./ai-pro.mjs?v=wallet-helper-1";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 
@@ -370,9 +370,9 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             return card;
         }
         const details = element("details", {}, element("summary", { textContent: "View payment details" }),
-            element("p", { textContent: "Paste the payment instruction into Binance AI Pro. Review the amount, recipient and fee there before confirming. The recipient must be saved in your Binance Wallet Address Book." }));
+            element("p", { textContent: "Open the Wallet Helper to review and send from this device. If you use Binance AI Pro instead, save the recipient in your Binance Wallet Address Book." }));
         const actions = element("div", { className: "msg-actions" });
-        addAIProPayment(actions, {amount:request.amount, recipient:peer.wallet, expires:request.expires});
+        addAIProPayment(actions, {amount:request.amount, recipient:peer.wallet, expires:request.expires, from:profile?.wallet});
         for (const [label, value] of [["amount", request.amount], ["address", peer.wallet]]) {
             const control = button("Copy " + label);
             control.addEventListener("click", () => run(control, async () => {

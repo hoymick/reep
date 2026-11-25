@@ -1,8 +1,8 @@
-import { addAIProPayment } from "./ai-pro.mjs";
+import { addAIProPayment } from "./ai-pro.mjs?v=wallet-helper-1";
 import { mountMemecoins } from "./memecoins.mjs";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs";
-import { mountMessages } from "./messages.mjs";
+import { mountMessages } from "./messages.mjs?v=wallet-helper-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
 import { mountSend } from "./send.mjs";
@@ -13,7 +13,7 @@ import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
 import { MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
-import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=payment-drafts-2";
+import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=wallet-helper-1";
 
 const byId = id => document.getElementById(id);
 const chat = byId("chat");
@@ -61,9 +61,9 @@ function openSendDraft(kind, amount, recipient, token = "") {
 
 function showAIProDraft(reply, draft) {
     const actions = element("span", "", "chat-choices");
-    addAIProPayment(actions, draft);
+    addAIProPayment(actions, { ...draft, from:agenticAddress() });
     reply.append(actions);
-    const help = element("small", "Paste into Binance AI Pro and confirm there. The recipient must be saved in your Binance Wallet Address Book.");
+    const help = element("small", "Open the Wallet Helper to review and send on this device. For the AI Pro option, the recipient must be in your Binance Wallet Address Book.");
     reply.append(help);
     chat.scrollTop = chat.scrollHeight;
 }
