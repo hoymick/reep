@@ -439,11 +439,9 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .watch-row h3 { margin: 0; }
 .watch-row a { text-decoration: underline; }
 .watch-row p { margin-block: .35rem; }
-.market-pools { width: 100%; }
-#market-chart { width: 100%; height: auto; border: 1px solid var(--rule); border-radius: .65rem; }
 #research-results { margin: 0; max-width: 100%; padding-inline-start: 1.2rem; overflow-wrap: anywhere; }
 #deploy-account, #deploy-contract-address { overflow-wrap: anywhere; }
-#deploy-confirmed a, #markets a { text-decoration: underline; }
+#deploy-confirmed a { text-decoration: underline; }
 #send .chain-result { margin-top: 0; }
 #send-receipt { margin-top: 1rem !important; }
 #send-explorer { text-decoration: underline; }

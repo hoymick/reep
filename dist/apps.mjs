@@ -1,5 +1,4 @@
 const apps = [
-    {id:"markets",name:"BNB Markets",category:"Research",description:"Read BNB Chain pool prices, liquidity and hourly charts.",href:"#markets"},
     {id:"swap",name:"PancakeSwap V2",category:"Trading",description:"Get a direct-pool quote and review a BNB-to-token swap in REEP.",href:"#swap"},
     {id:"watchlist",name:"Watchlist",category:"Research",description:"Track public wallets and token contracts on this device.",href:"#watchlist"},
     {id:"staking",name:"BNB Staking",category:"Staking",description:"Review a native BNB delegation to a validator in REEP.",href:"#stake"},

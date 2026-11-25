@@ -83,9 +83,8 @@ export function mountResearch() {
     const status = byId("research-status");
     const results = byId("research-results");
     const explorer = byId("research-explorer");
-    const markets = byId("research-markets");
+    const chartLink = byId("research-chart-link");
     let revision = 0;
-    let selected;
 
     function group(title, rows) {
         const section = document.createElement("section");
@@ -106,17 +105,16 @@ export function mountResearch() {
 
     async function check() {
         const current = ++revision;
-        selected = undefined;
-        explorer.hidden = markets.hidden = true;
+        explorer.hidden = chartLink.hidden = true;
         results.replaceChildren();
         status.textContent = "Checking BNB Smart Chain and token data providers…";
         try {
             const read = await researchContract(field.value);
             if (current !== revision) return;
             const { address, code, owner, implementation, dossier } = read;
-            selected = address;
+            chartLink.href = "#memecoin-" + address;
             explorer.href = "https://bscscan.com/token/" + address;
-            explorer.hidden = markets.hidden = false;
+            explorer.hidden = chartLink.hidden = false;
             group("BNB Smart Chain", [
                 ["Contract", address], ["Deployed bytecode", code == null ? "Unavailable" : code ? "Found" : "None found"],
                 ["Standard owner()", owner ?? "Unavailable"],
@@ -142,14 +140,8 @@ export function mountResearch() {
     form.addEventListener("submit", event => { event.preventDefault(); void check(); });
     field.addEventListener("input", () => {
         revision++;
-        selected = undefined;
-        explorer.hidden = markets.hidden = true;
+        explorer.hidden = chartLink.hidden = true;
         results.replaceChildren();
         status.textContent = "";
-    });
-    markets.addEventListener("click", () => {
-        if (!selected) return;
-        byId("market-address").value = selected;
-        byId("market-search").requestSubmit();
     });
 }

@@ -1,4 +1,10 @@
-import { marketRead, poolIdentifier } from "./markets.mjs";
+const marketOrigin = "https://api.geckoterminal.com/api/v2/networks/bsc/";
+const poolIdentifier = /^0x(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
+async function marketRead(path, signal = AbortSignal.timeout(9000)) {
+    const response = await fetch(marketOrigin + path, {signal});
+    if (!response.ok) throw Object.assign(Error("GeckoTerminal data is temporarily unavailable."), { status: response.status });
+    return (await response.json()).data;
+}
 
 export const intervals = {
     "1m": ["minute", 1, 60],

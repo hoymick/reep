@@ -23,7 +23,6 @@
         <a href="#apps" data-screen="apps">REEP Apps</a>
         <a href="#assistant" data-screen="assistant">Ask REEP</a>
         <a href="#research" data-screen="research">Research</a>
-        <a href="#markets" data-screen="markets">Markets</a>
         <a href="#memecoins" data-screen="memecoins">Memecoins</a>
         <a href="#defi" data-screen="defi">DeFi</a>
         <a href="#wallet" data-screen="wallet">Wallet</a>
@@ -78,30 +77,6 @@
       </div>
       <div id="app-catalog" class="resource-grid"></div>
       <p id="app-status" class="chain-status" role="status"></p>
-    </section>
-    <section id="markets" data-view hidden>
-      <div class="section-heading"><h1>Markets</h1><p>Explore BNB Chain pools and look up markets by token contract address.</p></div>
-      <div class="resource-grid">
-        <div class="panel resource">
-          <h2>BNB Chain pools</h2>
-          <a class="secondary" href="#memecoins">Explore BNB memecoins</a>
-          <button type="button" class="secondary" id="market-trending">Load trending pools</button>
-          <form id="market-search" class="chain-fields">
-            <label for="market-address">Token contract address</label>
-            <input id="market-address" class="numeric" placeholder="0x…" maxlength="42" required>
-            <button class="primary">Find pools</button>
-          </form>
-          <p id="market-status" role="status"></p>
-          <div id="market-pools" class="market-pools"></div>
-          <p><a href="https://www.geckoterminal.com/bsc" target="_blank" rel="noopener noreferrer">Market data by GeckoTerminal</a></p>
-        </div>
-        <div class="panel resource">
-          <h2 id="market-chart-title">Pool chart</h2>
-          <p id="market-chart-status" role="status">Choose a pool to view its price history.</p>
-          <canvas id="market-chart" width="640" height="260" hidden aria-label="USD price chart"></canvas>
-          <a id="market-explorer" class="secondary" target="_blank" rel="noopener noreferrer" hidden></a>
-        </div>
-      </div>
     </section>
     <section id="memecoins" data-view hidden>
       <div class="meme-heading">
@@ -186,7 +161,7 @@
         <p id="research-status" role="status"></p>
         <div id="research-results" class="resource-grid"></div>
         <a id="research-explorer" class="secondary" target="_blank" rel="noopener noreferrer" hidden>Inspect on BscScan</a>
-        <a id="research-markets" href="#markets" class="secondary" hidden>View markets and charts</a>
+        <a id="research-chart-link" href="#memecoins" class="secondary" hidden>Open token chart</a>
       </form>
     </section>
     <section id="defi" data-view hidden>

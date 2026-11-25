@@ -9,7 +9,6 @@ import { mountBridge } from "./bridge.mjs";
 import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
-import { mountMarketTools } from "./markets.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
 import { MAINNET, formatBNB, rpc } from "./chain.mjs";
@@ -142,10 +141,13 @@ async function answerAction({kind, args}) {
         });
         return;
     }
+    if (kind === "chart") {
+        actionLink(message("Open the token’s chart in Memecoins."), "Open token chart", "#memecoin-" + first.toLowerCase());
+        return;
+    }
     const actions = {
         research:["Open token research","#research","contract-address","research-checks"],
-        chart:["Open token pools","#markets","market-address","market-search"],
-        markets:["Open markets","#markets"],
+        markets:["Open BNB memecoin movers","#memecoins"],
         memecoins:["Open BNB memecoins","#memecoins"],
         apps:["Open REEP Apps","#apps"],
         wallet:["Open wallet","#wallet"]
@@ -154,8 +156,7 @@ async function answerAction({kind, args}) {
     actionLink(message(label + " to continue."), label, hash, () => {
         if (!field) return;
         byId(field).value = first;
-        if (kind === "chart") byId(control).requestSubmit();
-        else byId(control).click();
+        byId(control).click();
     });
 }
 
@@ -237,7 +238,7 @@ function showChatMenu(more = false, greeting = "What would you like to do?") {
     const options = more
         ? [["Stake BNB", () => startGuide("stake")],
             ["Research a token", () => startGuide("research")],
-            ["Markets", () => void answerAction({kind:"markets",args:[]})],
+            ["Memecoins", () => void answerAction({kind:"memecoins",args:[]})],
             ["Agentic Wallet", () => void answerAction({kind:"wallet",args:[]})],
             ["Back", () => showChatMenu()]]
         : [["Request BNB", () => startGuide("request")],
@@ -660,13 +661,16 @@ const screens = {
     walkthrough: "Payment guide",
     onchain: "On-chain payments",
     watchlist: "Watchlist",
-    markets: "Markets",
     messages: "Messages",
     deploy: "Deploy REEP",
     send: "Send or swap"
 };
 function showScreen() {
-    const route = location.hash.slice(1);
+    let route = location.hash.slice(1);
+    if (route === "markets") {
+        route = "memecoins";
+        history.replaceState(history.state, "", "#memecoins");
+    }
     const activeScreen = ["swap","stake","bridge"].includes(route) ? "send" : route.startsWith("request-") ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
     for (const link of document.querySelectorAll("[data-screen]")) {
@@ -716,7 +720,6 @@ mountOnchain();
 mountWatchlist();
 
 mountDeployment();
-mountMarketTools();
 mountResearch();
 mountSend();
 mountDefi({ wallet: () => connectedAccount, draft: openSendDraft });

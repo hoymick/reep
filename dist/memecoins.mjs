@@ -57,6 +57,7 @@ export function mountMemecoins(draft) {
     let layout = "table";
     let detailCoin;
     let detailPool;
+    const chartCache = new Map();
     let controller;
     let candles = [];
     let interval = "1m";
@@ -111,18 +112,13 @@ export function mountMemecoins(draft) {
             document.getElementById("contract-address").value = address;
             document.getElementById("research-form").requestSubmit();
         });
-        const markets = link("Markets & charts", "#markets");
-        markets.addEventListener("click", () => {
-            document.getElementById("market-address").value = address;
-            document.getElementById("market-search").requestSubmit();
-        });
         const watch = link("Watch token", "#watchlist");
         watch.addEventListener("click", () => {
             document.getElementById("watch-kind").value = "token";
             document.getElementById("watch-address").value = address;
             document.getElementById("watch-kind").dispatchEvent(new Event("change"));
         });
-        row.append(research, markets, watch);
+        row.append(research, watch);
         if (graduated || !launchpad) {
             for (const [kind, title] of [["swap", "Buy preview"], ["sell", "Sell preview"]]) {
                 const preview = link(title, "#send");
@@ -253,6 +249,23 @@ export function mountMemecoins(draft) {
         plotCandles(chart, candles, value => usd.format(value), index);
     }
 
+    function presentChart(pool, series, updated, cached = false) {
+        candles = series;
+        fetchedAt = updated;
+        chartStatus.textContent = (pool.name || "DEX pool") + " · GeckoTerminal · " +
+            (cached ? "Fetched " : "Refreshed ") + chartTime.format(fetchedAt) + " · Updates every minute";
+        el("head-price").textContent = usd.format(candles.at(-1)[4]);
+        chart.hidden = false;
+        showCandle(hovered >= 0 && hovered < candles.length ? hovered : undefined);
+    }
+
+    function setPool(pool) {
+        detailPool = pool;
+        el("pool-link").href = "https://www.geckoterminal.com/bsc/pools/" + pool.attributes.address;
+        el("pool-link").hidden = false;
+        if (!fetchedAt) showStats();
+    }
+
     async function showChart(selected, refreshing = false) {
         clearTimeout(chartTimer);
         if (!detailCoin || !dialog.open || (refreshing && document.hidden)) return;
@@ -262,40 +275,53 @@ export function mountMemecoins(draft) {
         const signal = controller.signal;
         const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(14000)]);
         select("interval", "interval", selected);
-        if (!refreshing) {
-            fetchedAt = undefined;
-            hovered = -1;
-            candles = [];
-            chart.hidden = true;
-            el("candle").textContent = "";
-            chartStatus.textContent = "Loading price history…";
-        }
+        const {address, stage} = detailCoin;
+        const key = address + ":" + selected;
+        let nextRefresh = refreshEveryMs;
         try {
-            const result = detailPool ?? await findTokenPool(detailCoin.address, requestSignal);
+            if (!refreshing) {
+                fetchedAt = undefined;
+                hovered = -1;
+                candles = [];
+                chart.hidden = true;
+                el("candle").textContent = "";
+                chartStatus.textContent = "Loading price history…";
+                const cached = chartCache.get(key);
+                const age = cached && Date.now() - cached.updated;
+                if (cached && age < refreshEveryMs) {
+                    setPool(cached.pool);
+                    presentChart(cached.pool.attributes, cached.series, cached.updated, true);
+                    nextRefresh = Math.max(1000, refreshEveryMs - age);
+                    return;
+                }
+            }
+
+            // Four.meme uses the token address for its bonding-curve pool on GeckoTerminal.
+            // The pool lookup still determines whether this chart belongs to the selected pool.
+            const preloaded = !detailPool && stage === "curve"
+                ? loadCandles(address, address, selected, requestSignal).catch(() => null)
+                : null;
+            const result = detailPool ?? await findTokenPool(address, requestSignal);
             if (signal.aborted) return;
-            detailPool = result;
-            if (!detailPool) {
-                chartStatus.textContent = "No indexed DEX pool yet. Use Four.meme for bonding-curve activity.";
+            if (!result) {
+                chartStatus.textContent = "No indexed pool yet. Check Four.meme for bonding-curve activity.";
                 return;
             }
-            const pool = detailPool.attributes;
-            if (!refreshing || !fetchedAt) showStats();
-            el("pool-link").href = "https://www.geckoterminal.com/bsc/pools/" + pool.address;
-            el("pool-link").hidden = false;
-            const series = await loadCandles(pool.address, detailCoin.address, selected, requestSignal);
+            setPool(result);
+            const pool = result.attributes;
+            const series = (preloaded && pool.address.toLowerCase() === address ? await preloaded : null)
+                ?? await loadCandles(pool.address, address, selected, requestSignal);
             if (signal.aborted) return;
             if (!series.length) {
                 if (candles.length) throw Error("Empty refresh");
                 chartStatus.textContent = "No candles for this interval yet. Try a different interval.";
                 return;
             }
-            candles = series;
-            fetchedAt = new Date();
-            chartStatus.textContent = (pool.name || "DEX pool") + " · GeckoTerminal · Refreshed " +
-                chartTime.format(fetchedAt) + " · Updates every minute";
-            el("head-price").textContent = usd.format(candles.at(-1)[4]);
-            chart.hidden = false;
-            showCandle(hovered >= 0 && hovered < candles.length ? hovered : undefined);
+            const updated = new Date();
+            chartCache.delete(key);
+            chartCache.set(key, {pool: result, series, updated});
+            if (chartCache.size > 48) chartCache.delete(chartCache.keys().next().value);
+            presentChart(pool, series, updated);
         } catch (error) {
             if (signal.aborted) return;
             chartStatus.textContent = fetchedAt
@@ -305,7 +331,7 @@ export function mountMemecoins(draft) {
                     : "Price history is temporarily unavailable. Retrying in one minute.";
         } finally {
             if (!signal.aborted && dialog.open && !document.hidden) {
-                chartTimer = setTimeout(() => void showChart(interval, true), refreshEveryMs);
+                chartTimer = setTimeout(() => void showChart(interval, true), nextRefresh);
             }
         }
     }
