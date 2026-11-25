@@ -1,4 +1,4 @@
-import { addWalletHelperPayment } from "./ai-pro.mjs?v=wallet-helper-2";
+import { addWalletHelperPayment } from "./wallet-helper.mjs";
 import { findTokenPool } from "./meme-chart.mjs";
 import { resolvePaymentAddress } from "./flow.mjs";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
@@ -491,7 +491,7 @@ export function mountSend() {
             const saved = review.helperDraft;
             review.helperDraft = addWalletHelperPayment(helper, {
                 amount:formatUnits(BigInt(tx.value),18), recipient:tx.to, from:tx.from,
-                id:saved?.id, expires:saved?.expires
+                id:saved?.id, expires:saved?.expires, sameTab:true
             });
             if (!saved) save(null, true);
         }

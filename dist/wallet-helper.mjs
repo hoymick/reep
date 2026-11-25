@@ -1,0 +1,23 @@
+import { ADDRESS, formatBNB, toWei } from "./chain.mjs";
+
+export function addWalletHelperPayment(container, {amount, recipient, expires, from, id, sameTab = false}) {
+    if (!ADDRESS.test(recipient) || /^0x0+$/i.test(recipient)) throw Error("Enter a valid BNB wallet address.");
+    const draft = {
+        id:id ?? crypto.randomUUID(), amount:formatBNB(toWei(amount)), recipient:recipient.toLowerCase(),
+        expires:expires ?? Date.now()+15*60_000
+    };
+    if (ADDRESS.test(from ?? "")) draft.from = from.toLowerCase();
+    const local = document.createElement("a");
+    local.className = "primary";
+    if (!sameTab) local.target = "_blank";
+    local.rel = "noopener noreferrer";
+    local.textContent = sameTab ? "Review in Wallet Helper" : "Review in Wallet Helper ↗";
+    local.href = "http://127.0.0.1:57956/#" + new URLSearchParams(draft);
+    const setup = document.createElement("a");
+    setup.className = "quiet";
+    setup.href = "/reep-wallet-helper-mac.zip";
+    setup.download = "";
+    setup.textContent = "Get Wallet Helper for Mac";
+    container.append(local, setup);
+    return draft;
+}

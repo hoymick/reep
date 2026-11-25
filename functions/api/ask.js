@@ -42,7 +42,7 @@ export async function onRequestPost({request, env}) {
     if (!prompt || prompt.length > 250) return reply(400,{error:"Enter a question shorter than 251 characters."});
     const action = parseAction(prompt);
     if (["native","named-send"].includes(action?.kind)) {
-        return reply(200,{answer:"This is a payment draft. Reload REEP and enter the command again to see the payment review and Binance AI Pro buttons."});
+        return reply(200,{answer:"This is a payment draft. Reload REEP and enter the command again to see the payment review and Wallet Helper button."});
     }
     const prior = Array.isArray(payload.history) ? payload.history.slice(-6).filter(row =>
         (row?.role === "user" || row?.role === "assistant") && typeof row.content === "string" && row.content.length <= 850) : [];

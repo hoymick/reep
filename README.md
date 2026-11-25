@@ -118,7 +118,7 @@ Create request and Pay each open one transaction approval when the connected bro
 
 ## REEP Wallet Helper for macOS
 
-After a one-time setup, the helper lets an existing Binance Agentic Wallet send native BNB from a REEP draft without typing Terminal commands per payment. It runs on the payer’s Mac. REEP’s hosted site never receives the wallet session. The helper opens a local review tab, where the payer sees their signed-in address, the recipient, exact BNB amount and estimated gas before confirming.
+After a one-time setup, the helper lets an existing Binance Agentic Wallet send native BNB from a REEP draft without typing Terminal commands per payment. It runs on the payer’s Mac. REEP’s hosted site never receives the wallet session. From Send, the helper opens a local review in the same browser tab, where the payer sees their signed-in address, the recipient, exact BNB amount and estimated gas before confirming.
 
 1. Install Node.js 22 or newer and set up `baw` with the [official Binance CLI guide](https://web3.binance.com/en/dev-docs/products/agentic-wallet/install). Complete Binance pairing and enable Developer Mode using Binance’s own flow. A Mac already paired via CLI can reuse that session.
 2. In a REEP payment draft, download **Wallet Helper for Mac**, unzip it and open **REEP Wallet Helper.app**. This package is unsigned. Only run it if you trust the REEP source. Developers can run the same helper with `node dist/reep-wallet-helper.mjs`.
@@ -126,13 +126,9 @@ After a one-time setup, the helper lets an existing Binance Agentic Wallet send 
 
 The helper accepts native BNB sends only on BNB Smart Chain. Its local submission record prevents replaying the same draft. If the outcome is unknown or waiting for Binance, check the wallet activity before starting another payment. The local review cannot mark a REEP contract request paid using a direct BNB transfer.
 
-## Binance AI Pro payment handoff
-
-In Ask REEP or the mini chat, enter a request such as `send 0.001 BNB to hoymick.ai` or use a full wallet address. REEP resolves the name on BNB Smart Chain and shows the exact amount and address. Copy the instruction and paste it into [Binance AI Pro](https://ai.binance.com/) to review it with your existing Agentic Wallet. AI Pro access and a saved recipient in the Binance Wallet Address Book are required. Confirmation happens in Binance.
-
 ## Private messages
 
-You can request BNB in an accepted chat. Enter an amount and send the request. REEP delivers an encrypted request card and an in-app alert while the payer is signed in and REEP is visible. The payer can copy a ready-to-paste payment instruction and open [Binance AI Pro](https://ai.binance.com/) to review and confirm a direct BNB Smart Chain transfer from their existing Agentic Wallet. This requires AI Pro access and the recipient’s address in the Binance Wallet Address Book. The amount and recipient can also be copied separately. This inbox request expires after 24 hours and has no on-chain request ID. Direct transfers can be checked in the sending wallet or on BscScan.
+You can request BNB in an accepted chat. Enter an amount and send the request. REEP delivers an encrypted request card and an in-app alert while the payer is signed in and REEP is visible. The payer can open the Wallet Helper to review and confirm a direct BNB Smart Chain transfer from their existing Agentic Wallet. The amount and recipient can also be copied separately. This inbox request expires after 24 hours and has no on-chain request ID. Direct transfers can be checked in the sending wallet or on BscScan.
 
 Open **Messages** and verify wallet ownership with a REEP-only EIP-712 sign-in signature. Binance Agentic Wallet users can use the official Binance CLI sign-message flow. After both people set up inboxes, send a friend request by wallet address or by an opted-in `.ai` Agent ID verified against the BNB Smart Chain registry. The recipient must accept before either can message. Opening a conversation clears its read badge. Notifications appear inside REEP while the page is open and visible.
 
