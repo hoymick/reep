@@ -369,8 +369,21 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             return card;
         }
         const details = element("details", {}, element("summary", { textContent: "View payment details" }),
-            element("p", { textContent: "Open Binance → Wallet → Agentic Wallet → Send. Use BNB Smart Chain and the amount and address below." }));
+            element("p", { textContent: "Paste the payment instruction into Binance AI Pro. Review the amount, recipient and fee there before confirming. The recipient must be saved in your Binance Wallet Address Book." }));
+        const prompt = "Prepare a transfer of " + request.amount + " BNB from my Binance Agentic Wallet on BNB Smart Chain (chain ID 56) to " +
+            peer.wallet + ". Show me the exact amount, recipient, network and estimated fee. Wait for my explicit confirmation before sending.";
         const actions = element("div", { className: "msg-actions" });
+        const copyPrompt = button("Copy AI Pro payment instruction", "primary");
+        const openAIPro = element("a", {
+            href: "https://ai.binance.com/", textContent: "Open Binance AI Pro ↗",
+            target: "_blank", rel: "noopener noreferrer", className: "quiet"
+        });
+        copyPrompt.addEventListener("click", () => run(copyPrompt, async () => {
+            if (Date.now() >= request.expires) throw Error("This request has expired.");
+            await navigator.clipboard.writeText(prompt);
+            message("Payment instruction copied. Open Binance AI Pro and paste it into the chat.");
+        }));
+        actions.append(copyPrompt, openAIPro);
         for (const [label, value] of [["amount", request.amount], ["address", peer.wallet]]) {
             const control = button("Copy " + label);
             control.addEventListener("click", () => run(control, async () => {

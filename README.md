@@ -118,7 +118,7 @@ Create request and Pay each open one transaction approval when the connected bro
 
 ## Private messages
 
-You can request BNB in an accepted chat. Enter an amount and send the request. REEP delivers an encrypted request card and an in-app alert while the payer is signed in and REEP is visible. The payer copies the amount and recipient address and approves a direct BNB Smart Chain transfer in their Binance Agentic Wallet. This inbox request expires after 24 hours and has no on-chain request ID. Direct transfers can be checked in the sending wallet or on BscScan.
+You can request BNB in an accepted chat. Enter an amount and send the request. REEP delivers an encrypted request card and an in-app alert while the payer is signed in and REEP is visible. The payer can copy a ready-to-paste payment instruction and open [Binance AI Pro](https://ai.binance.com/) to review and confirm a direct BNB Smart Chain transfer from their existing Agentic Wallet. This requires AI Pro access and the recipient’s address in the Binance Wallet Address Book. The amount and recipient can also be copied separately. This inbox request expires after 24 hours and has no on-chain request ID. Direct transfers can be checked in the sending wallet or on BscScan.
 
 Open **Messages** and verify wallet ownership with a REEP-only EIP-712 sign-in signature. Binance Agentic Wallet users can use the official Binance CLI sign-message flow. After both people set up inboxes, send a friend request by wallet address or by an opted-in `.ai` Agent ID verified against the BNB Smart Chain registry. The recipient must accept before either can message. Opening a conversation clears its read badge. Notifications appear inside REEP while the page is open and visible.
 
