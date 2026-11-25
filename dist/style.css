@@ -142,13 +142,13 @@ main:focus { outline: none; }
 .walkthrough-link:hover, .walkthrough-link[aria-current="page"] { text-decoration: underline; text-underline-offset: .28rem; }
 
 .overview-intro {
-  padding: clamp(.5rem, 2vw, 1.6rem) 0 clamp(1.25rem, 3vw, 2.25rem);
+  padding: .6rem 0 clamp(1rem, 2vw, 1.6rem);
 }
 .overview-intro h1 {
-  font: 760 clamp(2.05rem, 5.4vw, 4.45rem)/1.06 var(--heading);
+  font: 760 clamp(1.6rem, 3.4vw, 2.65rem)/1.12 var(--heading);
   letter-spacing: -.045em;
 }
-.overview-intro p { max-width: 42rem; margin-top: .75rem; font-size: clamp(1rem, 1.5vw, 1.18rem); }
+.overview-intro p { max-width: 42rem; margin-top: .5rem; font-size: 1rem; }
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
