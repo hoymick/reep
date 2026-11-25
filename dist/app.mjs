@@ -1,11 +1,11 @@
-import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=wallet-holdings-1";
+import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=inbox-helper-1";
 import { mountMemecoins } from "./memecoins.mjs";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs";
-import { mountMessages } from "./messages.mjs?v=wallet-holdings-1";
+import { mountMessages } from "./messages.mjs?v=inbox-helper-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
-import { confirmTransfer, mountSend } from "./send.mjs?v=wallet-holdings-1";
+import { confirmTransfer, mountSend } from "./send.mjs?v=inbox-helper-1";
 import { mountBridge } from "./bridge.mjs";
 import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
@@ -868,7 +868,7 @@ function showScreen() {
         history.replaceState(history.state, "", "#" + route);
     }
     const chatReceiptRoute = route.startsWith("chat-receipt?");
-    const activeScreen = chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : route.startsWith("request-") ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
+    const activeScreen = route.startsWith("messages-signin?") ? "messages" : chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : route.startsWith("request-") ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
     for (const link of document.querySelectorAll("[data-screen]")) {
         if (link.dataset.screen === activeScreen) link.setAttribute("aria-current", "page");

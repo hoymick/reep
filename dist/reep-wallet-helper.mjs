@@ -15,6 +15,41 @@ const hashPattern = /^0x[0-9a-f]{64}$/i;
 const idPattern = /^[0-9a-f-]{36}$/i;
 const quantity = /^0x[0-9a-f]{1,64}$/i;
 const unit = 10n ** 18n;
+const inboxSite = "https://reep-axm.pages.dev";
+const inboxFields = [
+    ["wallet","address"], ["website","string"], ["challenge","bytes32"], ["deviceKey","bytes32"],
+    ["listAgentId","bool"], ["expiresAt","uint256"]
+];
+const byte32 = /^0x[0-9a-f]{64}$/i;
+const orderPattern = /^[a-z0-9-]{10,80}$/i;
+
+function inboxSignIn(input) {
+    const {wallet, challenge, deviceKey, listAgentId, expiresAt} = input ?? {};
+    const now = Math.floor(Date.now()/1000);
+    if (!validAddress(wallet) || !byte32.test(challenge ?? "") || !byte32.test(deviceKey ?? "") ||
+        typeof listAgentId !== "boolean" || !Number.isSafeInteger(expiresAt) || expiresAt <= now || expiresAt > now+660) {
+        throw Error("This REEP inbox sign-in is invalid or expired. Start again in Messages.");
+    }
+    const fields = pairs => pairs.map(([name,type]) => ({name,type}));
+    return {
+        domain:{name:"REEP Messages",version:"1",chainId:56},
+        types:{EIP712Domain:fields([["name","string"],["version","string"],["chainId","uint256"]]),
+            MessagingSignIn:fields(inboxFields)},
+        primaryType:"MessagingSignIn",
+        message:{wallet,website:inboxSite,challenge,deviceKey,listAgentId,expiresAt}
+    };
+}
+
+function inboxSignature(result) {
+    if (result.status !== "COMPLETED") throw Error("Binance did not complete this inbox sign-in.");
+    const signature = String(result.signature ?? "").replace(/^0x/i,"");
+    if (/^[0-9a-f]{130}$/i.test(signature)) return "0x"+signature;
+    const recovery = String(result.signatureRecovery ?? "").replace(/^0x/i,"");
+    if (!/^[0-9a-f]{128}$/i.test(signature) || !/^(?:0|1|00|01|1b|1c)$/i.test(recovery)) {
+        throw Error("Binance did not return a valid inbox signature.");
+    }
+    return "0x"+signature+recovery.padStart(2,"0");
+}
 const validAddress = value => typeof value === "string" && addressPattern.test(value) && !/^0x0+$/i.test(value);
 const asHex = value => "0x" + value.toString(16);
 const format = value => {
@@ -184,7 +219,48 @@ async function loadHoldings(from) {
   refresh.disabled=false;
  }
 }
+async function openInbox(params) {
+ document.querySelector("h1").textContent="Sign in to REEP Messages";
+ get("intro").textContent="Approve access to your encrypted inbox in this browser.";
+ get("back").href="https://reep-axm.pages.dev/#messages";
+ const draft={wallet:params.get("wallet"),challenge:params.get("challenge"),deviceKey:params.get("deviceKey"),
+  listAgentId:params.get("listAgentId")==="true",expiresAt:Number(params.get("expiresAt"))};
+ status("Checking your Binance wallet and preparing inbox sign-in…");
+ try {
+  const preview=await post("/signin-preview",draft);
+  const details=get("details");
+  for(const [label,value] of [["Wallet",draft.wallet],["Website","https://reep-axm.pages.dev"],["List Agent ID",draft.listAgentId ? "Yes" : "No"]]) {
+   const term=document.createElement("dt"), description=document.createElement("dd");
+   term.textContent=label; description.textContent=value; details.append(term,description);
+  }
+  details.hidden=false;
+  const approve=get("send");
+  approve.textContent="Approve inbox sign-in";
+  approve.hidden=false;
+  status(preview.requiresApproval ? "Binance will ask you to confirm this sign-in in its app." : "Review and approve this inbox sign-in.");
+  approve.addEventListener("click",async event=>{
+   if(!event.isTrusted) return;
+   approve.disabled=true;
+   status("Requesting your inbox sign-in signature…");
+   try {
+    let result=await post("/signin-execute",{approval:preview.approval});
+    while(result.pending) {
+     status("Approve this inbox sign-in in the Binance app…");
+     await new Promise(resolve=>setTimeout(resolve,3000));
+     result=await post("/signin-result",{approval:preview.approval});
+    }
+    const response=new URLSearchParams({nonce:draft.challenge.slice(2),signature:result.signature});
+    get("back").textContent="Return to your inbox";
+    get("back").href="https://reep-axm.pages.dev/#messages-signin?"+response;
+    location.replace(get("back").href);
+   } catch(error) { status(error.message || "Inbox sign-in could not be completed."); }
+  },{once:true});
+ } catch(error) { status(error.message || "Inbox sign-in could not be prepared."); }
+}
 async function start() {
+ if (location.hash.startsWith("#inbox-signin?")) {
+  return openInbox(new URLSearchParams(location.hash.slice("#inbox-signin?".length)));
+ }
  if (location.hash.slice(1).split("?")[0]==="portfolio") {
   document.querySelector("h1").textContent="Agentic Wallet holdings";
   get("intro").textContent="Read-only balances from your paired Binance Agentic Wallet.";
@@ -225,6 +301,7 @@ void start();
 export function createHelper({ run = baw, read = rpc, ledger = join(homedir(),".reep-wallet-helper") } = {}) {
     const sessions = new Map();
     const drafts = new Map();
+    const signins = new Map();
     const server = createServer(async (request,response) => {
         const origin = "http://" + host + ":" + server.address().port;
         const reply = (status,value,type="application/json") => {
@@ -242,7 +319,7 @@ export function createHelper({ run = baw, read = rpc, ledger = join(homedir(),".
                 "'; style-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
             return reply(200,html(nonce),"text/html; charset=utf-8");
         }
-        if (request.method !== "POST" || !["/preview","/send","/receipt","/portfolio"].includes(request.url)) return reply(404,{error:"Unknown helper action."});
+        if (request.method !== "POST" || !["/preview","/send","/receipt","/portfolio","/signin-preview","/signin-execute","/signin-result"].includes(request.url)) return reply(404,{error:"Unknown helper action."});
         if (request.headers.origin !== origin || request.headers["sec-fetch-site"] && request.headers["sec-fetch-site"] !== "same-origin" ||
             (sessions.get(request.headers["x-reep-local"]) ?? 0) <= Date.now() ||
             request.headers["content-type"] !== "application/json") return reply(403,{error:"Use the local review tab to approve a payment."});
@@ -253,6 +330,59 @@ export function createHelper({ run = baw, read = rpc, ledger = join(homedir(),".
                 if (body.length > 2500) return reply(413,{error:"Payment draft is too large."});
             }
             const input = JSON.parse(body);
+            const session = request.headers["x-reep-local"];
+            if (request.url === "/signin-preview") {
+                const typed = inboxSignIn(input);
+                const wallet = await run(["wallet","address"]);
+                const paired = wallet.addresses?.find(row => String(row.binanceChainId) === "56")?.address;
+                if (paired?.toLowerCase() !== typed.message.wallet.toLowerCase()) throw Error("The paired Binance wallet differs from the inbox wallet.");
+                const settings = await run(["wallet","settings"]);
+                if (!settings.devMode?.enabled ||
+                    (settings.devMode.expiresAt && Date.parse(settings.devMode.expiresAt) <= Date.now())) {
+                    throw Error("Enable Developer Mode in Binance Agentic Wallet settings, then restart inbox sign-in.");
+                }
+                const message = JSON.stringify({method:"eth_signTypedData_v4",params:[typed.message.wallet,JSON.stringify(typed)]});
+                const preview = await run(["sign-message","preview","--binanceChainId","56","--signType","EIP712","--message",message]);
+                const parsed = JSON.parse(preview.parsedMessage?.message ?? "null");
+                const expected = typed.message;
+                const previewExpires = Number(preview.expiresAt);
+                if (preview.parsedMessage?.messageType !== "SignTypedData" || preview.parsedMessage.version !== "V4" ||
+                    preview.parsedMessage.preCheckCode || !parsed || Object.keys(parsed).length !== inboxFields.length ||
+                    !inboxFields.every(([field]) => parsed[field] === expected[field]) ||
+                    preview.risks?.riskDetails?.length || preview.risks?.riskBehaviors?.length ||
+                    Object.keys(preview.risks?.addresses ?? {}).length || !orderPattern.test(preview.requestId ?? "") ||
+                    typeof preview.requireConfirmation !== "boolean" || !Number.isSafeInteger(previewExpires) || previewExpires <= Date.now()) {
+                    throw Error("Binance’s preview did not match this REEP inbox sign-in.");
+                }
+                const approval = randomBytes(24).toString("base64url");
+                for (const [key, item] of signins) if (item.expires <= Date.now()) signins.delete(key);
+                if (signins.size >= 64) signins.delete(signins.keys().next().value);
+                signins.set(session,{approval,requestId:preview.requestId,expires:expected.expiresAt*1000,previewExpires});
+                return reply(200,{approval,requiresApproval:preview.requireConfirmation});
+            }
+            if (request.url === "/signin-execute" || request.url === "/signin-result") {
+                const signin = signins.get(session);
+                if (!signin || signin.approval !== input?.approval || signin.expires <= Date.now()) {
+                    throw Error("This inbox sign-in expired. Start again in Messages.");
+                }
+                let result;
+                if (request.url === "/signin-execute") {
+                    if (!signin.requestId || signin.previewExpires <= Date.now()) throw Error("This Binance preview expired or was already used.");
+                    const requestId = signin.requestId;
+                    delete signin.requestId;
+                    result = await run(["sign-message","execute","--requestId",requestId]);
+                    if (result.status === "PENDING_CONFIRMATION" && orderPattern.test(result.orderId ?? "")) {
+                        signin.orderId = result.orderId;
+                        return reply(200,{pending:true});
+                    }
+                } else {
+                    if (!signin.orderId) throw Error("There is no pending Binance approval for this sign-in.");
+                    result = await run(["sign-message","result","--order-id",signin.orderId]);
+                    if (result.status === "PENDING_CONFIRMATION") return reply(200,{pending:true});
+                }
+                signins.delete(session);
+                return reply(200,{signature:inboxSignature(result)});
+            }
             if (request.url === "/portfolio") {
                 const expected = input?.from || "";
                 if (expected && !validAddress(expected)) throw Error("The selected Agentic Wallet address is invalid.");

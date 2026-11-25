@@ -31,9 +31,9 @@ export function addWalletHelperPayment(container, {amount, recipient, expires, f
 
 export function addWalletHelperDownloads(container) {
     const downloads = isWindows() ? [
-        ["Windows x64 (unsigned)", "/reep-wallet-helper-windows-x64.zip?v=3"],
-        ["Windows ARM64 (unsigned)", "/reep-wallet-helper-windows-arm64.zip?v=3"]
-    ] : [["Mac", "/reep-wallet-helper-mac.zip?v=5"]];
+        ["Windows x64 (unsigned)", "/reep-wallet-helper-windows-x64.zip?v=4"],
+        ["Windows ARM64 (unsigned)", "/reep-wallet-helper-windows-arm64.zip?v=4"]
+    ] : [["Mac", "/reep-wallet-helper-mac.zip?v=6"]];
     for (const [label, href] of downloads) {
         const setup = document.createElement("a");
         setup.className = "quiet";

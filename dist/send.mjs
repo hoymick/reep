@@ -1,4 +1,4 @@
-import { addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=wallet-holdings-1";
+import { addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=inbox-helper-1";
 import { findTokenPool } from "./meme-chart.mjs";
 import { resolvePaymentAddress } from "./flow.mjs";
 import { selectedProvider, walletForReview } from "./wallet.mjs";

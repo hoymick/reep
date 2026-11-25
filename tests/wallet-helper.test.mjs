@@ -88,3 +88,63 @@ test("local confirmation binds the exact BNB transfer and rejects duplicate exec
         await rm(ledger,{recursive:true,force:true});
     }
 });
+
+test("inbox sign-in uses only the REEP message, binds approval to the local tab, and waits for Binance", async () => {
+    const nonceValue = "0x" + "3".repeat(64);
+    const proof = "4".repeat(128);
+    let executed = 0;
+    let checked = 0;
+    const server = createHelper({run:async args => {
+        const [subject, action] = args;
+        if (subject === "wallet" && action === "address") return {addresses:[{binanceChainId:"56",address:from}]};
+        if (subject === "wallet" && action === "settings") return {devMode:{enabled:true}};
+        assert.equal(subject,"sign-message");
+        if (action === "preview") {
+            const payload = JSON.parse(args.at(-1));
+            assert.equal(payload.method,"eth_signTypedData_v4");
+            assert.equal(payload.params[0],from);
+            const typed = JSON.parse(payload.params[1]);
+            assert.deepEqual(typed.domain,{name:"REEP Messages",version:"1",chainId:56});
+            assert.equal(typed.primaryType,"MessagingSignIn");
+            assert.equal(typed.message.website,"https://reep-axm.pages.dev");
+            assert.equal(typed.message.challenge,nonceValue);
+            return {requestId,expiresAt:Date.now()+60000,requireConfirmation:true,
+                parsedMessage:{messageType:"SignTypedData",version:"V4",message:JSON.stringify(typed.message)}};
+        }
+        if (action === "execute") {
+            assert.equal(args.at(-1),requestId);
+            executed++;
+            return {status:"PENDING_CONFIRMATION",orderId:"message-order-1"};
+        }
+        assert.deepEqual(args,["sign-message","result","--order-id","message-order-1"]);
+        return ++checked === 1 ? {status:"PENDING_CONFIRMATION"} :
+            {status:"COMPLETED",signature:proof,signatureRecovery:"01"};
+    }});
+    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+    try {
+        const origin = "http://127.0.0.1:"+server.address().port;
+        const nonce = async () => (await (await fetch(origin)).text()).match(/<script nonce="([^"]+)/)[1];
+        const first = await nonce();
+        const second = await nonce();
+        const post = (route,body,key=first,source=origin) => fetch(origin+route,{
+            method:"POST", headers:{Origin:source,"Content-Type":"application/json","X-REEP-Local":key},
+            body:JSON.stringify(body)
+        });
+        const draft = {wallet:from,challenge:nonceValue,deviceKey:"0x"+"5".repeat(64),listAgentId:true,
+            expiresAt:Math.floor(Date.now()/1000)+600};
+        assert.equal((await post("/signin-preview",draft,first,"https://reep-axm.pages.dev")).status,403);
+        assert.equal((await post("/signin-preview",{...draft,wallet:recipient})).status,400);
+        const {approval} = await (await post("/signin-preview",draft)).json();
+        assert.ok(approval);
+        assert.equal(executed,0);
+        assert.equal((await post("/signin-execute",{approval},second)).status,400);
+        assert.equal((await post("/signin-result",{approval})).status,400);
+        assert.deepEqual(await (await post("/signin-execute",{approval})).json(),{pending:true});
+        assert.equal((await post("/signin-execute",{approval})).status,400);
+        assert.deepEqual(await (await post("/signin-result",{approval})).json(),{pending:true});
+        assert.deepEqual(await (await post("/signin-result",{approval})).json(),{signature:"0x"+proof+"01"});
+        assert.equal(executed,1);
+    } finally {
+        await new Promise(resolve=>server.close(resolve));
+    }
+});

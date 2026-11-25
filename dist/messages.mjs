@@ -1,11 +1,12 @@
 import { toWei } from "./chain.mjs";
 import { agenticPreviewCommand } from "./agentic.mjs";
-import { addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=wallet-holdings-1";
+import { addWalletHelperDownloads, addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=inbox-helper-1";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 
 const addressPattern = /^0x[0-9a-f]{40}$/i;
 const encoder = new TextEncoder();
+const inboxHandoff = "reep.messages.signin";
 
 function element(tag, props = {}, ...children) {
     const node = document.createElement(tag);
@@ -161,7 +162,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         }
     }
 
-    async function start(useBrowser) {
+    async function start(useBrowser, manual = false) {
         const nextWallet = (useBrowser ? wallet?.() : address.value.trim())?.toLowerCase();
         if (!addressPattern.test(nextWallet ?? "")) throw new Error(useBrowser
             ? "Connect your browser wallet first, or enter your Binance Agentic Wallet address."
@@ -176,6 +177,13 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
                 method: "eth_signTypedData_v4", params: [nextWallet, JSON.stringify(challenge.typedData)]
             });
             await verify(proof);
+            return;
+        }
+        if (!manual) {
+            const {wallet,challenge: proof,deviceKey,listAgentId,expiresAt} = challenge.typedData.message;
+            sessionStorage.setItem(inboxHandoff,JSON.stringify({nonce:challenge.nonce,expiresAt}));
+            const params = new URLSearchParams({wallet,challenge:proof,deviceKey,listAgentId,expiresAt});
+            location.assign("http://127.0.0.1:57956/#inbox-signin?" + params);
             return;
         }
         const request = JSON.stringify({ method: "eth_signTypedData_v4", params: [nextWallet, JSON.stringify(challenge.typedData)] });
@@ -537,6 +545,8 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
 
     get("start").addEventListener("click", () => run(get("start"), () => start(false)));
     get("browser").addEventListener("click", () => run(get("browser"), () => start(true)));
+    get("start-manual").addEventListener("click", () => run(get("start-manual"), () => start(false,true)));
+    addWalletHelperDownloads(get("helper-downloads"));
     get("copy").addEventListener("click", () => run(get("copy"), async () => {
         cli.focus();
         cli.select();
@@ -603,7 +613,32 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         }));
     });
 
+    async function returnFromHelper() {
+        const params = new URLSearchParams(location.hash.slice("#messages-signin?".length));
+        history.replaceState(history.state,"","#messages");
+        try {
+            const pending = JSON.parse(sessionStorage.getItem(inboxHandoff) || "null");
+            sessionStorage.removeItem(inboxHandoff);
+            const nonce = params.get("nonce");
+            const proof = params.get("signature");
+            if (!pending || pending.expiresAt * 1000 <= Date.now() || pending.nonce !== nonce ||
+                !/^[0-9a-f]{64}$/i.test(nonce ?? "") || !/^0x[0-9a-f]{130}$/i.test(proof ?? "")) {
+                throw new Error("This inbox sign-in is invalid or expired. Start again in Messages.");
+            }
+            challenge = {nonce};
+            message("Opening your inbox…");
+            await verify(proof);
+            message("");
+        } catch (error) {
+            report(error);
+        }
+    }
+
     async function checkRoute() {
+        if (location.hash.startsWith("#messages-signin?")) {
+            initialized = true;
+            await returnFromHelper();
+        }
         if (!root.hidden && !address.value) address.value = agenticAddress?.() || wallet?.() || "";
         if (!initialized) {
             initialized = true;

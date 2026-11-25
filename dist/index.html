@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="messages.css">
   <link rel="stylesheet" href="memecoins.css">
-  <script type="module" src="app.mjs?v=chat-receipts-2"></script>
+  <script type="module" src="app.mjs?v=inbox-helper-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -381,14 +381,21 @@
       <p id="msg-status" class="msg-status" role="status"></p>
       <section id="msg-auth" class="panel resource msg-auth" aria-labelledby="msg-auth-title">
         <h2 id="msg-auth-title">Set up your inbox</h2>
-        <p>Verify your wallet with a sign-in signature. Keep using this browser to read your encrypted messages.</p>
+        <p>Open your encrypted inbox with Wallet Helper. Use this browser when you come back to read your messages.</p>
         <label for="msg-wallet">Binance Agentic Wallet address</label>
         <input id="msg-wallet" type="text" maxlength="42" placeholder="0x…" autocomplete="off" spellcheck="false" autocapitalize="none">
         <label class="msg-check"><input id="msg-discoverable" type="checkbox"> Let friends add me by my registered Agent ID</label>
         <div class="msg-actions">
-          <button id="msg-start" class="primary" type="button">Use Binance Agentic Wallet</button>
+          <button id="msg-start" class="primary" type="button">Open inbox with Wallet Helper</button>
           <button id="msg-browser" class="quiet" type="button">Use connected browser wallet</button>
         </div>
+        <details>
+          <summary>Wallet Helper downloads</summary>
+          <div id="msg-helper-downloads" class="msg-actions"></div>
+        </details>
+        <details>
+          <summary>Use Terminal instead</summary>
+          <button id="msg-start-manual" class="quiet" type="button">Generate sign-in command</button>
         <div id="msg-manual" class="msg-manual" hidden>
           <h3>Sign with Binance Agentic Wallet</h3>
           <ol>
@@ -405,6 +412,7 @@
           <textarea id="msg-signature" rows="4" maxlength="4096" spellcheck="false" placeholder="Paste the signature JSON from Terminal"></textarea>
           <button id="msg-verify" class="primary" type="button">Verify and open inbox</button>
         </div>
+        </details>
       </section>
       <div id="msg-inbox" hidden>
         <div class="notice msg-account"><span>Signed in as <strong id="msg-identity"></strong></span><button type="button" class="quiet" id="msg-signout">Sign out</button></div>
