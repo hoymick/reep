@@ -22,3 +22,5 @@ jobs:
           git add render-status.json
           git commit -m "Record walkthrough render status"
           git push origin HEAD:demo/reep-render-status
+
+# Refresh for the two-core walkthrough render.
