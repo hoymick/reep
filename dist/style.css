@@ -142,10 +142,6 @@ main:focus { outline: none; }
 .walkthrough-link:hover, .walkthrough-link[aria-current="page"] { text-decoration: underline; text-underline-offset: .28rem; }
 
 .overview-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: clamp(.5rem, 3vw, 2.5rem);
   padding: clamp(.5rem, 2vw, 1.6rem) 0 clamp(1.25rem, 3vw, 2.25rem);
 }
 .overview-intro h1 {
@@ -153,12 +149,6 @@ main:focus { outline: none; }
   letter-spacing: -.045em;
 }
 .overview-intro p { max-width: 42rem; margin-top: .75rem; font-size: clamp(1rem, 1.5vw, 1.18rem); }
-.overview-mascot {
-  width: clamp(4.25rem, 13vw, 9rem);
-  height: auto;
-  margin-right: clamp(0rem, 2vw, 1.5rem);
-  filter: var(--mascot-color);
-}
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
@@ -302,7 +292,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
 }
 .mini-launcher:hover, .mini-launcher[aria-expanded="true"] { background: var(--yellow); }
 .mini-launcher.is-dragging { cursor: grabbing; }
-.mini-mascot { display: block; width: 100%; height: auto; max-height: 4.85rem; object-fit: contain; pointer-events: none; filter: var(--mascot-color); animation: mini-float 3.5s ease-in-out infinite; }
+.mini-mascot { display: block; width: 100%; height: auto; max-height: 4.85rem; object-fit: contain; pointer-events: none; filter: var(--mascot-color); animation: mini-float 4s ease-in-out infinite; }
 .is-dragging .mini-mascot { animation-play-state: paused; }
 .mini-label { font: .95rem/1 var(--display); letter-spacing: .04em; pointer-events: none; }
 .mini-chat { width: min(25.5rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; border: 2px solid var(--ink); border-radius: 1rem; background: var(--surface); box-shadow: 5px 6px 0 var(--ink); }
@@ -314,7 +304,10 @@ input::placeholder { color: var(--muted); opacity: 1; }
 
 
 @keyframes view-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-@keyframes mini-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes mini-float {
+  0%, 100% { transform: translateY(1px) rotate(-5deg); }
+  50% { transform: translateY(-6px) rotate(5deg); }
+}
 
 @media (max-width: 850px) {
   .wrap { width: calc(100% - 2rem); }
@@ -331,7 +324,6 @@ input::placeholder { color: var(--muted); opacity: 1; }
   .masthead .primary { min-height: 2.45rem; }
   .workspace-bar { min-height: 3.1rem; font-size: .62rem; }
   .resource-grid, .overview-grid, .overview-tool-grid { grid-template-columns: 1fr; }
-  .overview-intro { align-items: start; }
   .overview-payment-actions a { align-content: start; }
   .overview-payment-actions strong { font-size: .78rem; }
   .overview-tool-grid a { padding-block: .75rem; }
