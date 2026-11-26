@@ -1,8 +1,8 @@
-import { addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=receipt-recovery-1";
+import { addWalletHelperPayment } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { findTokenPool } from "./meme-chart.mjs";
-import { resolvePaymentAddress } from "./flow.mjs";
+import { resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
-import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs";
+import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs?v=agent-id-actions-1";
 import { ADDRESS, HASH, MAINNET, STAKE_HUB, rpc } from "./chain.mjs";
 const undelegatedTopic = "0x3aace7340547de7b9156593a7652dc07ee900cea3fd8f82cb6c9d38b40829802";
 const claimedTopic = "0xf7a40077ff7a04c7e61f6f26fb13774259ddf1b6bce9ecf26a8276cdd3992683";
@@ -337,7 +337,7 @@ export function mountSend() {
     signer.maxLength = 42;
     signer.value = agenticAddress();
     const help = document.createElement("p");
-    help.textContent = "Enter your Agentic Wallet address to use the Wallet Helper for BNB or prepare a Binance CLI preview. Leave it blank to use a browser wallet.";
+    help.textContent = "Enter your Agentic Wallet address to choose REEP Wallet Helper for native BNB or prepare commands for the Binance CLI. Leave it blank to use a browser wallet.";
     el("kind").previousElementSibling.before(signerLabel, signer, help);
     const refreshAgenticName = showAgenticName(signer);
     addEventListener("reep-agentic-address", () => {
@@ -345,29 +345,6 @@ export function mountSend() {
         refreshAgenticName();
     });
     const preview = addAgenticPreview(el("confirm"));
-    const copyPreview = document.createElement("button");
-    copyPreview.type = "button";
-    copyPreview.className = "quiet";
-    copyPreview.textContent = "Copy Binance CLI preview";
-    preview.details.append(copyPreview);
-    if (isWindows()) {
-        const nextStep = document.createElement("p");
-        nextStep.append("Once you’ve checked the preview, replace REQUEST_ID with its requestId and run ");
-        const execute = document.createElement("code");
-        execute.textContent = "baw.cmd contract-call execute --requestId REQUEST_ID --json";
-        nextStep.append(execute, ". Paste the returned transaction hash below.");
-        preview.details.append(nextStep);
-    }
-    copyPreview.addEventListener("click", async () => {
-        try {
-            await navigator.clipboard.writeText(preview.command.value);
-            report("Preview command copied.");
-        } catch {
-            preview.command.select();
-            report("Copy the selected preview command.");
-        }
-    });
-
     const reverse = document.createElement("option");
     reverse.value = "sell";
     reverse.textContent = "Swap token to BNB";
@@ -518,11 +495,8 @@ export function mountSend() {
             if (!saved) save(null, true);
         }
         preview.details.hidden = !review.agentic;
-        preview.details.open = Boolean(review.agentic) && (helper.hidden || isWindows());
+        preview.details.open = Boolean(review.agentic) && helper.hidden;
         preview.command.value = review.agentic ? agenticPreviewCommand(review.transaction) : "";
-        if (isWindows() && review.agentic) {
-            preview.command.value = preview.command.value.replace(/^baw /, "baw.cmd ");
-        }
         el("review").hidden = false;
     }
 
@@ -648,7 +622,7 @@ export function mountSend() {
             if (agentic) {
                 report(el("local-helper").hidden
                     ? "Review this action, then run the Binance CLI preview below. Paste its transaction hash after you sign."
-                    : "Open the Wallet Helper to confirm. If you already sent this payment, use its receipt instead of sending again.");
+                    : "Use REEP Wallet Helper or Terminal to review and approve. If you already sent this payment, check its receipt.");
                 return;
             }
             report(review.swapApproval

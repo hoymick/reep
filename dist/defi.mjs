@@ -1,7 +1,7 @@
-import { agenticAddress } from "./agentic.mjs";
+import { agenticAddress } from "./agentic.mjs?v=agent-id-actions-1";
 import { ADDRESS, rpc } from "./chain.mjs";
-import { resolvePaymentAddress } from "./flow.mjs";
-import { readStakingPosition } from "./send.mjs";
+import { resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
+import { readStakingPosition } from "./send.mjs?v=agent-id-actions-1";
 
 export function mountDefi({ wallet, draft }) {
     const el = id => document.getElementById("defi-" + id);

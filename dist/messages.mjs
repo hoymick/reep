@@ -1,6 +1,6 @@
 import { toWei } from "./chain.mjs";
-import { agenticPreviewCommand } from "./agentic.mjs";
-import { addWalletHelperDownloads, addWalletHelperPayment, isWindows } from "./wallet-helper.mjs?v=receipt-recovery-1";
+import { addAgenticPreview, agenticPreviewCommand } from "./agentic.mjs?v=agent-id-actions-1";
+import { addWalletHelperDownloads, addWalletHelperPayment } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 
@@ -385,28 +385,23 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             return card;
         }
         const details = element("details", {}, element("summary", { textContent: "View payment details" }),
-            element("p", { textContent: isWindows()
-                ? "Review locally in Wallet Helper or copy the preview for your paired Binance CLI."
-                : "Open the Wallet Helper to review and send from this device." }));
+            element("p", { textContent: "Review with REEP Wallet Helper or use Terminal with your paired Binance CLI." }));
         const actions = element("div", { className: "msg-actions" });
         addWalletHelperPayment(actions, {amount:request.amount, recipient:peer.wallet, expires:request.expires, from:profile?.wallet});
         const fields = [["amount", request.amount], ["address", peer.wallet]];
-        if (isWindows()) {
-            const preview = agenticPreviewCommand({from:profile.wallet,to:peer.wallet,
-                value:"0x"+toWei(request.amount).toString(16),data:"0x"});
-            fields.unshift(["Binance CLI preview",preview.replace(/^baw /,"baw.cmd ")]);
-        }
         for (const [label, value] of fields) {
             const control = button("Copy " + label);
             control.addEventListener("click", () => run(control, async () => {
                 if (Date.now() >= request.expires) throw Error("This request has expired.");
                 await navigator.clipboard.writeText(value);
-                message(label === "address" ? "Recipient address copied." :
-                    label === "amount" ? "BNB amount copied." : "Preview command copied.");
+                message(label === "address" ? "Recipient address copied." : "BNB amount copied.");
             }));
             actions.append(control);
         }
         details.append(element("p", { className: "numeric", textContent: request.amount + " BNB · " + peer.wallet }), actions);
+        const terminal = addAgenticPreview(actions);
+        terminal.command.value = agenticPreviewCommand({from:profile.wallet,to:peer.wallet,
+            value:"0x"+toWei(request.amount).toString(16),data:"0x"});
         card.append(details);
         return card;
     }

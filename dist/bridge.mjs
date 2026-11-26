@@ -1,6 +1,6 @@
 import { ADDRESS, HASH, formatBNB, rpc, toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs";
-import { confirmTransfer } from "./send.mjs";
+import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs?v=agent-id-actions-1";
+import { confirmTransfer } from "./send.mjs?v=agent-id-actions-1";
 
 const api = "https://1click.chaindefuser.com/v0/";
 const origin = "nep141:bnb.omdep.near";

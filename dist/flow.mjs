@@ -14,11 +14,10 @@ export function parseAction(command) {
     const query = command.trim().replace(/^(?:hi|hello|hey)[,!]?\s+/i, "");
     const address = "(0x[0-9a-f]{40})";
     const amount = "(\\d{1,30}(?:\\.\\d{1,18})?)";
-    const balanceTarget = "(0x[0-9a-f]{40}|[a-z0-9]{3,15}\\.ai)";
     const rules = [
         ["holdings", /^(?:(?:(?:show(?: me)?|list|check|view) )?(?:all )?(?:my )?(?:agentic wallet |wallet )?(?:token holdings|token balances|tokens|holdings|portfolio)|what (?:tokens|assets) do i hold(?: in (?:my )?(?:agentic )?wallet)?|(?:what(?: is|'s) |show(?: me)? |check )?(?:my )?(?:agentic wallet balance|balance in (?:my )?agentic wallet))[.!?]*$/i],
         ["balance", /^(?:(?:please\s+)?(?:(?:what(?: is|'s)|how much is)\s+|(?:can you\s+)?(?:check|show(?: me)?|get|tell me)\s+)?(?:my\s+)?(?:(?:bnb|wallet)\s+)?balance|how much bnb (?:do i have|is in my wallet))[.!?]*$/i],
-        ["balance", new RegExp("^(?:check |show (?:me )?|what(?: is|'s) (?:the )?)?(?:bnb |wallet )?balance (?:of |for )?" + balanceTarget + "[.!?]*$", "i")],
+        ["balance", new RegExp("^(?:check |show (?:me )?|what(?: is|'s) (?:the )?)?(?:bnb |wallet )?balance (?:of |for )?" + address + "[.!?]*$", "i")],
         ["token-price", /^(?:(?:what(?: is|'s) (?:the )?)?(?:current )?bnb price|price of bnb)[.!?]?$/i],
         ["token-price", new RegExp("^(?:price(?: of)?|token price) " + address + "[.!?]?$", "i")],
         ["token-risk", new RegExp("^(?:risk|risk check|check token|research) " + address + "[.!?]?$", "i")],
@@ -46,6 +45,14 @@ export function parseAction(command) {
         if (match) return {kind, args:match.slice(1)};
     }
     return null;
+}
+
+export const agentIdActionHelp = "Use an Agent ID to send or request BNB, or to add a friend in Messages. To check a BNB balance, use your selected wallet or enter a full wallet address.";
+
+export function isAgentNameLookup(query) {
+    const name = /\b[a-z0-9]{3,15}\.ai\b/i;
+    return name.test(query) && (/\b(?:address|balance|find|lookup|look up|resolve)\b/i.test(query) ||
+        /^[a-z0-9]{3,15}\.ai[.!?]*$/i.test(query.trim()));
 }
 
 export async function resolvePaymentAddress(value, read) {

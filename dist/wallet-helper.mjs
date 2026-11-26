@@ -21,7 +21,7 @@ export function addWalletHelperPayment(container, {amount, recipient, expires, f
     local.className = "primary";
     if (!sameTab) local.target = "_blank";
     local.rel = "noopener noreferrer";
-    local.textContent = sameTab ? "Review in Wallet Helper" : "Review in Wallet Helper ↗";
+    local.textContent = sameTab ? "Use REEP Wallet Helper" : "Use REEP Wallet Helper ↗";
     if (chatReceipt) draft.chatReceipt = "1";
     local.href = "http://127.0.0.1:57956/#" + new URLSearchParams(draft);
     container.append(local);

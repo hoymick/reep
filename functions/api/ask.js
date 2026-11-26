@@ -1,4 +1,4 @@
-import { parseAction } from "../../dist/flow.mjs";
+import { agentIdActionHelp, isAgentNameLookup, parseAction } from "../../dist/flow.mjs";
 
 const model = "@cf/ibm-granite/granite-4.0-h-micro";
 const system = [
@@ -6,7 +6,7 @@ const system = [
     "Explain REEP features or general blockchain concepts. You have no live prices, balances or external tools.",
     "On BNB Smart Chain, validators process transactions and gas is paid in BNB. Distinguish a transaction draft, a submitted transaction, and a confirmed receipt.",
     "You cannot prepare, sign, authorize, send, or confirm a transaction. Direct action requests to REEP's interactive action buttons.",
-    "Never solicit credentials, pairing codes, seed phrases or private keys. Do not recommend trades or invent addresses or transaction results."
+    "Never solicit credentials, pairing codes, seed phrases or private keys. Do not recommend trades or invent addresses or transaction results. Direct Agent ID name queries to payments and opt-in messaging."
 ].join(" ");
 
 function reply(status, body) {
@@ -44,6 +44,7 @@ export async function onRequestPost({request, env}) {
     if (["native","named-send"].includes(action?.kind)) {
         return reply(200,{answer:"This is a payment draft. Reload REEP and enter the command again to see the payment review and Wallet Helper button."});
     }
+    if (isAgentNameLookup(prompt)) return reply(200,{answer:agentIdActionHelp});
     const prior = Array.isArray(payload.history) ? payload.history.slice(-6).filter(row =>
         (row?.role === "user" || row?.role === "assistant") && typeof row.content === "string" && row.content.length <= 850) : [];
     try {

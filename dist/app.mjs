@@ -1,19 +1,19 @@
-import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=receipt-recovery-1";
+import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { mountMemecoins } from "./memecoins.mjs";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
-import { mountDefi } from "./defi.mjs";
-import { mountMessages } from "./messages.mjs?v=receipt-recovery-1";
+import { mountDefi } from "./defi.mjs?v=agent-id-actions-1";
+import { mountMessages } from "./messages.mjs?v=agent-id-actions-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
-import { confirmTransfer, mountSend } from "./send.mjs?v=receipt-recovery-1";
-import { mountBridge } from "./bridge.mjs";
-import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs";
+import { confirmTransfer, mountSend } from "./send.mjs?v=agent-id-actions-1";
+import { mountBridge } from "./bridge.mjs?v=agent-id-actions-1";
+import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs?v=agent-id-actions-1";
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
-import { mountOnchain } from "./onchain.mjs";
+import { mountOnchain } from "./onchain.mjs?v=agent-id-actions-1";
 import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
-import { AGENT_ID, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=wallet-holdings-1";
+import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
 
 const byId = id => document.getElementById(id);
 const chat = byId("chat");
@@ -190,7 +190,7 @@ function showWalletHelperDraft(reply, draft) {
         localStorage.setItem(chatDraftPrefix + helperDraft.id, JSON.stringify(storedDraft));
     } catch {}
     reply.append(actions);
-    const help = element("small", "Open the Wallet Helper to review and send on this device.");
+    const help = element("small", "Use REEP Wallet Helper with your existing Binance Agentic Wallet, or open the transfer review for Terminal commands.");
     reply.append(help);
     const receipt = element("details", "", "message-link");
     const input = element("input", "", "numeric");
@@ -233,7 +233,7 @@ async function answerAction({kind, args}) {
     if (kind === "balance") {
         const wallet = agenticAddress() || connectedAccount;
         if (first || wallet) return replyWithWalletBalance(first || wallet);
-        actionLink(message("Add your Agentic Wallet address in Wallet, or ask for the balance of a specific .ai name or wallet address."),
+        actionLink(message("Select your Agentic Wallet in Wallet, or enter a full wallet address to check its balance."),
             "Open Wallet", "#wallet");
         return;
     }
@@ -245,7 +245,7 @@ async function answerAction({kind, args}) {
             const expires = Date.now() + 60000;
             reply.textContent = `Send ${draft.amount} BNB (about ${first} USD) to ${draft.name}, ${draft.recipient}. Price used: ${draft.price} USD per BNB from GeckoTerminal. Network fees are separate.`;
             const helperDraft = showWalletHelperDraft(reply, {amount:draft.amount, recipient:draft.recipient, name:draft.name, expires});
-            actionLink(reply, "Review transfer", "#send", () => {
+            actionLink(reply, "Review transfer or use Terminal", "#send", () => {
                 if (Date.now() > expires) {
                     reply.textContent = "This USD estimate expired. Repeat the command for a fresh quote.";
                     return false;
@@ -309,7 +309,7 @@ async function answerAction({kind, args}) {
             reply.textContent = "Draft for " + amount + " BNB on BNB Smart Chain to " +
                 (recipient.name ? recipient.name + " · " : "") + recipient.address + ".";
             const helperDraft = showWalletHelperDraft(reply, {amount, recipient:recipient.address, name:recipient.name});
-            actionLink(reply, "Review transfer", "#send", () => openSendDraft("native", amount, recipient.address, "", helperDraft));
+            actionLink(reply, "Review transfer or use Terminal", "#send", () => openSendDraft("native", amount, recipient.address, "", helperDraft));
         } catch (error) {
             reply.textContent = error.message || "The payment draft could not be prepared.";
         }
@@ -463,17 +463,17 @@ function walletSuggestions(address) {
 }
 
 async function replyWithWalletBalance(target) {
+    if (!ADDRESS.test(target ?? "")) return message(agentIdActionHelp);
     const reply = message("Reading the BNB balance on mainnet…");
-    let wallet;
+    const address = target.toLowerCase();
     try {
-        wallet = await resolvePaymentAddress(target, rpc);
-        const value = await rpc("eth_getBalance", [wallet.address,"latest"]);
+        const value = await rpc("eth_getBalance", [address,"latest"]);
         if (!/^0x[0-9a-f]+$/i.test(value ?? "")) throw Error("Balance unavailable.");
-        reply.textContent = (wallet.name || wallet.address) + " has " + formatBNB(value) + " BNB on BNB Smart Chain.";
+        reply.textContent = address + " has " + formatBNB(value) + " BNB on BNB Smart Chain.";
     } catch (error) {
         reply.textContent = error.message || "I couldn’t load the BNB balance. Try again in a moment.";
     }
-    if (wallet && chat.lastElementChild === reply) addChatChoices(reply, walletSuggestions(wallet.address));
+    if (chat.lastElementChild === reply) addChatChoices(reply, walletSuggestions(address));
 }
 
 async function replyToAddress(address) {
@@ -589,6 +589,7 @@ byId("chat-form").addEventListener("submit", event => {
         void replyToAddress(command);
         return;
     }
+    if (isAgentNameLookup(command)) return message(agentIdActionHelp);
     void askModel(command);
 });
 

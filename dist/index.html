@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=compact-intro-1">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
-  <script type="module" src="app.mjs?v=receipt-recovery-1"></script>
+  <script type="module" src="app.mjs?v=agent-id-actions-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -411,12 +411,12 @@
       <section id="msg-auth" class="panel resource msg-auth" aria-labelledby="msg-auth-title">
         <h2 id="msg-auth-title">Set up your inbox</h2>
         <button id="msg-retry-signin" class="quiet" type="button" hidden>Retry opening inbox</button>
-        <p>Open your encrypted inbox with Wallet Helper. Use this browser when you come back to read your messages.</p>
+        <p>Use your existing Binance Agentic Wallet with REEP Wallet Helper or Terminal. Return to this browser to read your encrypted messages.</p>
         <label for="msg-wallet">Binance Agentic Wallet address</label>
         <input id="msg-wallet" type="text" maxlength="42" placeholder="0x…" autocomplete="off" spellcheck="false" autocapitalize="none">
         <label class="msg-check"><input id="msg-discoverable" type="checkbox"> Let friends add me by my registered Agent ID</label>
         <div class="msg-actions">
-          <button id="msg-start" class="primary" type="button">Open inbox with Wallet Helper</button>
+          <button id="msg-start" class="primary" type="button">Use REEP Wallet Helper</button>
           <button id="msg-browser" class="quiet" type="button">Use connected browser wallet</button>
         </div>
         <details>
@@ -425,13 +425,13 @@
           <div id="msg-helper-downloads" class="msg-actions"></div>
         </details>
         <details>
-          <summary>Use Terminal instead</summary>
+          <summary>Use Terminal with Binance CLI</summary>
           <button id="msg-start-manual" class="quiet" type="button">Generate sign-in command</button>
         <div id="msg-manual" class="msg-manual" hidden>
           <h3>Sign with Binance Agentic Wallet</h3>
           <ol>
             <li>On your own computer, sign in to the Binance CLI. In the Binance app, enable Developer Mode for external signing.</li>
-            <li>Run the preview command below in Terminal.</li>
+            <li>Run the preview below in Terminal. On Windows, use Git Bash for this quoted sign-in command.</li>
             <li>Check that the preview shows <strong>REEP Messages</strong> and <strong>MessagingSignIn</strong>. Run <code>baw sign-message execute --requestId YOUR_REQUEST_ID --json</code> using the preview’s request ID.</li>
             <li>If Binance requests confirmation, approve the sign-in in the app and then run <code>baw sign-message result --order-id YOUR_ORDER_ID --json</code>.</li>
             <li>Paste the completed signature result below.</li>

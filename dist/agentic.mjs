@@ -1,5 +1,6 @@
 import { ADDRESS, rpc } from "./chain.mjs";
-import { AGENT_ID, balanceCall } from "./flow.mjs";
+import { AGENT_ID, balanceCall } from "./flow.mjs?v=agent-id-actions-1";
+import { isWindows } from "./wallet-helper.mjs?v=agent-id-actions-1";
 
 const storageKey = "reep.agentic-address.v1";
 let savedAddress;
@@ -127,28 +128,51 @@ export function mountAgenticAddress() {
     });
 }
 
+const cliName = () => isWindows() ? "baw.cmd" : "baw";
+
 export function agenticPreviewCommand({from,to,value,data}) {
     if (!ADDRESS.test(from ?? "") || !ADDRESS.test(to ?? "") ||
         !/^0x[0-9a-f]+$/i.test(value ?? "") || !/^0x(?:[0-9a-f]{2})*$/i.test(data ?? "")) {
         throw Error("The prepared transaction could not be exported.");
     }
-    return "baw contract-call preview --binanceChainId 56 --from " + from + " --to " + to
+    return cliName() + " contract-call preview --binanceChainId 56 --from " + from + " --to " + to
         + " --value " + BigInt(value).toString() + " --inputData " + data + " --json";
 }
 
 export function addAgenticPreview(anchor) {
     const details = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.textContent = "Preview in Binance Agentic Wallet";
+    summary.textContent = "Use Terminal with Binance CLI";
     const help = document.createElement("p");
-    help.textContent = "Run this preview in your own paired Binance CLI. Review the amount, destination, and fees there before authorizing. Paste the transaction hash into REEP after submission.";
+    help.textContent = "Run this preview on the computer paired with your Binance Agentic Wallet. Check the amount, destination, and risk results before you approve.";
     const command = document.createElement("textarea");
     command.readOnly = true;
     command.rows = 4;
     command.style.width = "100%";
     command.className = "numeric";
     command.setAttribute("aria-label","Binance CLI preview command");
-    details.append(summary,help,command);
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "quiet";
+    copy.textContent = "Copy preview command";
+    const feedback = document.createElement("small");
+    feedback.setAttribute("role","status");
+    copy.addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(command.value);
+            feedback.textContent = "Preview command copied.";
+        } catch {
+            command.focus();
+            command.select();
+            feedback.textContent = "Copy the selected preview command.";
+        }
+    });
+    const execute = document.createElement("code");
+    execute.textContent = cliName() + " contract-call execute --requestId REQUEST_ID --json";
+    const next = document.createElement("p");
+    next.append("After reviewing the preview, replace REQUEST_ID with the requestId it returned and run ",execute,
+        ". If Binance asks for app approval, approve it there and find the hash in wallet activity. Paste the transaction hash into REEP to check the receipt.");
+    details.append(summary,help,command,copy,feedback,next);
     anchor.after(details);
     return {details,command};
 }

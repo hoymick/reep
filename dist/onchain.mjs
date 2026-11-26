@@ -1,5 +1,5 @@
-import { resolvePaymentAddress } from "./flow.mjs";
-import { addAgenticPreview, agenticAddress, agenticPreviewCommand, showAgenticName } from "./agentic.mjs";
+import { resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
+import { addAgenticPreview, agenticAddress, agenticPreviewCommand, showAgenticName } from "./agentic.mjs?v=agent-id-actions-1";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
 import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, requestId, toWei } from "./chain.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
@@ -155,7 +155,7 @@ export function mountOnchain() {
             append(details, "dd", value);
         }
         el("review").hidden = false;
-        report("Check the review. For a Binance Agentic Wallet, copy the unsigned details and use Binance’s external signing flow.");
+        report("Review the details first. For a Binance Agentic Wallet, open Use Terminal with Binance CLI to copy the signing commands.");
         el("review").scrollIntoView({block: "nearest"});
     }
 
