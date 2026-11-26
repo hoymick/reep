@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=compact-intro-1">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
-  <script type="module" src="app.mjs?v=linked-agent-id-1"></script>
+  <script type="module" src="app.mjs?v=invoice-number-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -328,11 +328,11 @@
             <button class="primary">Review creation</button>
           </form>
           <div class="panel resource">
-            <h2>Find a request</h2>
+            <h2>Find an invoice</h2>
             <form id="chain-lookup" class="chain-fields">
-              <label for="chain-id">Request ID</label>
-              <input id="chain-id" class="numeric" inputmode="numeric" pattern="[1-9][0-9]{0,77}" maxlength="78" required>
-              <button class="secondary">Load request</button>
+              <label for="chain-id">Invoice number</label>
+              <input id="chain-id" class="numeric" inputmode="numeric" placeholder="00001" maxlength="79" required>
+              <button class="secondary">Load invoice</button>
             </form>
             <div id="chain-request"></div>
           </div>

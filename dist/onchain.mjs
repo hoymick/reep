@@ -1,7 +1,8 @@
+import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs";
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewCommand, saveAgenticAddress } from "./agentic.mjs?v=agent-id-only-1";
 import { selectedProvider } from "./wallet.mjs";
-import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, requestId, toWei } from "./chain.mjs";
+import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, toWei } from "./chain.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
 
 export function mountOnchain() {
@@ -22,6 +23,7 @@ export function mountOnchain() {
     let receiptUrl;
     let confirmedHash;
     let intendedPayer;
+    let displayedRequest;
 
     const manualCopy = document.createElement("details");
     append(manualCopy, "summary", "Show unsigned transaction JSON");
@@ -37,6 +39,7 @@ export function mountOnchain() {
         sender.value = linked;
         sender.readOnly = Boolean(linked);
         updateWalletLinks();
+        renderRequest();
     }
 
     function updateWalletLinks() {
@@ -89,27 +92,40 @@ export function mountOnchain() {
         return node;
     }
 
-    async function loadRequest() {
-        const current = await readRequest(contract, requestId(el("id").value.trim()));
-        const expired = current.expiry <= Date.now() / 1000;
+    function renderRequest() {
+        if (!displayedRequest) return;
+        const current = displayedRequest;
+        const now = Date.now() / 1000;
         const box = el("request");
         box.replaceChildren();
-        append(box, "h3", "Request #" + current.id);
+        append(box, "h3", "Invoice #" + invoiceNumber(current.id));
         append(box, "p", formatBNB(current.amount) + " BNB");
         append(box, "p", "Recipient: " + current.recipient);
-        append(box, "p", current.payer ? "Paid" : current.closed ? "Cancelled" : expired ? "Expired" : "Awaiting payment");
-        if (!current.closed) {
-            for (const kind of expired ? ["cancel"] : ["pay", "cancel"]) {
-                const button = append(box, "button", kind === "pay" ? "Pay " + formatBNB(current.amount) + " BNB" : "Review cancellation");
-                button.type = "button";
-                button.className = "secondary";
-                button.addEventListener("click", () => run(async () => {
-                    const fresh = await readRequest(contract, current.id);
-                    await startAction(kind, {request: fresh});
-                }));
-            }
+        append(box, "p", "Expires: " + new Date(current.expiry * 1000).toLocaleString());
+        append(box, "p", current.payer ? "Paid" : current.closed ? "Cancelled" : current.expiry <= now ? "Expired" : "Awaiting payment");
+        const wallet = agenticAddress();
+        if (!current.closed && !wallet) {
+            append(box, "p", "Link your Agent ID to take action on this invoice.");
         }
-        report("Request read from BNB Smart Chain.");
+        for (const kind of invoiceActions(current, wallet, now)) {
+            const button = append(box, "button", kind === "pay" ? "Pay " + formatBNB(current.amount) + " BNB" : "Review cancellation");
+            button.type = "button";
+            button.className = "secondary";
+            button.disabled = busy;
+            button.addEventListener("click", () => run(async () => {
+                const fresh = await readRequest(contract, current.id);
+                await startAction(kind, {request: fresh});
+            }));
+        }
+    }
+
+    async function loadRequest() {
+        displayedRequest = undefined;
+        el("request").replaceChildren();
+        displayedRequest = await readRequest(contract, invoiceId(el("id").value));
+        el("id").value = invoiceNumber(displayedRequest.id);
+        renderRequest();
+        report("Invoice read from BNB Smart Chain.");
     }
 
     async function startAction(kind, data) {
@@ -275,8 +291,9 @@ export function mountOnchain() {
         }
         if (confirmedHash === hash) return result.state;
         const id = result.id.toString();
-        el("id").value = id;
-        const share = link(el("receipt-link"), " Open shareable request #" + id, "#request-" + id);
+        const number = invoiceNumber(result.id);
+        el("id").value = number;
+        const share = link(el("receipt-link"), " Open shareable invoice #" + number, "#request-" + id);
         share.className = "request-share";
         if (review.kind === "create" && intendedPayer) {
             const peer = intendedPayer.address;
@@ -289,7 +306,7 @@ export function mountOnchain() {
         }
         confirmedHash = hash;
         await loadRequest();
-        report(review.kind === "pay" ? "Request #" + id + " paid on-chain." : "Confirmed on-chain for request #" + id + ".");
+        report(review.kind === "pay" ? "Invoice #" + number + " paid on-chain." : "Confirmed on-chain for invoice #" + number + ".");
         return result.state;
     }
 
@@ -301,7 +318,7 @@ export function mountOnchain() {
     });
 
     function openSharedRequest() {
-        const match = location.hash.match(/^#request-([1-9]\d{0,77})$/);
+        const match = location.hash.match(/^#request-(\d{1,78})$/);
         if (!contract || !match) return;
         el("id").value = match[1];
         run(loadRequest);

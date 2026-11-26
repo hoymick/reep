@@ -25,7 +25,7 @@ export function parseAction(command) {
         ["defi", /^(?:defi|staking position|check staking|my staking position)[.!?]?$/i],
         ["bridge", new RegExp("^bridge " + amount + " bnb to (base|arbitrum|ethereum) " + address + "$", "i")],
         ["named-send", new RegExp("^send\\s+\\$?" + amount + "\\s+usd(?:\\s+worth)?\\s+of\\s+bnb\\s+to\\s+([a-z0-9]{3,15}\\.ai)[.!]?$", "i")],
-        ["pay", /^pay(?: request)? #?([1-9]\d{0,77})$/i],
+        ["pay", /^pay(?: (?:request|invoice))? #?(\d{1,78})$/i],
         ["native", new RegExp("^send\\s+" + amount + "\\s+bnb\\s+to\\s+" + agentId + "[.!?]?$", "i")],
         ["token", new RegExp("^send " + amount + " tokens? " + address + " to " + agentId + "$", "i")],
         ["swap", new RegExp("^swap " + amount + " bnb (?:for|to) " + address + "$", "i")],

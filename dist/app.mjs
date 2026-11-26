@@ -1,3 +1,4 @@
+import { invoiceId, invoiceNumber } from "./invoice.mjs";
 import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
@@ -11,9 +12,9 @@ import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName }
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
-import { mountOnchain } from "./onchain.mjs?v=linked-agent-id-1";
+import { mountOnchain } from "./onchain.mjs?v=invoice-number-1";
 import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
-import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
+import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs?v=invoice-number-1";
 
 const byId = id => document.getElementById(id);
 const chat = byId("chat");
@@ -297,7 +298,10 @@ async function answerAction({kind, args}) {
         return;
     }
     if (kind === "pay") {
-        actionLink(message("Open request #" + first + " to check the recipient and exact amount."), "Open payment request", "#request-" + first);
+        try {
+            const id = invoiceId(first);
+            actionLink(message("Open invoice #" + invoiceNumber(id) + " to check the recipient and exact amount."), "Open invoice", "#request-" + id);
+        } catch (error) { message(error.message); }
         return;
     }
     if (kind === "native") {
@@ -437,7 +441,7 @@ function showChatMenu(more = false, greeting = "What would you like to do?") {
 
 const firstQuestion = {
     request:"How much BNB do you want to request?",
-    pay:"What’s the request ID? You can also paste a REEP request link.",
+    pay:"What’s the invoice number? You can also paste a REEP payment link.",
     send:"How much do you want to send? Enter an amount in BNB or USD.",
     swap:"How much BNB do you want to swap?",
     stake:"How much BNB do you want to stake?",
@@ -501,8 +505,8 @@ function draftRequest(amount) {
 function acceptGuide(input) {
     const {kind, amount, usd} = guided;
     if (kind === "pay") {
-        const match = input.match(/^(?:#|https:\/\/reep-axm\.pages\.dev\/#request-)?([1-9]\d{0,77})$/i);
-        if (!match) return askGuide("Enter a positive request ID, such as 1, or paste its REEP request link.");
+        const match = input.match(/^(?:#|https:\/\/reep-axm\.pages\.dev\/#request-)?(\d{1,78})$/i);
+        if (!match) return askGuide("Enter an invoice number like 00001 or paste its REEP payment link.");
         guided = undefined;
         return void answerAction({kind,args:[match[1]]});
     }

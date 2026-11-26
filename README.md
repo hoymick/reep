@@ -93,6 +93,10 @@ Serve `dist/` over localhost or HTTPS. Open Ask REEP to draft a payment request 
 
 `contracts/ReepRequests.sol` is a Solidity contract for direct native BNB settlement. The contract checks Agent ID at request creation and settlement, requires exact payment, and supports expiry, cancellation, and one-time payment. It has no owner controls or fees.
 
+REEP displays invoice numbers padded to five digits, for example `00001`. Lookup accepts padded and unpadded numbers, and existing payment links use the original on-chain ID. A linked Agent ID is needed to act. The creator can cancel an open request and any other eligible Agent ID holder can pay it before expiry.
+
+`contracts/ReepInvoices.sol` is the proposed designated-payer contract. It records the payer at creation, restricts payment to that wallet, and keeps reads public. It requires a separate deployment and app integration before it can be used on mainnet.
+
 ## Reproduce the mainnet deployment
 
 1. Open REEP at `#deploy` to review the reproducible deployment artifact for `contracts/ReepRequests.sol`. The build uses Solidity v0.8.35+commit.47b9dedd, Shanghai and 200 optimizer runs. Download the standard JSON input from that page for BscScan verification.
