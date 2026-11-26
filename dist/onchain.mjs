@@ -9,13 +9,8 @@ export function mountOnchain() {
     const report = message => { el("status").textContent = message; };
     const contract = REEP_CONTRACT;
     const sender = el("sender");
-    sender.value = agenticIdentity();
     const linkWallet = el("link-wallet");
     const linkReviewedWallet = el("link-reviewed-wallet");
-    addEventListener("reep-agentic-address", () => {
-        sender.value = agenticIdentity();
-        updateWalletLinks();
-    });
     const controls = [...el("workspace").querySelectorAll("button")];
     const agenticPreview = addAgenticPreview(el("copy").parentElement);
     el("sender").required = false;
@@ -37,14 +32,22 @@ export function mountOnchain() {
     transactionJson.setAttribute("aria-label", "Unsigned transaction JSON");
     el("copy").parentElement.after(manualCopy);
 
+    function syncSender() {
+        const linked = agenticIdentity();
+        sender.value = linked;
+        sender.readOnly = Boolean(linked);
+        updateWalletLinks();
+    }
+
     function updateWalletLinks() {
         const saved = agenticAddress();
+        const linkedId = agenticIdentity();
         const selected = sender.value.trim().toLowerCase();
         const reviewed = review?.transaction.from.toLowerCase();
-        for (const [button, address] of [[linkWallet, selected === agenticIdentity() ? saved : selected], [linkReviewedWallet, reviewed]]) {
+        for (const [button, address] of [[linkWallet, selected === linkedId ? saved : selected], [linkReviewedWallet, reviewed]]) {
             const linked = Boolean(saved && saved === address);
             button.textContent = linked ? "Agentic Wallet linked" : "Link Agentic Wallet";
-            button.disabled = busy || linked || !address;
+            button.disabled = busy || Boolean(linkedId) || !address;
         }
     }
 
@@ -111,8 +114,9 @@ export function mountOnchain() {
 
     async function startAction(kind, data) {
         const provider = selectedProvider();
-        if (!sender.value.trim()) throw Error("Enter your Agent ID.");
-        const signer = await resolveAgentId(sender.value, rpc);
+        const identity = agenticIdentity() || sender.value.trim();
+        if (!identity) throw Error("Enter your Agent ID.");
+        const signer = await resolveAgentId(identity, rpc);
         if (kind === "create" && data.intendedPayer?.address === signer.address) {
             throw Error("Choose a payer different from your own wallet.");
         }
@@ -181,6 +185,7 @@ export function mountOnchain() {
     }
 
     function linkAddress(value) {
+        if (agenticIdentity()) return;
         return run(async () => {
             const persisted = await saveAgenticAddress(value);
             report(persisted ? "Agentic Wallet linked on this device. Approve transactions through your wallet."
@@ -192,7 +197,8 @@ export function mountOnchain() {
     linkReviewedWallet.addEventListener("click", () => {
         if (review?.agentId) linkAddress(review.agentId);
     });
-    updateWalletLinks();
+    addEventListener("reep-agentic-address", syncSender);
+    syncSender();
 
     el("create").addEventListener("submit", event => {
         event.preventDefault();

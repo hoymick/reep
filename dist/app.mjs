@@ -11,7 +11,7 @@ import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName }
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
-import { mountOnchain } from "./onchain.mjs?v=agent-id-only-1";
+import { mountOnchain } from "./onchain.mjs?v=linked-agent-id-1";
 import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
 import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 
