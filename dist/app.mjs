@@ -1,17 +1,17 @@
 import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
-import { mountDefi } from "./defi.mjs?v=agent-id-actions-1";
-import { mountMessages } from "./messages.mjs?v=agent-id-actions-1";
+import { mountDefi } from "./defi.mjs?v=wallet-review-2";
+import { mountMessages } from "./messages.mjs?v=wallet-review-2";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
-import { confirmTransfer, mountSend } from "./send.mjs?v=agent-id-actions-1";
-import { mountBridge } from "./bridge.mjs?v=agent-id-actions-1";
-import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs?v=agent-id-actions-1";
+import { confirmTransfer, mountSend } from "./send.mjs?v=wallet-review-2";
+import { mountBridge } from "./bridge.mjs?v=wallet-review-2";
+import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs?v=wallet-review-2";
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
-import { mountOnchain } from "./onchain.mjs?v=agent-id-actions-1";
+import { mountOnchain } from "./onchain.mjs?v=wallet-review-2";
 import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
 import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
 

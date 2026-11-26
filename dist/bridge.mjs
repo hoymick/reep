@@ -1,6 +1,6 @@
 import { ADDRESS, HASH, formatBNB, rpc, toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs?v=agent-id-actions-1";
-import { confirmTransfer } from "./send.mjs?v=agent-id-actions-1";
+import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs?v=wallet-review-2";
+import { confirmTransfer } from "./send.mjs?v=wallet-review-2";
 
 const api = "https://1click.chaindefuser.com/v0/";
 const origin = "nep141:bnb.omdep.near";
@@ -143,7 +143,7 @@ export function mountBridge() {
             liveQuote = undefined;
             transaction = undefined;
             result.hidden = preview.details.hidden = verify.hidden = true;
-            preview.command.value = "";
+            preview.setCommand("");
             status.textContent = "Getting a read-only quote…";
             const revision = formRevision;
             const intent = {from:from.value.trim(),recipient:recipient.value.trim(),chain:chain.value,amount:amount.value.trim()};
@@ -183,7 +183,7 @@ export function mountBridge() {
         review.textContent = describe(available)+" · Deposit address "+unsigned.to+" · Deposit deadline "+new Date(deadline).toLocaleString()+".";
         deposit.value = unsigned.to;
         commit.hidden = true;
-        preview.command.value = agenticPreviewCommand(unsigned);
+        preview.setCommand(agenticPreviewCommand(unsigned));
         preview.details.hidden = false;
         preview.details.open = true;
         verify.hidden = false;

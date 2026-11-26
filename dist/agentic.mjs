@@ -79,6 +79,17 @@ export function showAgenticName(input) {
     return update;
 }
 
+export async function saveAgenticAddress(address) {
+    savedAddress = address ? await checkAgenticAddress(address) : "";
+    let persisted = true;
+    try {
+        if (savedAddress) localStorage.setItem(storageKey, savedAddress);
+        else localStorage.removeItem(storageKey);
+    } catch { persisted = false; }
+    dispatchEvent(new Event("reep-agentic-address"));
+    return persisted;
+}
+
 export function mountAgenticAddress() {
     const panel = document.createElement("form");
     panel.className = "panel resource chain-fields";
@@ -102,21 +113,16 @@ export function mountAgenticAddress() {
     panel.append(title,label,input,save,status);
     const refreshName = showAgenticName(input);
     document.getElementById("wallet").querySelector(".section-heading").after(panel);
+    addEventListener("reep-agentic-address", () => {
+        input.value = agenticAddress();
+        refreshName();
+    });
     panel.addEventListener("submit", async event => {
         event.preventDefault();
         if (save.disabled) return;
         save.disabled = true;
         try {
-            const entered = input.value.trim();
-            savedAddress = entered ? await checkAgenticAddress(entered) : "";
-            input.value = savedAddress;
-            refreshName();
-            let persisted = true;
-            try {
-                if (savedAddress) localStorage.setItem(storageKey, savedAddress);
-                else localStorage.removeItem(storageKey);
-            } catch { persisted = false; }
-            dispatchEvent(new Event("reep-agentic-address"));
+            const persisted = await saveAgenticAddress(input.value.trim());
             status.textContent = savedAddress
                 ? "Agent ID verified. Address ready for REEP actions" + (persisted ? " on this device." : " until this page closes.")
                 : "Agentic Wallet address cleared.";
@@ -151,28 +157,65 @@ export function addAgenticPreview(anchor) {
     command.style.width = "100%";
     command.className = "numeric";
     command.setAttribute("aria-label","Binance CLI preview command");
-    const copy = document.createElement("button");
-    copy.type = "button";
-    copy.className = "quiet";
-    copy.textContent = "Copy preview command";
     const feedback = document.createElement("small");
-    feedback.setAttribute("role","status");
-    copy.addEventListener("click", async () => {
-        try {
-            await navigator.clipboard.writeText(command.value);
-            feedback.textContent = "Preview command copied.";
-        } catch {
-            command.focus();
-            command.select();
-            feedback.textContent = "Copy the selected preview command.";
-        }
-    });
-    const execute = document.createElement("code");
-    execute.textContent = cliName() + " contract-call execute --requestId REQUEST_ID --json";
+    feedback.setAttribute("role", "status");
+    function copyButton(label, field, success) {
+        const button = document.createElement("button");
+        button.className = "quiet";
+        button.type = "button";
+        button.textContent = label;
+        button.addEventListener("click", async () => {
+            const value = field.value;
+            try {
+                await navigator.clipboard.writeText(value);
+                if (field.value === value) feedback.textContent = success;
+            } catch {
+                if (field.value !== value) return;
+                field.select();
+                feedback.textContent = "Command selected. Copy it manually.";
+            }
+        });
+        return button;
+    }
+    const previewCopy = copyButton("Copy preview command", command, "Preview command copied.");
     const next = document.createElement("p");
-    next.append("After reviewing the preview, replace REQUEST_ID with the requestId it returned and run ",execute,
-        ". If Binance asks for app approval, approve it there and find the hash in wallet activity. Paste the transaction hash into REEP to check the receipt.");
-    details.append(summary,help,command,copy,feedback,next);
+    next.textContent = "2. After checking the preview, paste its requestId to generate the execute command. Running it submits the reviewed action.";
+    const idLabel = document.createElement("label");
+    idLabel.append("Preview request ID");
+    const id = document.createElement("input");
+    id.className = "numeric";
+    id.placeholder = "Paste requestId";
+    id.maxLength = 128;
+    id.autocomplete = "off";
+    id.spellcheck = false;
+    idLabel.append(id);
+    const execute = document.createElement("input");
+    execute.className = "numeric";
+    execute.readOnly = true;
+    execute.setAttribute("aria-label", "Binance CLI execute command");
+    const executeCopy = copyButton("Copy execute command", execute, "Execute command copied.");
+    function updateExecute() {
+        const requestId = id.value.trim();
+        const valid = /^[A-Za-z0-9_-]{1,128}$/.test(requestId);
+        execute.value = cliName() + " contract-call execute --requestId " + (valid ? requestId : "REQUEST_ID") + " --json";
+        executeCopy.disabled = !valid || !command.value;
+        feedback.textContent = requestId && !valid ? "Paste only the requestId value from the preview." : "";
+    }
+    id.addEventListener("input", updateExecute);
+    id.addEventListener("keydown", event => {
+        if (event.key === "Enter") event.preventDefault();
+    });
+    function setCommand(value) {
+        command.value = value;
+        id.value = "";
+        id.disabled = previewCopy.disabled = !value;
+        updateExecute();
+    }
+    const receipt = document.createElement("p");
+    receipt.textContent = "3. If Binance asks for approval, confirm in its app. Paste the returned transaction hash or copy it from wallet activity to check your receipt.";
+    help.textContent = "1. Run this preview on the computer paired with your Binance Agentic Wallet. Check the amount, destination, and risk results.";
+    details.append(summary, help, command, previewCopy, next, idLabel, execute, executeCopy, feedback, receipt);
     anchor.after(details);
-    return {details,command};
+    setCommand("");
+    return {details, setCommand};
 }

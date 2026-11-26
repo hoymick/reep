@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=compact-intro-1">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
-  <script type="module" src="app.mjs?v=market-fallback-1"></script>
+  <script type="module" src="app.mjs?v=wallet-review-2"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -317,7 +317,10 @@
             <h2>Create a request</h2>
             <label for="chain-sender">Your wallet address for contract actions</label>
             <input id="chain-sender" class="numeric" placeholder="0x… or name.ai" maxlength="42" required>
-            <button type="button" class="secondary" id="chain-connect">Use connected wallet</button>
+            <div class="chain-actions">
+              <button type="button" class="secondary" id="chain-link-wallet">Link Agentic Wallet</button>
+              <button type="button" class="secondary" id="chain-connect">Use connected wallet</button>
+            </div>
             <label for="chain-payer">Ask this wallet or Agent ID to pay (optional)</label>
             <input id="chain-payer" class="numeric" placeholder="0x… or name.ai" maxlength="42" spellcheck="false" autocomplete="off" autocapitalize="none">
             <label for="chain-amount">Amount in BNB</label>
@@ -338,7 +341,10 @@
         <section id="chain-review" class="panel resource chain-result" hidden aria-labelledby="chain-review-title">
           <h2 id="chain-review-title">Transaction review</h2>
           <dl id="chain-details"></dl>
-          <div class="chain-actions"><button class="primary" id="chain-approve">Open browser wallet</button><button class="secondary" id="chain-copy">Copy transaction details</button></div>
+          <div class="chain-actions"><button class="primary" id="chain-approve">Open browser wallet</button><button class="secondary" id="chain-copy">Copy transaction details</button>
+            <button class="secondary" id="chain-link-reviewed-wallet" type="button">Link Agentic Wallet</button>
+            <a class="quiet" href="#wallet">Wallet Helper setup</a>
+          </div>
           <p>For an external wallet, use these exact details and confirm the action yourself before entering its transaction hash.</p>
           <form id="chain-receipt" class="chain-fields">
             <label for="chain-hash">Transaction hash</label>

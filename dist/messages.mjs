@@ -1,5 +1,5 @@
 import { toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticPreviewCommand } from "./agentic.mjs?v=agent-id-actions-1";
+import { addAgenticPreview, agenticPreviewCommand } from "./agentic.mjs?v=wallet-review-2";
 import { addWalletHelperDownloads, addWalletHelperPayment } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
@@ -400,8 +400,8 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
         }
         details.append(element("p", { className: "numeric", textContent: request.amount + " BNB · " + peer.wallet }), actions);
         const terminal = addAgenticPreview(actions);
-        terminal.command.value = agenticPreviewCommand({from:profile.wallet,to:peer.wallet,
-            value:"0x"+toWei(request.amount).toString(16),data:"0x"});
+        terminal.setCommand(agenticPreviewCommand({from:profile.wallet,to:peer.wallet,
+            value:"0x"+toWei(request.amount).toString(16),data:"0x"}));
         card.append(details);
         return card;
     }
