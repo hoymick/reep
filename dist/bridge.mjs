@@ -1,6 +1,6 @@
 import { ADDRESS, HASH, formatBNB, rpc, toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs?v=wallet-review-2";
-import { confirmTransfer } from "./send.mjs?v=wallet-review-2";
+import { addAgenticPreview, agenticIdentity, agenticPreviewCommand, resolveAgenticWallet, showAgenticName } from "./agentic.mjs?v=agent-id-first-1";
+import { confirmTransfer } from "./send.mjs?v=agent-id-first-1";
 
 const api = "https://1click.chaindefuser.com/v0/";
 const origin = "nep141:bnb.omdep.near";
@@ -70,11 +70,12 @@ export function mountBridge() {
         node.required = true;
         return node;
     }
-    const from = field(form,"bridge-from","Agentic Wallet address and BNB refund address");
-    from.value = agenticAddress();
+    const from = field(form,"bridge-from","Your Agent ID or BNB refund wallet address");
+    from.value = agenticIdentity();
+    from.placeholder = "name.ai or 0x…";
     const refreshAgenticName = showAgenticName(from);
     addEventListener("reep-agentic-address", () => {
-        from.value = agenticAddress();
+        from.value = agenticIdentity();
         refreshAgenticName();
     });
     const recipient = field(form,"bridge-recipient","Destination wallet address");
@@ -147,7 +148,7 @@ export function mountBridge() {
             status.textContent = "Getting a read-only quote…";
             const revision = formRevision;
             const intent = {from:from.value.trim(),recipient:recipient.value.trim(),chain:chain.value,amount:amount.value.trim()};
-            intent.from = await checkAgenticAddress(intent.from);
+            intent.from = (await resolveAgenticWallet(intent.from)).address;
             const candidate = await bridgeQuote(intent);
             if (revision !== formRevision) {
                 status.textContent = "Bridge details changed. Preview a fresh quote.";

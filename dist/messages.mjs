@@ -1,5 +1,6 @@
-import { toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticPreviewCommand } from "./agentic.mjs?v=wallet-review-2";
+import { resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
+import { rpc, toWei } from "./chain.mjs";
+import { addAgenticPreview, agenticPreviewCommand } from "./agentic.mjs?v=agent-id-first-1";
 import { addWalletHelperDownloads, addWalletHelperPayment } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
@@ -62,7 +63,7 @@ function sameDevice(device, publicKey) {
     return device && device.publicKey.x === publicKey.x && device.publicKey.y === publicKey.y;
 }
 
-export function mountMessages({ provider, wallet, agenticAddress } = {}) {
+export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     const root = document.getElementById("messages");
     const get = id => root.querySelector("#msg-" + id);
     const auth = get("auth");
@@ -168,11 +169,11 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
     async function start(useBrowser, manual = false) {
         resumeSignIn = undefined;
         retrySignIn.hidden = true;
-        const nextWallet = (useBrowser ? wallet?.() : address.value.trim())?.toLowerCase();
-        if (!addressPattern.test(nextWallet ?? "")) throw new Error(useBrowser
-            ? "Connect your browser wallet first, or enter your Binance Agentic Wallet address."
-            : "Enter your full Agentic Wallet address.");
-        address.value = nextWallet;
+        const identity = useBrowser ? {address:wallet?.()?.toLowerCase()}
+            : await resolvePaymentAddress(address.value, rpc);
+        const nextWallet = identity.address;
+        if (!addressPattern.test(nextWallet ?? "")) throw new Error("Connect your browser wallet first, or enter your Agent ID.");
+        address.value = identity.name || nextWallet;
         device = await loadDevice(nextWallet, true);
         challenge = await api("challenge", { wallet: nextWallet, publicKey: device.publicKey, discoverable: discoverable.checked });
         if (useBrowser) {
@@ -670,7 +671,7 @@ export function mountMessages({ provider, wallet, agenticAddress } = {}) {
             initialized = true;
             await returnFromHelper();
         }
-        if (!root.hidden && !address.value) address.value = agenticAddress?.() || wallet?.() || "";
+        if (!root.hidden && !address.value) address.value = agenticIdentity?.() || wallet?.() || "";
         if (!initialized) {
             initialized = true;
             await loadProfile();

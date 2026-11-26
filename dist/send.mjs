@@ -2,7 +2,7 @@ import { addWalletHelperPayment } from "./wallet-helper.mjs?v=agent-id-actions-1
 import { findTokenPool } from "./meme-chart.mjs";
 import { resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
-import { addAgenticPreview, agenticAddress, agenticPreviewCommand, checkAgenticAddress, showAgenticName } from "./agentic.mjs?v=wallet-review-2";
+import { addAgenticPreview, agenticIdentity, agenticPreviewCommand, resolveAgenticWallet, showAgenticName } from "./agentic.mjs?v=agent-id-first-1";
 import { ADDRESS, HASH, MAINNET, STAKE_HUB, rpc } from "./chain.mjs";
 const undelegatedTopic = "0x3aace7340547de7b9156593a7652dc07ee900cea3fd8f82cb6c9d38b40829802";
 const claimedTopic = "0xf7a40077ff7a04c7e61f6f26fb13774259ddf1b6bce9ecf26a8276cdd3992683";
@@ -329,19 +329,22 @@ export function mountSend() {
     const el = id => document.getElementById("send-" + id);
     const signerLabel = document.createElement("label");
     signerLabel.htmlFor = "send-agentic-address";
-    signerLabel.textContent = "Agentic Wallet address";
+    signerLabel.textContent = "Your Agent ID or wallet address";
     const signer = document.createElement("input");
     signer.id = signerLabel.htmlFor;
     signer.className = "numeric";
-    signer.placeholder = "0x…";
+    signer.placeholder = "name.ai or 0x…";
+    signer.autocomplete = "off";
+    signer.spellcheck = false;
+    signer.autocapitalize = "none";
     signer.maxLength = 42;
-    signer.value = agenticAddress();
+    signer.value = agenticIdentity();
     const help = document.createElement("p");
-    help.textContent = "Enter your Agentic Wallet address to choose REEP Wallet Helper for native BNB or prepare commands for the Binance CLI. Leave it blank to use a browser wallet.";
+    help.textContent = "Enter your Agent ID to prepare the transaction from its registered wallet. Leave this blank to use a browser wallet.";
     el("kind").previousElementSibling.before(signerLabel, signer, help);
     const refreshAgenticName = showAgenticName(signer);
     addEventListener("reep-agentic-address", () => {
-        signer.value = agenticAddress();
+        signer.value = agenticIdentity();
         refreshAgenticName();
     });
     const preview = addAgenticPreview(el("confirm"));
@@ -473,11 +476,12 @@ export function mountSend() {
             entry.textContent = value;
             details.append(name,entry);
         }
-        if (review.recipientName) {
+        for (const [label, handle] of [["Your Agent ID", review.senderName], ["Recipient Agent ID", review.recipientName]]) {
+            if (!handle) continue;
             const name = document.createElement("dt");
-            name.textContent = "Recipient Agent ID";
+            name.textContent = label;
             const value = document.createElement("dd");
-            value.textContent = review.recipientName;
+            value.textContent = handle;
             details.append(name, value);
         }
         const tx = review.transaction;
@@ -528,8 +532,8 @@ export function mountSend() {
                 el("stake-minimum").textContent = "The network minimum will be checked during review.";
             });
         }
-        el("recipient-label").textContent = stake ? "Validator operator address" : "Recipient wallet or Agent ID";
-        el("recipient").placeholder = stake ? "0x…" : "0x… or name.ai";
+        el("recipient-label").textContent = stake ? "Validator operator address" : "Recipient Agent ID or wallet address";
+        el("recipient").placeholder = stake ? "0x…" : "name.ai or 0x…";
         el("recipient-field").hidden = swap;
         el("recipient").required = !swap;
         el("slippage-field").hidden = !swap;
@@ -596,9 +600,15 @@ export function mountSend() {
             const token = kind === "token" || swap ? el("token").value.trim() : null;
             if (!swap) address(recipient);
             if (token !== null) address(token);
-            const agentic = Boolean(signer.value.trim());
-            const resolveFrom = async () => agentic
-                ? checkAgenticAddress(signer.value.trim(), kind === "stake" ? stakingRpc : rpc) : (await walletAccount(true)).from;
+            const senderInput = signer.value.trim();
+            const agentic = Boolean(senderInput);
+            let senderName;
+            const resolveFrom = async () => {
+                if (!agentic) return (await walletAccount(true)).from;
+                const identity = await resolveAgenticWallet(senderInput, kind === "stake" ? stakingRpc : rpc);
+                senderName = identity.name;
+                return identity.address;
+            };
             const from = kind === "stake" || swap ? resolveFrom : await resolveFrom();
             review = swap
                 ? await prepareSwap({from,amount,token,slippage:Number(el("slippage").value),sell:kind === "sell"})
@@ -606,6 +616,7 @@ export function mountSend() {
                 : kind === "stake" ? await prepareStake({from,validator:recipient,amount})
                     : await prepareTransfer({from,recipient,amount,token});
             review.agentic = agentic;
+            review.senderName = senderName;
             if (destination?.name) review.recipientName = destination.name;
             if (agentic && kind === "native") {
                 const reviewedAmount = formatUnits(BigInt(review.transaction.value),18);

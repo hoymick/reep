@@ -1,17 +1,17 @@
 import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
-import { mountDefi } from "./defi.mjs?v=wallet-review-2";
-import { mountMessages } from "./messages.mjs?v=wallet-review-2";
+import { mountDefi } from "./defi.mjs?v=agent-id-first-1";
+import { mountMessages } from "./messages.mjs?v=agent-id-first-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
-import { confirmTransfer, mountSend } from "./send.mjs?v=wallet-review-2";
-import { mountBridge } from "./bridge.mjs?v=wallet-review-2";
-import { agenticAddress, mountAgenticAddress, readAgenticName } from "./agentic.mjs?v=wallet-review-2";
+import { confirmTransfer, mountSend } from "./send.mjs?v=agent-id-first-1";
+import { mountBridge } from "./bridge.mjs?v=agent-id-first-1";
+import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName, selectedAgentId } from "./agentic.mjs?v=agent-id-first-1";
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
-import { mountOnchain } from "./onchain.mjs?v=wallet-review-2";
+import { mountOnchain } from "./onchain.mjs?v=agent-id-first-1";
 import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
 import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
 
@@ -685,12 +685,12 @@ function updateWalletSelection() {
     const agentic = agenticAddress();
     const active = agentic || connectedAccount;
     connect.classList.toggle("numeric", Boolean(connectedAccount && !agentic));
-    connect.textContent = agentic ? "Agentic Wallet" : connectedAccount
+    connect.textContent = agentic ? (selectedAgentId() || "Agentic Wallet") : connectedAccount
         ? connectedAccount.slice(0, 6) + "…" + connectedAccount.slice(-4) : "Connect browser wallet";
     if (agentic) connect.removeAttribute("aria-haspopup");
     else connect.setAttribute("aria-haspopup", "dialog");
     connectedWallet.hidden = !active;
-    connectedWallet.textContent = agentic ? "Selected Agentic Wallet · " + agentic : connectedAccount
+    connectedWallet.textContent = agentic ? (selectedAgentId() || "Selected Agentic Wallet") + " · " + agentic : connectedAccount
         ? "Connected via " + selectedWalletName() + " · " + connectedAccount : "";
     walletConnect.textContent = connectedAccount ? "Change browser wallet" : "Connect browser wallet";
     const browserDetails = byId("browser-wallet-options");
@@ -893,7 +893,7 @@ document.querySelector(".skip-link").addEventListener("click", event => {
 });
 window.addEventListener("hashchange", showScreen);
 showScreen();
-mountMessages({ provider: selectedProvider, wallet: () => connectedAccount, agenticAddress });
+mountMessages({ provider: selectedProvider, wallet: () => connectedAccount, agenticIdentity });
 const appearance = byId("appearance");
 try {
     const savedAppearance = localStorage.getItem("reep.appearance");

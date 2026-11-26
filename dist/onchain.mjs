@@ -1,5 +1,5 @@
 import { resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
-import { addAgenticPreview, agenticAddress, agenticPreviewCommand, saveAgenticAddress, showAgenticName } from "./agentic.mjs?v=wallet-review-2";
+import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewCommand, saveAgenticAddress, showAgenticName } from "./agentic.mjs?v=agent-id-first-1";
 import { selectedProvider, walletForReview } from "./wallet.mjs";
 import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, requestId, toWei } from "./chain.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
@@ -9,14 +9,14 @@ export function mountOnchain() {
     const report = message => { el("status").textContent = message; };
     const contract = REEP_CONTRACT;
     const sender = el("sender");
-    sender.value = agenticAddress();
-    sender.labels[0].textContent = "Your wallet or Agent ID for this action";
+    sender.value = agenticIdentity();
+    sender.labels[0].textContent = "Your Agent ID or wallet address";
     el("connect").textContent = "Use browser wallet instead";
     const refreshAgenticName = showAgenticName(sender);
     const linkWallet = el("link-wallet");
     const linkReviewedWallet = el("link-reviewed-wallet");
     addEventListener("reep-agentic-address", () => {
-        sender.value = agenticAddress();
+        sender.value = agenticIdentity();
         refreshAgenticName();
         updateWalletLinks();
     });
@@ -45,7 +45,7 @@ export function mountOnchain() {
         const saved = agenticAddress();
         const selected = sender.value.trim().toLowerCase();
         const reviewed = review?.transaction.from.toLowerCase();
-        for (const [button, address] of [[linkWallet, selected], [linkReviewedWallet, reviewed]]) {
+        for (const [button, address] of [[linkWallet, selected === agenticIdentity() ? saved : selected], [linkReviewedWallet, reviewed]]) {
             const linked = Boolean(saved && saved === address);
             button.textContent = linked ? "Agentic Wallet linked" : "Link Agentic Wallet";
             button.disabled = busy || linked || !address;
@@ -115,7 +115,7 @@ export function mountOnchain() {
 
     async function startAction(kind, data) {
         const provider = selectedProvider();
-        if (!sender.value.trim()) throw Error("Enter your Agentic Wallet address or choose a browser wallet.");
+        if (!sender.value.trim()) throw Error("Enter your Agent ID or choose a browser wallet.");
         const signer = await resolvePaymentAddress(sender.value, rpc);
         if (kind === "create" && data.intendedPayer?.address === signer.address) {
             throw Error("Choose a payer different from your own wallet.");
@@ -137,6 +137,7 @@ export function mountOnchain() {
         }
         const from = signer.address;
         review = await prepareAction({contract, from, kind, ...data});
+        review.agentId = signer.name;
         intendedPayer = kind === "create" ? data.intendedPayer : undefined;
         transactionJson.value = JSON.stringify({chainId: 56, ...review.transaction});
         agenticPreview.setCommand(agenticPreviewCommand(review.transaction));
@@ -185,8 +186,7 @@ export function mountOnchain() {
 
     function linkAddress(value) {
         return run(async () => {
-            const {address} = await resolvePaymentAddress(value, rpc);
-            const persisted = await saveAgenticAddress(address);
+            const persisted = await saveAgenticAddress(value);
             report(persisted ? "Agentic Wallet linked on this device. Approve transactions through your wallet."
                 : "Agentic Wallet linked until this page closes. Approve transactions through your wallet.");
         });
@@ -194,7 +194,7 @@ export function mountOnchain() {
     sender.addEventListener("input", updateWalletLinks);
     linkWallet.addEventListener("click", () => linkAddress(sender.value.trim()));
     linkReviewedWallet.addEventListener("click", () => {
-        if (review) linkAddress(review.transaction.from);
+        if (review) linkAddress(review.agentId ?? review.transaction.from);
     });
     updateWalletLinks();
 
@@ -314,7 +314,7 @@ export function mountOnchain() {
 
     if (contract) {
         el("workspace").hidden = false;
-        el("deployment").textContent = "Use your Agentic Wallet address to prepare a request or payment. Sign through Binance, then check the receipt.";
+        el("deployment").textContent = "Use your Agent ID to prepare a request or payment. Approve it with your wallet, then check the receipt.";
         addEventListener("hashchange", openSharedRequest);
         openSharedRequest();
     }
