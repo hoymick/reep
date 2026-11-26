@@ -30,7 +30,7 @@ function ownLink(value, pattern) {
     }
 }
 
-const paymentRequestPath = value => ownLink(value, /^#request-[1-9]\d{0,77}$/);
+const paymentRequestPath = value => ownLink(value, /^#(?:request|invoice)-[1-9]\d{0,77}$/);
 const tokenPath = value => ownLink(value, /^#memecoin-0x[0-9a-f]{40}$/i);
 
 function button(textContent, className = "quiet") {

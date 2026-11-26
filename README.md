@@ -95,7 +95,7 @@ Serve `dist/` over localhost or HTTPS. Open Ask REEP to draft a payment request 
 
 REEP displays invoice numbers padded to five digits, for example `00001`. Lookup accepts padded and unpadded numbers, and existing payment links use the original on-chain ID. A linked Agent ID is needed to act. The creator can cancel an open request and any other eligible Agent ID holder can pay it before expiry.
 
-`contracts/ReepInvoices.sol` is the proposed designated-payer contract. It records the payer at creation, restricts payment to that wallet, and keeps reads public. It requires a separate deployment and app integration before it can be used on mainnet.
+`contracts/ReepInvoices.sol` is the proposed designated-payer contract. It records the payer at creation, restricts payment to that wallet, and keeps reads public. The app supports both contracts. Use [the designated-payer deployment review](https://reep-axm.pages.dev/?deploy=invoices#deploy) to estimate gas, approve deployment in a BNB Smart Chain wallet, check the receipt, and download the BscScan verification input. After verifying the source, set `REEP_INVOICE_CONTRACT` in `dist/deployment.mjs` and publish. New invoices will use the designated-payer contract, and links to original payment requests will continue to open their original contract.
 
 ## Reproduce the mainnet deployment
 

@@ -4,7 +4,14 @@ import { ADDRESS, HASH, MAINNET, checkDeployment, formatBNB, rpc } from "./chain
 export function mountDeployment() {
     const el = id => document.getElementById("deploy-" + id);
     const status = text => { el("status").textContent = text; };
-    const storageKey = "reep.deployment.v1";
+    const invoices = new URLSearchParams(location.search).get("deploy") === "invoices";
+    const artifactPath = invoices ? "deploy-invoices/" : "deploy/";
+    const storageKey = invoices ? "reep.invoice-deployment.v1" : "reep.deployment.v1";
+    if (invoices) {
+        el("heading").textContent = "Deploy designated-payer invoices";
+        el("verification-input").href = artifactPath + "standard-input.json";
+        el("verification-guide").textContent = "Verify with Solidity Standard JSON Input and compiler v0.8.30+commit.73712a01 on BscScan. REEP can use the new contract after its verified address is configured.";
+    }
     let artifact;
     let review;
     let busy = false;
@@ -44,7 +51,7 @@ export function mountDeployment() {
 
     async function loadArtifact() {
         if (!artifact) {
-            const response = await fetch("deploy/artifact.json", {signal: AbortSignal.timeout(12000)});
+            const response = await fetch(artifactPath + "artifact.json", {signal: AbortSignal.timeout(12000)});
             if (!response.ok) throw Error("Deployment artifact is unavailable.");
             artifact = await response.json();
             if (!/^0x(?:[0-9a-f]{2})+$/i.test(artifact.input) || !/^0x(?:[0-9a-f]{2})+$/i.test(artifact.runtime)) {

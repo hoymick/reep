@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=compact-intro-1">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
-  <script type="module" src="app.mjs?v=invoice-number-1"></script>
+  <script type="module" src="app.mjs?v=designated-payer-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -320,7 +320,7 @@
             <div class="chain-actions">
               <button type="button" class="secondary" id="chain-link-wallet">Link Agentic Wallet</button>
             </div>
-            <label for="chain-payer">Ask this Agent ID to pay (optional)</label>
+            <label id="chain-payer-label" for="chain-payer">Ask this Agent ID to pay (optional)</label>
             <input id="chain-payer" class="numeric" placeholder="name.ai" maxlength="18" spellcheck="false" autocomplete="off" autocapitalize="none">
             <label for="chain-amount">Amount in BNB</label>
             <input id="chain-amount" class="numeric" inputmode="decimal" maxlength="31" required>
@@ -330,6 +330,10 @@
           <div class="panel resource">
             <h2>Find an invoice</h2>
             <form id="chain-lookup" class="chain-fields">
+              <div id="chain-invoice-version-row" class="chain-fields" hidden>
+                <label for="chain-invoice-version">Invoice type</label>
+                <select id="chain-invoice-version"><option value="legacy">Original payment requests</option><option value="designated">Designated-payer invoices</option></select>
+              </div>
               <label for="chain-id">Invoice number</label>
               <input id="chain-id" class="numeric" inputmode="numeric" placeholder="00001" maxlength="79" required>
               <button class="secondary">Load invoice</button>
@@ -356,7 +360,7 @@
       <p id="chain-status" class="chain-status" role="status"></p>
     </section>
     <section id="deploy" data-view hidden>
-      <div class="section-heading"><h1>Deploy REEP</h1><p>Review deployment of the payment request contract on BNB Smart Chain mainnet. The deploying wallet pays gas.</p></div>
+      <div class="section-heading"><h1 id="deploy-heading">Deploy REEP</h1><p>Review deployment of the payment request contract on BNB Smart Chain mainnet. The deploying wallet pays gas.</p></div>
       <div class="resource-grid">
         <section class="panel resource">
           <h2>1. Review deployment</h2>
@@ -380,8 +384,8 @@
             <p id="deploy-contract-address" class="numeric"></p>
             <a id="deploy-explorer" href="https://bscscan.com" target="_blank" rel="noopener noreferrer">Open contract on BscScan</a>
           </div>
-          <a class="secondary" href="deploy/standard-input.json" download>Download BscScan verification input</a>
-          <p>Use Solidity Standard JSON Input and compiler v0.8.35+commit.47b9dedd. The payment app activates after the verified address is configured.</p>
+          <a class="secondary" id="deploy-verification-input" href="deploy/standard-input.json" download>Download BscScan verification input</a>
+          <p id="deploy-verification-guide">Use Solidity Standard JSON Input and compiler v0.8.35+commit.47b9dedd. The payment app activates after the verified address is configured.</p>
         </section>
       </div>
       <section id="deploy-recovery" class="panel resource chain-result" hidden>

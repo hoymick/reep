@@ -21,3 +21,10 @@ test("legacy invoice controls match the roles supported by the deployed contract
     assert.deepEqual(invoiceActions(invoice, "0xb", 200), []);
     assert.deepEqual(invoiceActions({...invoice, closed:true}, "0xa", 100), []);
 });
+
+test("designated invoices are read-only for unrelated Agent ID holders", () => {
+    const invoice = {recipient:"0xa", designatedPayer:"0xb", expiry:200, closed:false};
+    assert.deepEqual(invoiceActions(invoice, "0xa", 100), ["cancel"]);
+    assert.deepEqual(invoiceActions(invoice, "0xB", 100), ["pay"]);
+    assert.deepEqual(invoiceActions(invoice, "0xc", 100), []);
+});

@@ -1,14 +1,21 @@
-import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs";
+import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewCommand, saveAgenticAddress } from "./agentic.mjs?v=agent-id-only-1";
 import { selectedProvider } from "./wallet.mjs";
-import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, toWei } from "./chain.mjs";
-import { REEP_CONTRACT } from "./deployment.mjs";
+import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, toWei } from "./chain.mjs?v=designated-payer-1";
+import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs?v=designated-payer-1";
 
 export function mountOnchain() {
     const el = id => document.getElementById("chain-" + id);
     const report = message => { el("status").textContent = message; };
-    const contract = REEP_CONTRACT;
+    const createContract = REEP_INVOICE_CONTRACT || REEP_CONTRACT;
+    const lookupVersion = el("invoice-version");
+    el("invoice-version-row").hidden = !REEP_INVOICE_CONTRACT;
+    if (REEP_INVOICE_CONTRACT) {
+        lookupVersion.value = "designated";
+        el("payer").required = true;
+        el("payer-label").textContent = "Designated payer’s Agent ID";
+    }
     const sender = el("sender");
     const linkWallet = el("link-wallet");
     const linkReviewedWallet = el("link-reviewed-wallet");
@@ -16,8 +23,9 @@ export function mountOnchain() {
     const agenticPreview = addAgenticPreview(el("copy").parentElement);
     el("sender").required = false;
     el("create").querySelector("button[type=submit], button:not([type])").textContent = "Create request";
-    let verified = false;
+    const verified = new Set();
     let busy = false;
+    let pendingSharedRequest = false;
     let review;
     let submittedHash;
     let receiptUrl;
@@ -66,16 +74,16 @@ export function mountOnchain() {
         busy = true;
         syncControls();
         try {
-            if (!verified) {
-                await checkDeployment(contract);
-                verified = true;
-            }
             await action();
         } catch (error) {
             report(error.code === 4001 ? "Wallet confirmation cancelled." : error.message || "The action could not be completed.");
         } finally {
             busy = false;
             syncControls();
+            if (pendingSharedRequest) {
+                pendingSharedRequest = false;
+                openSharedRequest();
+            }
         }
     }
 
@@ -92,15 +100,23 @@ export function mountOnchain() {
         return node;
     }
 
+    async function verifyContract(contract) {
+        if (!verified.has(contract)) {
+            await checkDeployment(contract);
+            verified.add(contract);
+        }
+    }
+
     function renderRequest() {
         if (!displayedRequest) return;
-        const current = displayedRequest;
+        const {request:current, contract, restricted} = displayedRequest;
         const now = Date.now() / 1000;
         const box = el("request");
         box.replaceChildren();
         append(box, "h3", "Invoice #" + invoiceNumber(current.id));
         append(box, "p", formatBNB(current.amount) + " BNB");
         append(box, "p", "Recipient: " + current.recipient);
+        append(box, "p", restricted ? "Designated payer: " + current.designatedPayer : "Open to eligible Agent ID wallets.");
         append(box, "p", "Expires: " + new Date(current.expiry * 1000).toLocaleString());
         append(box, "p", current.payer ? "Paid" : current.closed ? "Cancelled" : current.expiry <= now ? "Expired" : "Awaiting payment");
         const wallet = agenticAddress();
@@ -113,22 +129,28 @@ export function mountOnchain() {
             button.className = "secondary";
             button.disabled = busy;
             button.addEventListener("click", () => run(async () => {
-                const fresh = await readRequest(contract, current.id);
-                await startAction(kind, {request: fresh});
+                const fresh = await readRequest(contract, current.id, rpc, restricted);
+                await startAction(kind, {request:fresh, contract, restricted});
             }));
         }
     }
 
-    async function loadRequest() {
+    async function loadRequest(restricted = lookupVersion.value === "designated", id = invoiceId(el("id").value)) {
         displayedRequest = undefined;
         el("request").replaceChildren();
-        displayedRequest = await readRequest(contract, invoiceId(el("id").value));
-        el("id").value = invoiceNumber(displayedRequest.id);
+        const contract = restricted ? REEP_INVOICE_CONTRACT : REEP_CONTRACT;
+        if (!contract) throw Error("Designated-payer invoices are awaiting mainnet activation.");
+        await verifyContract(contract);
+        const request = await readRequest(contract, id, rpc, restricted);
+        displayedRequest = {request, contract, restricted};
+        lookupVersion.value = restricted ? "designated" : "legacy";
+        el("id").value = invoiceNumber(request.id);
         renderRequest();
         report("Invoice read from BNB Smart Chain.");
     }
 
     async function startAction(kind, data) {
+        await verifyContract(data.contract);
         const provider = selectedProvider();
         const identity = agenticIdentity() || sender.value.trim();
         if (!identity) throw Error("Enter your Agent ID.");
@@ -152,7 +174,7 @@ export function mountOnchain() {
             if (prior.state === "pending") throw Error("Check the pending transaction before preparing another action.");
         }
         const from = signer.address;
-        review = await prepareAction({contract, from, kind, ...data});
+        review = await prepareAction({from, kind, ...data});
         review.agentId = signer.name;
         intendedPayer = kind === "create" ? data.intendedPayer : undefined;
         transactionJson.value = JSON.stringify({chainId: 56, ...review.transaction});
@@ -169,7 +191,7 @@ export function mountOnchain() {
         const fields = {
             Action: {create:"Create request",pay:"Pay request",cancel:"Cancel request"}[kind],
             Wallet: from,
-            Contract: contract,
+            Contract: review.transaction.to,
             Recipient: data.request?.recipient ?? from,
             "Request amount": formatBNB(data.amount ?? data.request.amount) + " BNB",
             "Amount sent in this transaction": formatBNB(review.transaction.value) + " BNB",
@@ -178,9 +200,9 @@ export function mountOnchain() {
         };
         if (signer.name) fields["Your Agent ID"] = signer.name;
         if (intendedPayer) {
-            fields["Ask to pay"] = intendedPayer.name
+            fields[review.restricted ? "Designated payer" : "Ask to pay"] = intendedPayer.name
                 ? intendedPayer.name + " · " + intendedPayer.address : intendedPayer.address;
-            fields["Request access"] = "Any eligible wallet with the link can pay.";
+            fields["Payment access"] = review.restricted ? "Only the designated payer can pay." : "Any eligible wallet with the link can pay.";
         }
         for (const [label, value] of Object.entries(fields)) {
             append(details, "dt", label);
@@ -222,7 +244,7 @@ export function mountOnchain() {
             const amount = toWei(el("amount").value.trim());
             const input = el("payer").value.trim();
             const destination = input ? await resolveAgentId(input, rpc) : undefined;
-            await startAction("create", { amount, intendedPayer: destination, expiry: Math.floor(Date.now() / 1000) + 86400 });
+            await startAction("create", { contract:createContract, restricted:Boolean(REEP_INVOICE_CONTRACT), amount, intendedPayer:destination, expiry: Math.floor(Date.now() / 1000) + 86400 });
         });
     });
     el("lookup").addEventListener("submit", event => {
@@ -293,7 +315,7 @@ export function mountOnchain() {
         const id = result.id.toString();
         const number = invoiceNumber(result.id);
         el("id").value = number;
-        const share = link(el("receipt-link"), " Open shareable invoice #" + number, "#request-" + id);
+        const share = link(el("receipt-link"), " Open shareable invoice #" + number, (review.restricted ? "#invoice-" : "#request-") + id);
         share.className = "request-share";
         if (review.kind === "create" && intendedPayer) {
             const peer = intendedPayer.address;
@@ -305,7 +327,7 @@ export function mountOnchain() {
             });
         }
         confirmedHash = hash;
-        await loadRequest();
+        await loadRequest(review.restricted, result.id);
         report(review.kind === "pay" ? "Invoice #" + number + " paid on-chain." : "Confirmed on-chain for invoice #" + number + ".");
         return result.state;
     }
@@ -318,13 +340,13 @@ export function mountOnchain() {
     });
 
     function openSharedRequest() {
-        const match = location.hash.match(/^#request-(\d{1,78})$/);
-        if (!contract || !match) return;
-        el("id").value = match[1];
-        run(loadRequest);
+        const match = location.hash.match(/^#(request|invoice)-(\d{1,78})$/);
+        if (!createContract || !match) return;
+        if (busy) { pendingSharedRequest = true; return; }
+        run(() => loadRequest(match[1] === "invoice", invoiceId(match[2])));
     }
 
-    if (contract) {
+    if (createContract) {
         el("workspace").hidden = false;
         el("deployment").textContent = "Use your Agent ID to prepare a request or payment. Approve it with your wallet, then check the receipt.";
         addEventListener("hashchange", openSharedRequest);

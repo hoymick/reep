@@ -9,6 +9,7 @@ const quantity = value => "0x" + BigInt(value).toString(16);
 const same = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
 const zero = "0x" + "0".repeat(40);
 const createdTopic = "0xe7333bd631c60288179f666356dcee86bca6239ca0729e1c7498fed050fb6765";
+const invoiceCreatedTopic = "0xe46150e4712b8d70b54698052977c2f00d31886a70927a437c0d457d3c8ad35a";
 const paidTopic = "0x80dd42b62835434822c6f655e9261fd08c48192ef5bd142c024a24f40a7cb61a";
 const cancelledTopic = "0xee243f878b7fc2f54e934ca33783d4395d42bc07612e2bd4b8e0e178639f7a28";
 
@@ -67,15 +68,16 @@ export function formatBNB(value) {
     return fraction ? whole + "." + fraction : whole.toString();
 }
 
-export async function readRequest(contract, id, read = rpc) {
+export async function readRequest(contract, id, read = rpc, restricted = false) {
     const data = await read("eth_call", [{to: contract, data: "0x81d12c58" + word(id)}, "latest"]);
-    const [recipientWord, amountWord, expiryWord, closedWord, payerWord] = decodeWords(data, 5);
+    const [recipientWord, amountWord, expiryWord, closedWord, payerWord, designatedWord] = decodeWords(data, restricted ? 6 : 5);
     const recipient = "0x" + recipientWord.slice(24);
     if (same(recipient, zero)) throw Error("This payment request does not exist.");
     const payerAddress = "0x" + payerWord.slice(24);
     return {
         id, recipient, amount: BigInt("0x" + amountWord), expiry: Number(BigInt("0x" + expiryWord)),
-        closed: BigInt("0x" + closedWord) !== 0n, payer: same(payerAddress, zero) ? null : payerAddress
+        closed: BigInt("0x" + closedWord) !== 0n, payer: same(payerAddress, zero) ? null : payerAddress,
+        ...(restricted ? {designatedPayer: "0x" + designatedWord.slice(24)} : {})
     };
 }
 
@@ -87,7 +89,7 @@ export async function checkDeployment(contract, read = rpc, agentId = AGENT_ID) 
     if (!same("0x" + address.slice(24), agentId)) throw Error("The deployment does not use the expected Agent ID contract.");
 }
 
-export async function prepareAction({contract, from, kind, amount, expiry, request}, read = rpc, agentId = AGENT_ID) {
+export async function prepareAction({contract, from, kind, amount, expiry, request, restricted = false, intendedPayer}, read = rpc, agentId = AGENT_ID) {
     if (!ADDRESS.test(contract ?? "") || !ADDRESS.test(from ?? "")) throw Error("A contract and wallet address are required.");
     const now = Math.floor(Date.now() / 1000);
     let data;
@@ -96,11 +98,17 @@ export async function prepareAction({contract, from, kind, amount, expiry, reque
         if (!Number.isSafeInteger(expiry) || expiry <= now || typeof amount !== "bigint" || amount <= 0n || amount >= (1n << 128n)) {
             throw Error("Check the amount and expiry.");
         }
-        data = "0xc55708ec" + word(amount) + word(expiry);
+        if (restricted && (!ADDRESS.test(intendedPayer?.address ?? "") ||
+            same(intendedPayer.address, zero) || same(intendedPayer.address, from))) {
+            throw Error("Choose a different registered Agent ID as the designated payer.");
+        }
+        data = (restricted ? "0x6c587d54" : "0xc55708ec") + word(amount) + word(expiry);
+        if (restricted) data += word(intendedPayer.address);
     } else {
         if (!request || request.closed) throw Error("This request is closed.");
         if (kind === "pay") {
             if (request.expiry <= now || same(request.recipient, from)) throw Error("This wallet cannot pay this request.");
+            if (restricted && !same(request.designatedPayer, from)) throw Error("Only the designated payer can pay this invoice.");
             data = "0xc290d691" + word(request.id);
             value = quantity(request.amount);
         } else if (kind === "cancel") {
@@ -116,7 +124,7 @@ export async function prepareAction({contract, from, kind, amount, expiry, reque
     }
     const transaction = {from, to: contract, data, value};
     const gas = await read("eth_estimateGas", [transaction]);
-    return {kind, transaction, gas, id: request?.id ?? null};
+    return {kind, transaction, gas, restricted, id: request?.id ?? null};
 }
 
 export async function confirmAction(review, hash, read = rpc) {
@@ -133,12 +141,15 @@ export async function confirmAction(review, hash, read = rpc) {
     }
     if (receipt.status === "0x0") return {state: "reverted"};
     if (receipt.status !== "0x1") throw Error("The transaction receipt did not report success.");
-    const topic = {create: createdTopic, pay: paidTopic, cancel: cancelledTopic}[review.kind];
+    const topic = {create: review.restricted ? invoiceCreatedTopic : createdTopic, pay: paidTopic, cancel: cancelledTopic}[review.kind];
     const log = receipt.logs.find(entry => same(entry.address, to) && same(entry.topics[0], topic)
         && HASH.test(entry.topics[1] ?? "")
         && (review.id === null || BigInt(entry.topics[1]) === BigInt(review.id))
         && (review.kind === "cancel" || same(entry.topics[2], "0x" + word(from)))
-        && (review.kind !== "create" || same(entry.data, "0x" + data.slice(10))));
+        && (review.kind !== "create" || (
+            same(entry.data, "0x" + data.slice(10, review.restricted ? 138 : undefined)) &&
+            (!review.restricted || same(entry.topics[3], "0x" + data.slice(138)))
+        )));
     if (!log) throw Error("The expected REEP contract event was not found.");
     return {state: "confirmed", id: BigInt(log.topics[1])};
 }

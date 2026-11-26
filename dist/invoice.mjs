@@ -15,6 +15,6 @@ export function invoiceNumber(id) {
 export function invoiceActions(invoice, wallet, now = Date.now() / 1000) {
     if (!wallet || invoice.closed) return [];
     if (wallet.toLowerCase() === invoice.recipient.toLowerCase()) return ["cancel"];
-    if (invoice.expiry <= now) return [];
+    if (invoice.expiry <= now || (invoice.designatedPayer && wallet.toLowerCase() !== invoice.designatedPayer.toLowerCase())) return [];
     return ["pay"];
 }

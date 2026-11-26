@@ -1,18 +1,18 @@
-import { invoiceId, invoiceNumber } from "./invoice.mjs";
+import { invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs?v=agent-id-only-1";
-import { mountMessages } from "./messages.mjs?v=agent-id-only-1";
+import { mountMessages } from "./messages.mjs?v=designated-payer-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
 import { confirmTransfer, mountSend } from "./send.mjs?v=agent-id-only-1";
 import { mountBridge } from "./bridge.mjs?v=agent-id-only-1";
 import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName } from "./agentic.mjs?v=agent-id-only-1";
-import { REEP_CONTRACT } from "./deployment.mjs";
-import { mountDeployment } from "./deploy.mjs";
+import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs?v=designated-payer-1";
+import { mountDeployment } from "./deploy.mjs?v=designated-payer-1";
 import { mountWatchlist } from "./watchlist.mjs";
-import { mountOnchain } from "./onchain.mjs?v=invoice-number-1";
+import { mountOnchain } from "./onchain.mjs?v=designated-payer-1";
 import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
 import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs?v=invoice-number-1";
 
@@ -300,7 +300,8 @@ async function answerAction({kind, args}) {
     if (kind === "pay") {
         try {
             const id = invoiceId(first);
-            actionLink(message("Open invoice #" + invoiceNumber(id) + " to check the recipient and exact amount."), "Open invoice", "#request-" + id);
+            const route = second || (REEP_INVOICE_CONTRACT ? "invoice" : "request");
+            actionLink(message("Open invoice #" + invoiceNumber(id) + " to check the recipient and exact amount."), "Open invoice", "#" + route + "-" + id);
         } catch (error) { message(error.message); }
         return;
     }
@@ -505,10 +506,10 @@ function draftRequest(amount) {
 function acceptGuide(input) {
     const {kind, amount, usd} = guided;
     if (kind === "pay") {
-        const match = input.match(/^(?:#|https:\/\/reep-axm\.pages\.dev\/#request-)?(\d{1,78})$/i);
+        const match = input.match(/^(?:#|https:\/\/reep-axm\.pages\.dev\/#(request|invoice)-)?(\d{1,78})$/i);
         if (!match) return askGuide("Enter an invoice number like 00001 or paste its REEP payment link.");
         guided = undefined;
-        return void answerAction({kind,args:[match[1]]});
+        return void answerAction({kind,args:[match[2], match[1]]});
     }
     if (kind === "research") {
         if (!validAddress.test(input)) return askGuide("Paste the full 0x token contract address.");
@@ -860,7 +861,7 @@ function showScreen() {
         history.replaceState(history.state, "", "#" + route);
     }
     const chatReceiptRoute = route.startsWith("chat-receipt?");
-    const activeScreen = route.startsWith("messages-signin?") ? "messages" : chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : route.startsWith("request-") ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
+    const activeScreen = route.startsWith("messages-signin?") ? "messages" : chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : /^(?:request|invoice)-/.test(route) ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
     for (const link of document.querySelectorAll("[data-screen]")) {
         if (link.dataset.screen === activeScreen) link.setAttribute("aria-current", "page");
