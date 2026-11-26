@@ -38,7 +38,7 @@ export function normalizeMemecoins(rows) {
     });
 }
 
-export async function loadMemeFeed({ feed = "new", keyword = "", page = 1 }, request = fetch) {
+async function loadFourMemeFeed({ feed = "new", keyword = "", page = 1 }, request = fetch) {
     if (!Object.hasOwn(memeFeeds, feed) || !Number.isInteger(page) || page < 1 || page > 20) {
         throw Error("Choose a valid memecoin feed and page.");
     }
@@ -50,7 +50,7 @@ export async function loadMemeFeed({ feed = "new", keyword = "", page = 1 }, req
     const body = ranked ? { type: ranking, pageSize: 24 }
         : { type, status, pageIndex: page, pageSize: 24, listType: "NOR", sort: "DESC", tag: ["Meme"], keyword: search };
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 9000);
+    const timeout = setTimeout(() => controller.abort(), 3500);
     try {
         const response = await request("https://four.meme/meme-api/v1/public/token/" + path, {
             method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -64,8 +64,67 @@ export async function loadMemeFeed({ feed = "new", keyword = "", page = 1 }, req
             status === "ALL" || token.stage === (status === "TRADE" ? "graduated" : "curve"));
         if (feed === "progress") tokens.sort((a, b) => (b.progress ?? -1) - (a.progress ?? -1));
         if (feed === "volume") tokens.sort((a, b) => (b.volume24h ?? -1) - (a.volume24h ?? -1));
-        return { tokens, hasMore: !ranked && payload.data.length >= 24, checkedAt: new Date().toISOString() };
+        return { source: "four-meme", tokens, hasMore: !ranked && payload.data.length >= 24, checkedAt: new Date().toISOString() };
     } finally {
         clearTimeout(timeout);
+    }
+}
+
+const geckoApi = "https://api.geckoterminal.com/api/v2/";
+
+export async function loadMarketFallback({ feed = "new", keyword = "", page = 1 }, request = fetch) {
+    const search = keyword.trim().slice(0, 50);
+    if (page > 10) return {source:"geckoterminal",tokens:[],hasMore:false,checkedAt:new Date().toISOString()};
+    const path = search ? "search/pools" : feed === "new" ? "networks/bsc/new_pools" : "networks/bsc/trending_pools";
+    const params = new URLSearchParams({include:"base_token",page:String(page)});
+    if (search) {
+        params.set("query",search);
+        params.set("network","bsc");
+    }
+    const response = await request(geckoApi + path + "?" + params,{
+        headers:{Accept:"application/json"},
+        signal:AbortSignal.timeout(4800)
+    });
+    if (!response.ok) throw Error("BNB market data is temporarily unavailable.");
+    const {data,included} = await response.json();
+    if (!Array.isArray(data)) throw Error("GeckoTerminal returned an invalid feed.");
+    const metadata = new Map((Array.isArray(included) ? included : [])
+        .filter(item => item?.type === "token")
+        .map(item => [item.id,item.attributes]));
+    const tokens = new Map();
+    for (const pool of data) {
+        const id = pool?.relationships?.base_token?.data?.id;
+        const address = typeof id === "string" && id.startsWith("bsc_") ? id.slice(4).toLowerCase() : "";
+        const attributes = pool?.attributes;
+        if (!addressPattern.test(address) || /^0x0+$/.test(address) || (typeof pool?.id !== "string" || !pool.id.startsWith("bsc_")) ||
+            !attributes || tokens.has(address)) continue;
+        const info = metadata.get(id);
+        const changePercent = numeric(attributes.price_change_percentage?.h24);
+        const time = Date.parse(attributes.pool_created_at);
+        tokens.set(address,{
+            address,
+            name:shortText(info?.name,70) || shortText(attributes.name?.split?.(" / ")[0],70),
+            symbol:shortText(info?.symbol,24),
+            quote:"USD",
+            price:numeric(attributes.base_token_price_usd),
+            change24h:changePercent === null ? null : changePercent / 100,
+            volume24h:numeric(attributes.volume_usd?.h24),
+            created:Number.isFinite(time) ? time : null
+        });
+    }
+    const rows = [...tokens.values()];
+    if (feed === "volume") rows.sort((a,b) => (b.volume24h ?? -1) - (a.volume24h ?? -1));
+    return {source:"geckoterminal",tokens:rows,hasMore:page < 10 && data.length >= 20,checkedAt:new Date().toISOString()};
+}
+
+export async function loadMemeFeed(filters, request = fetch) {
+    const {feed = "new", page = 1, keyword = ""} = filters;
+    if (!Object.hasOwn(memeFeeds,feed) || !Number.isInteger(page) || page < 1 || page > 20) {
+        throw Error("Choose a valid memecoin feed and page.");
+    }
+    try {
+        return await loadFourMemeFeed({feed,page,keyword},request);
+    } catch {
+        return loadMarketFallback({feed,page,keyword},request);
     }
 }

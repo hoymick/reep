@@ -11,6 +11,6 @@ export async function onRequestGet({ request }) {
     try {
         return Response.json(await loadMemeFeed({ feed, keyword, page }), { headers: { "Cache-Control": "public, max-age=25" } });
     } catch {
-        return Response.json({ error: "Four.meme data is temporarily unavailable." }, { status: 503 });
+        return Response.json({ error: "BNB market feeds are temporarily unavailable." }, { status: 503 });
     }
 }

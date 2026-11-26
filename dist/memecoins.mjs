@@ -1,5 +1,5 @@
 import { ADDRESS } from "./chain.mjs";
-import { loadMemeFeed } from "./meme-feed.mjs";
+import { loadMarketFallback, loadMemeFeed } from "./meme-feed.mjs?v=market-fallback-1";
 import { findTokenPool, intervals, loadCandles, plotCandles } from "./meme-chart.mjs";
 
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 2 });
@@ -29,15 +29,18 @@ function link(text, href, target) {
 }
 
 async function fetchFeed(filters) {
+    let response;
     try {
-        const request = await fetch("/api/memecoins?" + new URLSearchParams(filters), { signal: AbortSignal.timeout(10000) });
-        if (!request.ok) throw Error("Feed relay unavailable.");
-        const data = await request.json();
-        if (!Array.isArray(data.tokens)) throw Error("Invalid feed.");
-        return data;
+        response = await fetch("/api/memecoins?" + new URLSearchParams(filters), {signal:AbortSignal.timeout(10000)});
     } catch {
         return loadMemeFeed(filters);
     }
+    if (response.status === 404) return loadMemeFeed(filters);
+    if (response.status === 503) return loadMarketFallback(filters);
+    if (!response.ok) throw Error("Market feeds are unavailable.");
+    const data = await response.json();
+    if (!Array.isArray(data.tokens)) throw Error("Invalid market feed.");
+    return data;
 }
 
 export function mountMemecoins(draft) {
@@ -52,6 +55,7 @@ export function mountMemecoins(draft) {
     let loaded = false;
     let page = 0;
     let applied;
+    let source;
     let coins = [];
     let feed = "hot";
     let layout = "table";
@@ -159,7 +163,7 @@ export function mountMemecoins(draft) {
         const table = layout === "table" ? element("table") : null;
         const container = element(table ? "tbody" : "div");
         container.className = table ? "" : "meme-grid";
-        const labels = ["Coin", "Price", "24h change", "24h volume", "Stage", "Age"];
+        const labels = ["Coin", "Price", "24h change", "24h volume", "Stage", source === "geckoterminal" ? "Pool age" : "Age"];
         if (table) {
             const header = table.createTHead().insertRow();
             for (const label of labels) {
@@ -371,24 +375,35 @@ export function mountMemecoins(draft) {
     async function load(nextPage = 1) {
         const current = ++revision;
         more.disabled = refresh.disabled = true;
-        status.textContent = "Loading the Four.meme feed…";
+        status.textContent = "Loading BNB market data…";
         try {
             const filters = nextPage === 1 ? { feed, keyword: search.value.trim() } : applied;
             const found = await fetchFeed({ ...filters, page: nextPage });
             if (current !== revision) return;
+            if (nextPage > 1 && source !== found.source) {
+                more.hidden = true;
+                status.textContent = "The feed source changed. Refresh to load results from the current provider.";
+                return;
+            }
             page = nextPage;
             applied = filters;
+            source = found.source;
             const next = nextPage === 1 ? found.tokens : [...coins, ...found.tokens];
             coins = Array.from(new Map(next.map(coin => [coin.address, coin])).values());
             render();
             more.hidden = !found.hasMore || page >= 20;
-            status.textContent = coins.length
-                ? coins.length + " BNB memecoins · Four.meme · Updated " + time.format(new Date(found.checkedAt))
-                : "Four.meme returned no matching memecoins.";
+            if (source === "geckoterminal") {
+                const category = filters.keyword ? "matching BNB market tokens" : filters.feed === "new" ? "tokens in new BNB pools" : "tokens in trending BNB pools";
+                status.textContent = "Four.meme is unavailable. Showing " + coins.length + " " + category + " from GeckoTerminal.";
+            } else {
+                status.textContent = coins.length
+                    ? coins.length + " BNB memecoins · Four.meme · Updated " + time.format(new Date(found.checkedAt))
+                    : "Four.meme returned no matching memecoins.";
+            }
         } catch {
             if (current !== revision) return;
-            status.textContent = coins.length ? "Four.meme is unavailable. Showing the previous results."
-                : "Four.meme is temporarily unavailable. Search by contract address to open token details.";
+            status.textContent = coins.length ? "Market data is unavailable. Showing the previous results."
+                : "Market data is temporarily unavailable. Search by contract address to open token details.";
         } finally {
             if (current === revision) more.disabled = refresh.disabled = false;
         }

@@ -1,5 +1,5 @@
 import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=agent-id-actions-1";
-import { mountMemecoins } from "./memecoins.mjs";
+import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs?v=agent-id-actions-1";
 import { mountMessages } from "./messages.mjs?v=agent-id-actions-1";
