@@ -1,19 +1,19 @@
 import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
-import { mountDefi } from "./defi.mjs?v=agent-id-first-1";
-import { mountMessages } from "./messages.mjs?v=agent-id-first-1";
+import { mountDefi } from "./defi.mjs?v=agent-id-only-1";
+import { mountMessages } from "./messages.mjs?v=agent-id-only-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
-import { confirmTransfer, mountSend } from "./send.mjs?v=agent-id-first-1";
-import { mountBridge } from "./bridge.mjs?v=agent-id-first-1";
-import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName, selectedAgentId } from "./agentic.mjs?v=agent-id-first-1";
+import { confirmTransfer, mountSend } from "./send.mjs?v=agent-id-only-1";
+import { mountBridge } from "./bridge.mjs?v=agent-id-only-1";
+import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName } from "./agentic.mjs?v=agent-id-only-1";
 import { REEP_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
-import { mountOnchain } from "./onchain.mjs?v=agent-id-first-1";
+import { mountOnchain } from "./onchain.mjs?v=agent-id-only-1";
 import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
-import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
+import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 
 const byId = id => document.getElementById(id);
 const chat = byId("chat");
@@ -250,7 +250,7 @@ async function answerAction({kind, args}) {
                     reply.textContent = "This USD estimate expired. Repeat the command for a fresh quote.";
                     return false;
                 }
-                openSendDraft("native", draft.amount, draft.recipient, "", helperDraft);
+                openSendDraft("native", draft.amount, draft.name, "", helperDraft);
             });
         } catch (error) {
             reply.textContent = error.message || "The payment draft could not be prepared.";
@@ -304,12 +304,12 @@ async function answerAction({kind, args}) {
         const reply = message("Checking the payment details…");
         try {
             const amount = formatBNB(toWei(first));
-            const recipient = await resolvePaymentAddress(second, rpc);
+            const recipient = await resolveAgentId(second, rpc);
             if (!reply.isConnected) return;
             reply.textContent = "Draft for " + amount + " BNB on BNB Smart Chain to " +
                 (recipient.name ? recipient.name + " · " : "") + recipient.address + ".";
             const helperDraft = showWalletHelperDraft(reply, {amount, recipient:recipient.address, name:recipient.name});
-            actionLink(reply, "Review transfer or use Terminal", "#send", () => openSendDraft("native", amount, recipient.address, "", helperDraft));
+            actionLink(reply, "Review transfer or use Terminal", "#send", () => openSendDraft("native", amount, recipient.name, "", helperDraft));
         } catch (error) {
             reply.textContent = error.message || "The payment draft could not be prepared.";
         }
@@ -448,14 +448,14 @@ function askGuide(text) {
     replyWithChoices(text, [["Cancel", () => showChatMenu(false, "Draft cancelled. What would you like to do?")]]);
 }
 
-function startGuide(kind, recipient) {
-    guided = {kind,recipient};
-    askGuide(recipient ? "How much BNB do you want to send to this wallet?" : firstQuestion[kind]);
+function startGuide(kind) {
+    guided = {kind};
+    askGuide(firstQuestion[kind]);
 }
 
 function walletSuggestions(address) {
     return [
-        ["Send BNB", () => startGuide("send", address)],
+        ["Send BNB", () => startGuide("send")],
         ["Check BNB balance", () => void replyWithWalletBalance(address)],
         ["Watch wallet", () => void answerAction({kind:"watch-wallet",args:[address]})],
         ["More actions", () => showChatMenu()]
@@ -499,7 +499,7 @@ function draftRequest(amount) {
 }
 
 function acceptGuide(input) {
-    const {kind, amount, usd, recipient} = guided;
+    const {kind, amount, usd} = guided;
     if (kind === "pay") {
         const match = input.match(/^(?:#|https:\/\/reep-axm\.pages\.dev\/#request-)?([1-9]\d{0,77})$/i);
         if (!match) return askGuide("Enter a positive request ID, such as 1, or paste its REEP request link.");
@@ -513,9 +513,8 @@ function acceptGuide(input) {
     }
     if (amount) {
         const isName = namedRecipient.test(input);
-        if (kind === "send" && usd ? !isName : !validAddress.test(input) && !(kind === "send" && isName)) {
-            return askGuide(usd ? "Enter the recipient’s registered .ai name, such as hoymick.ai."
-                : kind === "send" ? "Enter a registered .ai name or full 0x wallet address." : "Paste the full 0x address to continue.");
+        if (kind === "send" ? !isName : !validAddress.test(input)) {
+            return askGuide(kind === "send" ? "Enter the recipient’s registered .ai name." : "Paste the full 0x address to continue.");
         }
         guided = undefined;
         const action = kind === "send" ? usd ? "named-send" : "native" : kind;
@@ -524,23 +523,18 @@ function acceptGuide(input) {
     const match = input.match(/^(\d+(?:\.\d+)?)\s*(bnb|usd)?$/i);
     const value = match && parseAmount(match[1] + " BNB");
     const inDollars = match?.[2]?.toLowerCase() === "usd";
-    if (!value || (inDollars && (kind !== "send" || recipient))) {
-        return askGuide(kind === "send" && !recipient ? "Enter a positive amount, such as 0.01 BNB or 0.10 USD."
+    if (!value || (inDollars && kind !== "send")) {
+        return askGuide(kind === "send" ? "Enter a positive amount, such as 0.01 BNB or 0.10 USD."
             : "Enter a positive BNB amount, such as 0.01 BNB.");
     }
     if (kind === "request") {
         guided = undefined;
         return draftRequest(value);
     }
-    if (recipient) {
-        guided = undefined;
-        return void answerAction({kind:"native",args:[value,recipient]});
-    }
     guided = {kind,amount:value,usd:inDollars};
     askGuide(kind === "swap" ? "Paste the output token’s BNB Smart Chain contract address."
         : kind === "stake" ? "Paste the validator’s operator address."
-        : inDollars ? "Who should receive it? Enter their registered .ai name."
-        : "Who should receive it? Enter their .ai name or full 0x wallet address.");
+        : "Who should receive it? Enter their registered .ai name.");
 }
 
 byId("chat-form").addEventListener("submit", event => {
@@ -575,7 +569,7 @@ byId("chat-form").addEventListener("submit", event => {
     }
     if (/^send\s+\S+\s+(?:bnb|usd)\b/i.test(command)) {
         guided = undefined;
-        message("To prepare a BNB payment, use “send 0.001 BNB to” followed by a registered .ai name or a full wallet address.");
+        message("To prepare a BNB payment, use “send 0.001 BNB to” followed by a registered .ai name.");
         return;
     }
     const amount = parseAmount(command);
@@ -684,13 +678,9 @@ async function refreshWalletNetwork() {
 function updateWalletSelection() {
     const agentic = agenticAddress();
     const active = agentic || connectedAccount;
-    connect.classList.toggle("numeric", Boolean(connectedAccount && !agentic));
-    connect.textContent = agentic ? (selectedAgentId() || "Agentic Wallet") : connectedAccount
-        ? connectedAccount.slice(0, 6) + "…" + connectedAccount.slice(-4) : "Connect browser wallet";
-    if (agentic) connect.removeAttribute("aria-haspopup");
-    else connect.setAttribute("aria-haspopup", "dialog");
+    connect.textContent = agenticIdentity() || "Use Agent ID";
     connectedWallet.hidden = !active;
-    connectedWallet.textContent = agentic ? (selectedAgentId() || "Selected Agentic Wallet") + " · " + agentic : connectedAccount
+    connectedWallet.textContent = agentic ? (agenticIdentity() || "Selected Agentic Wallet") + " · " + agentic : connectedAccount
         ? "Connected via " + selectedWalletName() + " · " + connectedAccount : "";
     walletConnect.textContent = connectedAccount ? "Change browser wallet" : "Connect browser wallet";
     const browserDetails = byId("browser-wallet-options");
@@ -717,10 +707,7 @@ onWalletAccount(account => {
     void refreshWalletNetwork();
 });
 onWalletNetwork(showWalletNetwork);
-connect.addEventListener("click", () => {
-    if (agenticAddress()) location.hash = "wallet";
-    else void openBrowserWallet();
-});
+connect.addEventListener("click", () => { location.hash = "wallet"; });
 walletConnect.addEventListener("click", openBrowserWallet);
 walletSwitch.addEventListener("click", async () => {
     const provider = selectedProvider();
@@ -920,7 +907,7 @@ mountWatchlist();
 
 mountDeployment();
 mountSend();
-mountDefi({ wallet: () => connectedAccount, draft: openSendDraft });
+mountDefi({ draft: openSendDraft });
 mountMemecoins(openSendDraft);
 mountBridge();
 if (location.hash === "#bridge") byId("bridge-panel").scrollIntoView();

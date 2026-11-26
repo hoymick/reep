@@ -1,6 +1,6 @@
-import { resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
+import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { rpc, toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticPreviewCommand } from "./agentic.mjs?v=agent-id-first-1";
+import { addAgenticPreview, agenticPreviewCommand, readAgenticName } from "./agentic.mjs?v=agent-id-only-1";
 import { addWalletHelperDownloads, addWalletHelperPayment } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
@@ -169,11 +169,12 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     async function start(useBrowser, manual = false) {
         resumeSignIn = undefined;
         retrySignIn.hidden = true;
-        const identity = useBrowser ? {address:wallet?.()?.toLowerCase()}
-            : await resolvePaymentAddress(address.value, rpc);
+        const identity = await resolveAgentId(address.value, rpc);
         const nextWallet = identity.address;
-        if (!addressPattern.test(nextWallet ?? "")) throw new Error("Connect your browser wallet first, or enter your Agent ID.");
-        address.value = identity.name || nextWallet;
+        if (useBrowser && wallet?.()?.toLowerCase() !== nextWallet) {
+            throw new Error("Connect the browser wallet registered to this Agent ID.");
+        }
+        address.value = identity.name;
         device = await loadDevice(nextWallet, true);
         challenge = await api("challenge", { wallet: nextWallet, publicKey: device.publicKey, discoverable: discoverable.checked });
         if (useBrowser) {
@@ -457,27 +458,32 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         older.hidden = !before;
     }
 
-    function paymentDraft() {
+    async function paymentDraft() {
         if (!target || !profile) return;
+        const peer = target;
+        const sender = profile;
+        if (!peer.handle) throw Error("Ask your friend to share their Agent ID before preparing a transfer.");
+        const senderName = sender.handle || await readAgenticName(sender.wallet);
+        if (target !== peer || profile !== sender) return;
+        if (!senderName) throw Error("Link your Agent ID before preparing a transfer.");
         const form = document.getElementById("send-form");
         document.getElementById("send-kind").value = "native";
-        document.getElementById("send-recipient").value = target.handle || target.wallet;
+        document.getElementById("send-recipient").value = peer.handle;
         document.getElementById("send-amount").value = "";
         document.getElementById("send-token").value = "";
-        const connected = wallet?.()?.toLowerCase() === profile.wallet;
-        document.getElementById("send-agentic-address").value = connected ? "" : profile.wallet;
+        document.getElementById("send-agentic-address").value = senderName;
         form.dispatchEvent(new Event("reep-action-draft"));
         location.hash = "send";
     }
 
     async function openShareDraft() {
         if (!shareDraft || root.hidden || !profile) return;
-        const { peer, shareUrl } = shareDraft;
+        const { peer, peerName, shareUrl } = shareDraft;
         shareDraft = undefined;
         const contact = friends.find(friend => friend.wallet === peer && friend.accepted);
         if (!contact) {
-            message("Add this wallet as a friend before sharing here, or copy the confirmed link from On-chain payments.");
-            get("friend").value = peer;
+            message("Add this Agent ID as a friend before sharing here, or copy the confirmed link from On-chain payments.");
+            get("friend").value = peerName || "";
             return;
         }
         await revealThread(contact);
@@ -497,7 +503,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         paymentForm.hidden = !paymentForm.hidden;
         if (!paymentForm.hidden) paymentAmount.focus();
     });
-    get("send-bnb").addEventListener("click", paymentDraft);
+    get("send-bnb").addEventListener("click", () => run(get("send-bnb"), paymentDraft));
     window.addEventListener("reep-share-payment", event => {
         const draft = event.detail;
         if (!draft || !addressPattern.test(draft.peer) || !paymentRequestPath(draft.shareUrl)) return;
@@ -563,7 +569,9 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     get("invite-form").addEventListener("submit", event => {
         event.preventDefault();
         run(get("invite"), async () => {
-            await api("invite", { query: get("friend").value });
+            const query = get("friend").value.trim().toLowerCase();
+            if (!/^[a-z0-9]{3,15}\.ai$/.test(query)) throw Error("Enter your friend’s Agent ID.");
+            await api("invite", { query });
             get("friend").value = "";
             message("Friend request sent.");
             await refreshFriends();
@@ -671,7 +679,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             initialized = true;
             await returnFromHelper();
         }
-        if (!root.hidden && !address.value) address.value = agenticIdentity?.() || wallet?.() || "";
+        if (!root.hidden && !address.value) address.value = agenticIdentity?.() || "";
         if (!initialized) {
             initialized = true;
             await loadProfile();

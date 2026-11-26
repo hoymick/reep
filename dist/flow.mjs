@@ -13,6 +13,7 @@ export function parseAmount(command) {
 export function parseAction(command) {
     const query = command.trim().replace(/^(?:hi|hello|hey)[,!]?\s+/i, "");
     const address = "(0x[0-9a-f]{40})";
+    const agentId = "([a-z0-9]{3,15}\\.ai)";
     const amount = "(\\d{1,30}(?:\\.\\d{1,18})?)";
     const rules = [
         ["holdings", /^(?:(?:(?:show(?: me)?|list|check|view) )?(?:all )?(?:my )?(?:agentic wallet |wallet )?(?:token holdings|token balances|tokens|holdings|portfolio)|what (?:tokens|assets) do i hold(?: in (?:my )?(?:agentic )?wallet)?|(?:what(?: is|'s) |show(?: me)? |check )?(?:my )?(?:agentic wallet balance|balance in (?:my )?agentic wallet))[.!?]*$/i],
@@ -25,8 +26,8 @@ export function parseAction(command) {
         ["bridge", new RegExp("^bridge " + amount + " bnb to (base|arbitrum|ethereum) " + address + "$", "i")],
         ["named-send", new RegExp("^send\\s+\\$?" + amount + "\\s+usd(?:\\s+worth)?\\s+of\\s+bnb\\s+to\\s+([a-z0-9]{3,15}\\.ai)[.!]?$", "i")],
         ["pay", /^pay(?: request)? #?([1-9]\d{0,77})$/i],
-        ["native", new RegExp("^send\\s+" + amount + "\\s+bnb\\s+to\\s+(0x[0-9a-f]{40}|[a-z0-9]{3,15}\\.ai)[.!?]?$", "i")],
-        ["token", new RegExp("^send " + amount + " tokens? " + address + " to " + address + "$", "i")],
+        ["native", new RegExp("^send\\s+" + amount + "\\s+bnb\\s+to\\s+" + agentId + "[.!?]?$", "i")],
+        ["token", new RegExp("^send " + amount + " tokens? " + address + " to " + agentId + "$", "i")],
         ["swap", new RegExp("^swap " + amount + " bnb (?:for|to) " + address + "$", "i")],
         ["sell", new RegExp("^swap " + amount + " (?:tokens? )?" + address + " (?:for|to) bnb$", "i")],
         ["stake", new RegExp("^stake " + amount + " bnb (?:with|to) " + address + "$", "i")],
@@ -55,11 +56,10 @@ export function isAgentNameLookup(query) {
         /^[a-z0-9]{3,15}\.ai[.!?]*$/i.test(query.trim()));
 }
 
-export async function resolvePaymentAddress(value, read) {
+export async function resolveAgentId(value, read) {
     const recipient = value.trim().toLowerCase();
-    if (/^0x[0-9a-f]{40}$/.test(recipient) && !/^0x0+$/.test(recipient)) return { address: recipient };
     const match = /^([a-z0-9]{3,15})\.ai$/.exec(recipient);
-    if (!match) throw Error("Enter a valid wallet address or registered .ai username.");
+    if (!match) throw Error("Enter a registered Agent ID, such as name.ai.");
     const [, handle] = match;
     const word = value => BigInt(value).toString(16).padStart(64, "0");
     const encoded = [...handle].map(character => character.charCodeAt(0).toString(16)).join("").padEnd(64, "0");
@@ -74,7 +74,7 @@ export async function draftNamedPayment(usd, name, read, get = fetch) {
     if (!/^[a-z0-9]{3,15}\.ai$/i.test(name)) throw Error("Enter a valid .ai payment recipient.");
     const wrappedBNB = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c";
     const [resolved, response] = await Promise.all([
-        resolvePaymentAddress(name, read),
+        resolveAgentId(name, read),
         get("https://api.geckoterminal.com/api/v2/simple/networks/bsc/token_price/" + wrappedBNB,
             {cache:"no-store", signal:AbortSignal.timeout(12000)})
     ]);
@@ -119,7 +119,7 @@ export function answerQuestion(command) {
         return "BNB is the native token used for fees on BNB Smart Chain. REEP currently lets you draft payment requests denominated in BNB.";
     }
     if (/reep|help|^h(?:i|ello)\b/.test(question)) {
-        return "Try “Request 0.001 BNB”, “Pay request 1”, “24h gainers”, or “Send 0.001 BNB to 0x…” using a full wallet address. I can also open swap, stake, unstake, token risk checks, and watchlist drafts.";
+        return "Try “Request 0.001 BNB”, “Pay request 1”, “24h gainers”, or “Send 0.001 BNB to name.ai” using a registered Agent ID. I can also open swap, stake, unstake, token risk checks, and watchlist drafts.";
     }
     return "Try “Help” for commands or “What is Agent ID?” for an explanation.";
 }

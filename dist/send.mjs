@@ -1,8 +1,8 @@
 import { addWalletHelperPayment } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { findTokenPool } from "./meme-chart.mjs";
-import { resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
-import { selectedProvider, walletForReview } from "./wallet.mjs";
-import { addAgenticPreview, agenticIdentity, agenticPreviewCommand, resolveAgenticWallet, showAgenticName } from "./agentic.mjs?v=agent-id-first-1";
+import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
+import { selectedProvider } from "./wallet.mjs";
+import { addAgenticPreview, agenticIdentity, agenticPreviewCommand, resolveAgenticWallet } from "./agentic.mjs?v=agent-id-only-1";
 import { ADDRESS, HASH, MAINNET, STAKE_HUB, rpc } from "./chain.mjs";
 const undelegatedTopic = "0x3aace7340547de7b9156593a7652dc07ee900cea3fd8f82cb6c9d38b40829802";
 const claimedTopic = "0xf7a40077ff7a04c7e61f6f26fb13774259ddf1b6bce9ecf26a8276cdd3992683";
@@ -329,23 +329,22 @@ export function mountSend() {
     const el = id => document.getElementById("send-" + id);
     const signerLabel = document.createElement("label");
     signerLabel.htmlFor = "send-agentic-address";
-    signerLabel.textContent = "Your Agent ID or wallet address";
+    signerLabel.textContent = "Your Agent ID";
     const signer = document.createElement("input");
     signer.id = signerLabel.htmlFor;
     signer.className = "numeric";
-    signer.placeholder = "name.ai or 0x…";
+    signer.placeholder = "name.ai";
     signer.autocomplete = "off";
     signer.spellcheck = false;
     signer.autocapitalize = "none";
-    signer.maxLength = 42;
+    signer.maxLength = 18;
+    signer.required = true;
     signer.value = agenticIdentity();
     const help = document.createElement("p");
-    help.textContent = "Enter your Agent ID to prepare the transaction from its registered wallet. Leave this blank to use a browser wallet.";
+    help.textContent = "Approve the transaction with the wallet registered to your Agent ID.";
     el("kind").previousElementSibling.before(signerLabel, signer, help);
-    const refreshAgenticName = showAgenticName(signer);
     addEventListener("reep-agentic-address", () => {
         signer.value = agenticIdentity();
-        refreshAgenticName();
     });
     const preview = addAgenticPreview(el("confirm"));
     const reverse = document.createElement("option");
@@ -413,7 +412,7 @@ export function mountSend() {
 
     function controls() {
         el("prepare").disabled = busy || awaitingWallet || Boolean(hash);
-        el("confirm").hidden = Boolean(review?.agentic);
+        el("confirm").hidden = !(review?.browserAvailable ?? (review && !review.agentic));
         el("confirm").disabled = busy || !review || awaitingWallet || Boolean(hash);
         el("recover").hidden = !(awaitingWallet || (review?.agentic && !hash));
         el("recover-submit").disabled = busy;
@@ -431,8 +430,8 @@ export function mountSend() {
         finally { busy = false; controls(); }
     }
 
-    async function walletAccount(requestAccess) {
-        const provider = requestAccess ? (await walletForReview()).provider : selectedProvider();
+    async function walletAccount() {
+        const provider = selectedProvider();
         if (!provider?.request) throw Error("Open REEP in a browser with a compatible wallet extension.");
         if (BigInt(await provider.request({method:"eth_chainId"})) !== BigInt(MAINNET)) {
             throw Error("Select BNB Smart Chain mainnet in your wallet.");
@@ -532,8 +531,9 @@ export function mountSend() {
                 el("stake-minimum").textContent = "The network minimum will be checked during review.";
             });
         }
-        el("recipient-label").textContent = stake ? "Validator operator address" : "Recipient Agent ID or wallet address";
-        el("recipient").placeholder = stake ? "0x…" : "name.ai or 0x…";
+        el("recipient-label").textContent = stake ? "Validator operator address" : "Recipient Agent ID";
+        el("recipient").placeholder = stake ? "0x…" : "name.ai";
+        el("recipient").maxLength = stake ? 42 : 18;
         el("recipient-field").hidden = swap;
         el("recipient").required = !swap;
         el("slippage-field").hidden = !swap;
@@ -593,7 +593,7 @@ export function mountSend() {
             reportPreparation(kind === "stake" ? "Checking the validator and delegation amount…" : "Preparing transaction review…");
             const recipientInput = el("recipient").value.trim();
             const directTransfer = kind === "native" || kind === "token";
-            const destination = directTransfer ? await resolvePaymentAddress(recipientInput, rpc) : null;
+            const destination = directTransfer ? await resolveAgentId(recipientInput, rpc) : null;
             const recipient = destination?.address ?? recipientInput;
             const amount = el("amount").value.trim();
             const swap = kind === "swap" || kind === "sell";
@@ -601,10 +601,8 @@ export function mountSend() {
             if (!swap) address(recipient);
             if (token !== null) address(token);
             const senderInput = signer.value.trim();
-            const agentic = Boolean(senderInput);
             let senderName;
             const resolveFrom = async () => {
-                if (!agentic) return (await walletAccount(true)).from;
                 const identity = await resolveAgenticWallet(senderInput, kind === "stake" ? stakingRpc : rpc);
                 senderName = identity.name;
                 return identity.address;
@@ -615,37 +613,32 @@ export function mountSend() {
                 : ["unstake","claim"].includes(kind) ? await prepareStakeExit({from,validator:recipient,amount,kind})
                 : kind === "stake" ? await prepareStake({from,validator:recipient,amount})
                     : await prepareTransfer({from,recipient,amount,token});
-            review.agentic = agentic;
+            review.agentic = true;
+            const browserAccount = await walletAccount().catch(() => null);
+            review.browserAvailable = browserAccount?.from === review.transaction.from;
             review.senderName = senderName;
             if (destination?.name) review.recipientName = destination.name;
-            if (agentic && kind === "native") {
+            if (kind === "native") {
                 const reviewedAmount = formatUnits(BigInt(review.transaction.value),18);
                 review.helperDraft = [previousHelperDraft, chatHelperDraft].find(draft =>
                     draft?.expires > Date.now() && draft.amount === reviewedAmount &&
                     same(draft.recipient, recipient) && (!draft.from || same(draft.from, from)));
             }
             chatHelperDraft = undefined;
-            if (agentic) save(null, true);
-            else save(undefined);
+            save(null, true);
             showReview();
             reportPreparation("");
             if (kind === "stake") el("review").scrollIntoView({ block: "start" });
-            if (agentic) {
-                report(el("local-helper").hidden
-                    ? "Review this action, then run the Binance CLI preview below. Paste its transaction hash after you sign."
-                    : "Use REEP Wallet Helper or Terminal to review and approve. If you already sent this payment, check its receipt.");
-                return;
-            }
-            report(review.swapApproval
-                ? "This approval sets the router allowance to the exact token amount. After it confirms, review the swap again."
-                : "Review the asset, recipient and amount before opening your wallet.");
+            report(el("local-helper").hidden
+                ? "Review this action, then run the Binance CLI preview below. Paste its transaction hash after you sign."
+                : "Use REEP Wallet Helper or Terminal to review and approve. If you already sent this payment, check its receipt.");
         }, (message, error) => ["swap","sell"].includes(el("kind").value) && error.code !== 4001
             ? reportSwapError(error, swapToken) : reportPreparation(message));
     });
     el("confirm").addEventListener("click", () => run(async () => {
         if (!review || hash || awaitingWallet) return;
         if (review.expiry && review.expiry <= Date.now()/1000) throw Error("The swap quote expired. Prepare a new review.");
-        const {provider,from} = await walletAccount(false);
+        const {provider,from} = await walletAccount();
         if (!same(from,review.transaction.from)) throw Error("The wallet account changed. Prepare a fresh review.");
         awaitingWallet = true;
         save(null);

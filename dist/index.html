@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=compact-intro-1">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
-  <script type="module" src="app.mjs?v=agent-id-first-1"></script>
+  <script type="module" src="app.mjs?v=agent-id-only-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -27,7 +27,7 @@
         <a href="#wallet" data-screen="wallet">Wallet</a>
         <a href="#messages" data-screen="messages">Messages<span id="msg-nav-unread" class="msg-badge" hidden></span></a>
       </nav>
-      <button id="connect" class="primary" aria-haspopup="dialog">Connect browser wallet</button>
+      <button id="connect" class="primary">Use Agent ID</button>
     </div>
   </header>
 
@@ -52,7 +52,7 @@
           <div class="overview-payment-actions">
             <a href="#send">
               <strong>Send BNB</strong>
-              <span>Pay a registered .ai Agent ID or wallet address.</span>
+              <span>Pay a registered .ai Agent ID.</span>
               <span class="overview-arrow" aria-hidden="true">→</span>
             </a>
             <a href="#onchain">
@@ -192,8 +192,8 @@
         </section>
         <form class="panel resource chain-fields" id="defi-position-form">
           <h2>Native staking position</h2>
-          <label for="defi-wallet">Agent ID or wallet address</label>
-          <input id="defi-wallet" class="numeric" placeholder="name.ai or 0x…" maxlength="42" required>
+          <label for="defi-wallet">Agent ID</label>
+          <input id="defi-wallet" class="numeric" placeholder="name.ai" maxlength="18" required>
           <label for="defi-validator">Validator operator address</label>
           <input id="defi-validator" class="numeric" placeholder="0x…" maxlength="42" required>
           <a href="https://www.bnbchain.org/en/bnb-staking" target="_blank" rel="noopener noreferrer">Browse BNB Chain validators</a>
@@ -272,8 +272,8 @@
             </select>
           </div>
           <div id="send-recipient-field" class="chain-fields">
-            <label id="send-recipient-label" for="send-recipient">Recipient address</label>
-            <input class="numeric" id="send-recipient" placeholder="0x…" maxlength="42" required>
+            <label id="send-recipient-label" for="send-recipient">Recipient Agent ID</label>
+            <input class="numeric" id="send-recipient" placeholder="name.ai" maxlength="18" required>
           </div>
           <div id="send-slippage-field" class="chain-fields" hidden>
             <label for="send-slippage">Maximum slippage</label>
@@ -315,14 +315,13 @@
         <div class="resource-grid">
           <form id="chain-create" class="panel resource">
             <h2>Create a request</h2>
-            <label for="chain-sender">Your Agent ID or wallet address</label>
-            <input id="chain-sender" class="numeric" placeholder="name.ai or 0x…" maxlength="42" required>
+            <label for="chain-sender">Your Agent ID</label>
+            <input id="chain-sender" class="numeric" placeholder="name.ai" maxlength="18" autocomplete="off" spellcheck="false" autocapitalize="none" required>
             <div class="chain-actions">
               <button type="button" class="secondary" id="chain-link-wallet">Link Agentic Wallet</button>
-              <button type="button" class="secondary" id="chain-connect">Use connected wallet</button>
             </div>
-            <label for="chain-payer">Ask this Agent ID or wallet to pay (optional)</label>
-            <input id="chain-payer" class="numeric" placeholder="name.ai or 0x…" maxlength="42" spellcheck="false" autocomplete="off" autocapitalize="none">
+            <label for="chain-payer">Ask this Agent ID to pay (optional)</label>
+            <input id="chain-payer" class="numeric" placeholder="name.ai" maxlength="18" spellcheck="false" autocomplete="off" autocapitalize="none">
             <label for="chain-amount">Amount in BNB</label>
             <input id="chain-amount" class="numeric" inputmode="decimal" maxlength="31" required>
             <p>New requests expire after 24 hours.</p>
@@ -395,7 +394,7 @@
     </section>
     <section id="walkthrough" data-view hidden>
       <div class="section-heading"><h1>Payment guide</h1><p>How to create and pay a request on BNB Smart Chain mainnet.</p></div>
-      <div class="panel resource"><ol class="steps"><li>Connect a wallet that holds an Agent ID and switch to BNB Smart Chain mainnet.</li><li>Choose an amount, check the review, and approve creation in your wallet.</li><li>Share the confirmed request link. The payer needs an Agent ID and must approve the payment in their own wallet.</li></ol><a class="primary" href="#onchain">Open on-chain payments</a></div>
+      <div class="panel resource"><ol class="steps"><li>Enter your .ai Agent ID, then use its wallet to approve on BNB Smart Chain mainnet.</li><li>Choose an amount, check the review, and approve creation in your wallet.</li><li>Share the confirmed request link. The payer needs an Agent ID and must approve the payment in their own wallet.</li></ol><a class="primary" href="#onchain">Open on-chain payments</a></div>
     </section>
     <section id="assistant" data-view hidden>
       <div class="section-heading"><h1>Ask REEP</h1><p>Ask about Agent ID or draft a BNB payment request.</p></div>
@@ -412,18 +411,18 @@
     </section>
 
     <section id="messages" data-view hidden>
-      <div class="section-heading"><h1>Messages</h1><p>Add friends by Agent ID or wallet address and chat privately.</p></div>
+      <div class="section-heading"><h1>Messages</h1><p>Add friends by Agent ID and chat privately.</p></div>
       <p id="msg-status" class="msg-status" role="status"></p>
       <section id="msg-auth" class="panel resource msg-auth" aria-labelledby="msg-auth-title">
         <h2 id="msg-auth-title">Set up your inbox</h2>
         <button id="msg-retry-signin" class="quiet" type="button" hidden>Retry opening inbox</button>
         <p>Enter your Agent ID, then verify it with your wallet. Return to this browser to read your encrypted messages.</p>
-        <label for="msg-wallet">Your Agent ID or wallet address</label>
-        <input id="msg-wallet" type="text" maxlength="42" placeholder="name.ai or 0x…" autocomplete="off" spellcheck="false" autocapitalize="none">
+        <label for="msg-wallet">Your Agent ID</label>
+        <input id="msg-wallet" type="text" maxlength="18" placeholder="name.ai" autocomplete="off" spellcheck="false" autocapitalize="none">
         <label class="msg-check"><input id="msg-discoverable" type="checkbox"> Let friends add me by my registered Agent ID</label>
         <div class="msg-actions">
           <button id="msg-start" class="primary" type="button">Use REEP Wallet Helper</button>
-          <button id="msg-browser" class="quiet" type="button">Use connected browser wallet</button>
+          <button id="msg-browser" class="quiet" type="button">Verify with connected wallet</button>
         </div>
         <details>
           <summary>Wallet Helper downloads</summary>
@@ -462,8 +461,8 @@
             <section class="panel resource msg-friends" aria-labelledby="msg-friends-title">
               <h2 id="msg-friends-title">Friends</h2>
               <form id="msg-invite-form">
-                <label for="msg-friend">Agent ID or wallet address</label>
-                <input id="msg-friend" maxlength="42" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="name.ai or 0x…" required>
+                <label for="msg-friend">Agent ID</label>
+                <input id="msg-friend" maxlength="18" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="name.ai" required>
                 <button id="msg-invite" class="primary" type="submit">Send friend request</button>
               </form>
               <div id="msg-people" class="msg-people"></div>

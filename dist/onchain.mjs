@@ -1,6 +1,6 @@
-import { resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
-import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewCommand, saveAgenticAddress, showAgenticName } from "./agentic.mjs?v=agent-id-first-1";
-import { selectedProvider, walletForReview } from "./wallet.mjs";
+import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
+import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewCommand, saveAgenticAddress } from "./agentic.mjs?v=agent-id-only-1";
+import { selectedProvider } from "./wallet.mjs";
 import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, requestId, toWei } from "./chain.mjs";
 import { REEP_CONTRACT } from "./deployment.mjs";
 
@@ -10,14 +10,10 @@ export function mountOnchain() {
     const contract = REEP_CONTRACT;
     const sender = el("sender");
     sender.value = agenticIdentity();
-    sender.labels[0].textContent = "Your Agent ID or wallet address";
-    el("connect").textContent = "Use browser wallet instead";
-    const refreshAgenticName = showAgenticName(sender);
     const linkWallet = el("link-wallet");
     const linkReviewedWallet = el("link-reviewed-wallet");
     addEventListener("reep-agentic-address", () => {
         sender.value = agenticIdentity();
-        refreshAgenticName();
         updateWalletLinks();
     });
     const controls = [...el("workspace").querySelectorAll("button")];
@@ -115,8 +111,8 @@ export function mountOnchain() {
 
     async function startAction(kind, data) {
         const provider = selectedProvider();
-        if (!sender.value.trim()) throw Error("Enter your Agent ID or choose a browser wallet.");
-        const signer = await resolvePaymentAddress(sender.value, rpc);
+        if (!sender.value.trim()) throw Error("Enter your Agent ID.");
+        const signer = await resolveAgentId(sender.value, rpc);
         if (kind === "create" && data.intendedPayer?.address === signer.address) {
             throw Error("Choose a payer different from your own wallet.");
         }
@@ -194,23 +190,16 @@ export function mountOnchain() {
     sender.addEventListener("input", updateWalletLinks);
     linkWallet.addEventListener("click", () => linkAddress(sender.value.trim()));
     linkReviewedWallet.addEventListener("click", () => {
-        if (review) linkAddress(review.agentId ?? review.transaction.from);
+        if (review?.agentId) linkAddress(review.agentId);
     });
     updateWalletLinks();
-
-    el("connect").addEventListener("click", () => run(async () => {
-        const {account} = await walletForReview();
-        el("sender").value = account;
-        refreshAgenticName();
-        report("Wallet address selected.");
-    }));
 
     el("create").addEventListener("submit", event => {
         event.preventDefault();
         run(async () => {
             const amount = toWei(el("amount").value.trim());
             const input = el("payer").value.trim();
-            const destination = input ? await resolvePaymentAddress(input, rpc) : undefined;
+            const destination = input ? await resolveAgentId(input, rpc) : undefined;
             await startAction("create", { amount, intendedPayer: destination, expiry: Math.floor(Date.now() / 1000) + 86400 });
         });
     });
@@ -289,7 +278,7 @@ export function mountOnchain() {
             openChat.type = "button";
             openChat.className = "secondary";
             openChat.addEventListener("click", () => {
-                window.dispatchEvent(new CustomEvent("reep-share-payment", { detail: { peer, shareUrl: share.href } }));
+                window.dispatchEvent(new CustomEvent("reep-share-payment", { detail: { peer, peerName: intendedPayer.name, shareUrl: share.href } }));
             });
         }
         confirmedHash = hash;

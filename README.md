@@ -13,15 +13,15 @@ Two distinct Agent ID wallets created and paid Request #1 for 0.0000001 BNB on B
 ## Current release
 
 - [Wallet](https://reep-axm.pages.dev/#wallet) shows the selected Binance Agentic Wallet, its Agent ID status and BNB balance. The header opens Wallet when an Agentic Wallet is selected. Browser extensions are available under **Browser wallet options**.
-- [On-chain payments](https://reep-axm.pages.dev/#onchain) accepts a wallet address or registered `.ai` Agent ID for the wallet signing the action and for the optional person you are asking to pay. REEP resolves the names on BNB Smart Chain and shows the addresses during review. Any eligible wallet with the request link can pay.
-- [Send](https://reep-axm.pages.dev/#send) accepts an address or registered `.ai` name for BNB and token recipients. Each transfer requires wallet review and approval.
+- [On-chain payments](https://reep-axm.pages.dev/#onchain) uses registered `.ai` Agent IDs for the signing wallet and the optional person you are asking to pay. REEP resolves the names on BNB Smart Chain and shows the addresses during review. Any eligible wallet with the request link can pay.
+- [Send](https://reep-axm.pages.dev/#send) uses registered `.ai` names for the sender and for BNB and token recipients. Each transfer requires wallet review and approval.
 - [Messages](https://reep-axm.pages.dev/#messages) lists saved conversations with unread counts and displays a new-message pop-up when REEP is open and visible. Chats have **Send BNB** and **Request payment** shortcuts. After confirming a request receipt, you can share the request link in an accepted friend's chat or copy the link to share elsewhere.
 
 Mainnet Agent ID resolution, the live inbox and the request form were verified. Local tests covered two-wallet encrypted messaging, unread counts, the in-app alert and opening its chat. Named payment review was tested with simulated RPC responses. A funded payment through the new named-recipient flow is still pending.
 
 ## Use an Agentic Wallet
 
-Open [Wallet](https://reep-axm.pages.dev/#wallet) and enter your public Binance Agentic Wallet address. REEP checks Agent ID on BNB Smart Chain and remembers the address on this device. Your Binance wallet tool handles signing and each transaction approval.
+Open [Wallet](https://reep-axm.pages.dev/#wallet) and enter your registered `.ai` Agent ID. REEP checks the registration on BNB Smart Chain and remembers your selection on this device. Your Binance wallet tool handles signing and each transaction approval.
 
 Payment requests, transfers, swaps, delegation, unstaking, and claims can prepare an unsigned Binance CLI preview. Review each action in your own paired Binance CLI, authorize it yourself, then paste its transaction hash into REEP to verify the receipt. Browser-wallet signing remains available for compatible wallets.
 
@@ -61,7 +61,7 @@ Once paired, run `baw.cmd wallet address --json` and copy your own wallet addres
 
 #### 3. Verify your wallet in REEP Messages
 
-1. Open [REEP Messages](https://reep-axm.pages.dev/#messages) and enter your Agentic Wallet address. Tick **Let friends add me by my registered Agent ID** if you want to be found by your `.ai` name.
+1. Open [REEP Messages](https://reep-axm.pages.dev/#messages) and enter your Agent ID. Tick **Let friends add me by my registered Agent ID** if you want to be found by your `.ai` name.
 2. Open **Use Terminal with Binance CLI**, select **Generate sign-in command**, then select **Copy command**. On Windows, paste the command in Git Bash, where `baw --version` should work. [Git for Windows](https://git-scm.com/install/windows).
 3. Review the preview and confirm it is the **REEP Messages** `MessagingSignIn` for your wallet and `https://reep-axm.pages.dev`. In PowerShell run `baw.cmd sign-message execute --requestId` followed by a space, the actual `requestId` from the preview, and ` --json`. In Git Bash use `baw` in place of `baw.cmd`.
 4. If the output says `PENDING_CONFIRMATION`, approve in the Binance app. Then run `baw.cmd sign-message result --order-id` followed by a space, the returned `orderId`, and ` --json`. If the REEP sign-in or Binance preview expires, generate a fresh command in REEP and use the new `requestId`.
@@ -150,7 +150,7 @@ Wallet shows the selected address’s native BNB balance on BNB Smart Chain. Cho
 
 You can request BNB in an accepted chat. Enter an amount and send the request. REEP delivers an encrypted request card and an in-app alert while the payer is signed in and REEP is visible. The payer can open the Wallet Helper to review and confirm a direct BNB Smart Chain transfer from their existing Agentic Wallet. The amount and recipient can also be copied separately. This inbox request expires after 24 hours and has no on-chain request ID. Direct transfers can be checked in the sending wallet or on BscScan.
 
-Open **Messages** and choose **Use REEP Wallet Helper**. Approve the REEP-only sign-in in the local helper and in Binance if it asks, then the browser returns to the inbox automatically. If REEP encounters a temporary error after you sign, select **Retry opening inbox** in the same tab. If an older helper opens a payment screen during inbox sign-in, quit the running helper and open the updated copy. Downloads and the manual Terminal flow are available from Messages. After both people set up inboxes, send a friend request by wallet address or by an opted-in `.ai` Agent ID verified against the BNB Smart Chain registry. The recipient must accept before either can message. Opening a conversation clears its read badge. Notifications appear inside REEP while the page is open and visible.
+Open **Messages** and choose **Use REEP Wallet Helper**. Approve the REEP-only sign-in in the local helper and in Binance if it asks, then the browser returns to the inbox automatically. If REEP encounters a temporary error after you sign, select **Retry opening inbox** in the same tab. If an older helper opens a payment screen during inbox sign-in, quit the running helper and open the updated copy. Downloads and the manual Terminal flow are available from Messages. After both people set up inboxes, send a friend request by an opted-in `.ai` Agent ID verified against the BNB Smart Chain registry. The recipient must accept before either can message. Opening a conversation clears its read badge. Notifications appear inside REEP while the page is open and visible.
 
 Messages use browser-generated P-256 device keys and AES-GCM encryption. The API stores encrypted messages and delivery metadata in the existing `REEP_DB` D1 binding and initializes its messaging tables on first use. A messaging profile stays paired to the browser that created its encryption key. Preserve that browser's site data to retain access to the inbox.
 

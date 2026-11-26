@@ -1,5 +1,5 @@
 import { ADDRESS, rpc } from "./chain.mjs";
-import { AGENT_ID, balanceCall, resolvePaymentAddress } from "./flow.mjs?v=agent-id-actions-1";
+import { AGENT_ID, balanceCall, resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { isWindows } from "./wallet-helper.mjs?v=agent-id-actions-1";
 
 const storageKey = "reep.agentic-address.v1";
@@ -15,16 +15,12 @@ export function agenticAddress() {
     return ADDRESS.test(savedAddress ?? "") ? savedAddress : "";
 }
 
-export function selectedAgentId() {
+export function agenticIdentity() {
     return agenticAddress() && savedName ? savedName : "";
 }
 
-export function agenticIdentity() {
-    return selectedAgentId() || agenticAddress();
-}
-
 export async function resolveAgenticWallet(value, read = rpc) {
-    const identity = await resolvePaymentAddress(value, read);
+    const identity = await resolveAgentId(value, read);
     await checkAgenticAddress(identity.address, read);
     return identity;
 }
@@ -52,65 +48,31 @@ export async function readAgenticName(address, read = rpc) {
     return name + ".ai";
 }
 
-const nameReads = new Map();
-
-export function showAgenticName(input) {
-    const status = document.createElement("p");
-    status.id = input.id + "-name";
-    status.setAttribute("role","status");
-    status.hidden = true;
-    const description = input.getAttribute("aria-describedby");
-    input.setAttribute("aria-describedby", description ? description + " " + status.id : status.id);
-    input.after(status);
-    let timer, revision = 0;
-    function update() {
-        const current = ++revision;
-        clearTimeout(timer);
-        const address = input.value.trim().toLowerCase();
-        status.hidden = !ADDRESS.test(address);
-        status.textContent = "";
-        if (status.hidden) return;
-        status.textContent = "Checking registered Agent ID…";
-        timer = setTimeout(async () => {
-            try {
-                if (!nameReads.has(address)) {
-                    if (nameReads.size >= 64) nameReads.delete(nameReads.keys().next().value);
-                    nameReads.set(address, readAgenticName(address).then(name => {
-                        if (!name) nameReads.delete(address);
-                        return name;
-                    }, error => {
-                        nameReads.delete(address);
-                        throw error;
-                    }));
-                }
-                const name = await nameReads.get(address);
-                if (current !== revision || input.value.trim().toLowerCase() !== address) return;
-                status.textContent = name ? "Registered Agent ID: " + name : "No Agent ID is registered to this address.";
-            } catch {
-                if (current === revision && input.value.trim().toLowerCase() === address) {
-                    status.textContent = "Registered Agent ID is temporarily unavailable. Edit the address to retry.";
-                }
-            }
-        }, 200);
-    }
-    input.addEventListener("input", update);
-    update();
-    return update;
-}
-
-export async function saveAgenticAddress(value) {
-    const identity = value ? await resolveAgenticWallet(value) : {};
-    savedName = identity.name || (identity.address === savedAddress ? savedName : "");
-    savedAddress = identity.address || "";
+function storeIdentity({address, name}) {
+    savedAddress = address;
+    savedName = name;
     let persisted = true;
     try {
-        if (savedAddress) localStorage.setItem(storageKey, savedAddress);
+        if (address) localStorage.setItem(storageKey, address);
         else localStorage.removeItem(storageKey);
-        if (savedName) localStorage.setItem(nameKey, JSON.stringify({address:savedAddress, name:savedName}));
+        if (name) localStorage.setItem(nameKey, JSON.stringify({address, name}));
         else localStorage.removeItem(nameKey);
     } catch { persisted = false; }
     dispatchEvent(new Event("reep-agentic-address"));
     return persisted;
+}
+
+export async function saveAgenticAddress(value) {
+    return storeIdentity(value ? await resolveAgenticWallet(value) : {});
+}
+
+async function restoreAgenticIdentity() {
+    if (savedName || !agenticAddress()) return;
+    const original = savedAddress;
+    try {
+        const name = await readAgenticName(original);
+        if (name && savedAddress === original && !savedName) storeIdentity({address:original, name});
+    } catch { /* Keep the saved wallet available if the registry is temporarily unavailable. */ }
 }
 
 export function mountAgenticAddress() {
@@ -120,15 +82,15 @@ export function mountAgenticAddress() {
     title.textContent = "Your Agent ID";
     const label = document.createElement("label");
     label.htmlFor = "agentic-address";
-    label.textContent = "Agent ID or Agentic Wallet address";
+    label.textContent = "Your Agent ID";
     const input = document.createElement("input");
     input.id = label.htmlFor;
     input.className = "numeric";
-    input.placeholder = "name.ai or 0x…";
+    input.placeholder = "name.ai";
     input.autocomplete = "off";
     input.spellcheck = false;
     input.autocapitalize = "none";
-    input.maxLength = 42;
+    input.maxLength = 18;
     input.value = agenticIdentity();
     const save = document.createElement("button");
     save.className = "primary";
@@ -137,18 +99,18 @@ export function mountAgenticAddress() {
     status.setAttribute("role","status");
     status.textContent = "Enter your .ai name to use it in REEP. You still approve each transaction with your wallet.";
     panel.append(title,label,input,save,status);
-    const refreshName = showAgenticName(input);
     document.getElementById("wallet").querySelector(".section-heading").after(panel);
     addEventListener("reep-agentic-address", () => {
-        input.value = agenticIdentity();
-        refreshName();
+        if (input !== document.activeElement || !input.value.trim()) input.value = agenticIdentity();
     });
+    void restoreAgenticIdentity();
     panel.addEventListener("submit", async event => {
         event.preventDefault();
         if (save.disabled) return;
         save.disabled = true;
         try {
             const persisted = await saveAgenticAddress(input.value.trim());
+            input.value = agenticIdentity();
             status.textContent = savedAddress
                 ? (savedName ? savedName + " is ready for REEP actions" : "Agent ID verified. Wallet ready for REEP actions") + (persisted ? " on this device." : " until this page closes.")
                 : "Agentic Wallet address cleared.";

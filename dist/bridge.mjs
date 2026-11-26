@@ -1,6 +1,6 @@
 import { ADDRESS, HASH, formatBNB, rpc, toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticIdentity, agenticPreviewCommand, resolveAgenticWallet, showAgenticName } from "./agentic.mjs?v=agent-id-first-1";
-import { confirmTransfer } from "./send.mjs?v=agent-id-first-1";
+import { addAgenticPreview, agenticIdentity, agenticPreviewCommand, resolveAgenticWallet } from "./agentic.mjs?v=agent-id-only-1";
+import { confirmTransfer } from "./send.mjs?v=agent-id-only-1";
 
 const api = "https://1click.chaindefuser.com/v0/";
 const origin = "nep141:bnb.omdep.near";
@@ -70,13 +70,11 @@ export function mountBridge() {
         node.required = true;
         return node;
     }
-    const from = field(form,"bridge-from","Your Agent ID or BNB refund wallet address");
+    const from = field(form,"bridge-from","Your Agent ID for BNB refunds");
     from.value = agenticIdentity();
-    from.placeholder = "name.ai or 0x…";
-    const refreshAgenticName = showAgenticName(from);
+    from.placeholder = "name.ai";
     addEventListener("reep-agentic-address", () => {
         from.value = agenticIdentity();
-        refreshAgenticName();
     });
     const recipient = field(form,"bridge-recipient","Destination wallet address");
     const chain = field(form,"bridge-chain","Destination network","select");
@@ -84,6 +82,7 @@ export function mountBridge() {
     const amount = field(form,"bridge-amount","BNB amount");
     amount.inputMode = "decimal";
     for (const input of [from,recipient]) { input.maxLength=42; input.className="numeric"; }
+    from.maxLength = 18;
     const button = add(form,"button","Preview bridge quote");
     button.className = "primary";
     const result = add(panel,"div");
