@@ -1,8 +1,7 @@
-import { addWalletHelperPayment } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { findTokenPool } from "./meme-chart.mjs";
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { selectedProvider } from "./wallet.mjs";
-import { addAgenticPreview, agenticIdentity, agenticPreviewCommand, resolveAgenticWallet } from "./agentic.mjs?v=agent-id-only-1";
+import { addAgenticPreview, agenticIdentity, agenticPreviewPrompt, resolveAgenticWallet } from "./agentic.mjs?v=ai-pro-1";
 import { ADDRESS, HASH, MAINNET, STAKE_HUB, rpc } from "./chain.mjs";
 const undelegatedTopic = "0x3aace7340547de7b9156593a7652dc07ee900cea3fd8f82cb6c9d38b40829802";
 const claimedTopic = "0xf7a40077ff7a04c7e61f6f26fb13774259ddf1b6bce9ecf26a8276cdd3992683";
@@ -364,7 +363,6 @@ export function mountSend() {
     const storageKey = "reep.transfer.pending.v1";
     const report = message => { el("status").textContent = message; };
     let review;
-    let chatHelperDraft;
     let hash;
     let awaitingWallet = false;
     let busy = false;
@@ -483,23 +481,9 @@ export function mountSend() {
             value.textContent = handle;
             details.append(name, value);
         }
-        const tx = review.transaction;
-        const helper = el("local-helper");
-        const supportsHelper = review.agentic && tx.data === "0x" && BigInt(tx.value) > 0n &&
-            same(tx.to, review.recipient);
-        helper.replaceChildren();
-        helper.hidden = !supportsHelper || Boolean(hash) || awaitingWallet;
-        if (!helper.hidden) {
-            const saved = review.helperDraft;
-            review.helperDraft = addWalletHelperPayment(helper, {
-                amount:formatUnits(BigInt(tx.value),18), recipient:tx.to, from:tx.from,
-                id:saved?.id, expires:saved?.expires, chatReceipt:saved?.chatReceipt === "1", sameTab:true
-            });
-            if (!saved) save(null, true);
-        }
         preview.details.hidden = !review.agentic;
-        preview.details.open = Boolean(review.agentic) && helper.hidden;
-        preview.setCommand(review.agentic ? agenticPreviewCommand(review.transaction) : "");
+        preview.details.open = Boolean(review.agentic);
+        preview.setCommand(review.agentic ? agenticPreviewPrompt(review.transaction) : "");
         el("review").hidden = false;
     }
 
@@ -554,7 +538,6 @@ export function mountSend() {
     });
     el("kind").addEventListener("change",showAssetFields);
     el("form").addEventListener("reep-action-draft", event => {
-        chatHelperDraft = event.detail;
         showAssetFields();
     });
     function openSwapRoute() {
@@ -584,7 +567,6 @@ export function mountSend() {
         const swapToken = el("token").value.trim().toLowerCase();
         run(async () => {
             if (hash || awaitingWallet) return;
-            const previousHelperDraft = review?.helperDraft;
             review = undefined;
             el("review").hidden = true;
             el("receipt").hidden = true;
@@ -618,20 +600,11 @@ export function mountSend() {
             review.browserAvailable = browserAccount?.from === review.transaction.from;
             review.senderName = senderName;
             if (destination?.name) review.recipientName = destination.name;
-            if (kind === "native") {
-                const reviewedAmount = formatUnits(BigInt(review.transaction.value),18);
-                review.helperDraft = [previousHelperDraft, chatHelperDraft].find(draft =>
-                    draft?.expires > Date.now() && draft.amount === reviewedAmount &&
-                    same(draft.recipient, recipient) && (!draft.from || same(draft.from, from)));
-            }
-            chatHelperDraft = undefined;
             save(null, true);
             showReview();
             reportPreparation("");
+            report("Review the action in Binance AI Pro. After approval, paste its transaction hash to check the receipt.");
             if (kind === "stake") el("review").scrollIntoView({ block: "start" });
-            report(el("local-helper").hidden
-                ? "Review this action, then run the Binance CLI preview below. Paste its transaction hash after you sign."
-                : "Use REEP Wallet Helper or Terminal to review and approve. If you already sent this payment, check its receipt.");
         }, (message, error) => ["swap","sell"].includes(el("kind").value) && error.code !== 4001
             ? reportSwapError(error, swapToken) : reportPreparation(message));
     });

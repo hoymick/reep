@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=compact-intro-1">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
-  <script type="module" src="app.mjs?v=designated-payer-1"></script>
+  <script type="module" src="app.mjs?v=ai-pro-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -58,6 +58,11 @@
             <a href="#onchain">
               <strong>Request BNB</strong>
               <span>Create a payment link to share.</span>
+              <span class="overview-arrow" aria-hidden="true">→</span>
+            </a>
+            <a href="#request-2">
+              <strong>View a paid invoice</strong>
+              <span>See a confirmed Agent ID payment on mainnet.</span>
               <span class="overview-arrow" aria-hidden="true">→</span>
             </a>
           </div>
@@ -235,11 +240,7 @@
           <p id="identity" role="status">Select an Agentic Wallet or connect a browser wallet to check its Agent ID.</p>
           <p id="connected-balance" class="numeric" hidden></p>
           <a class="secondary" href="#send">Send BNB or tokens</a>
-          <a id="agentic-holdings" class="secondary" target="_blank" rel="noopener noreferrer">View token holdings</a>
-          <details>
-            <summary>Wallet Helper downloads</summary>
-            <div id="holdings-helper-downloads" class="chain-actions"></div>
-          </details>
+          <a class="secondary" href="https://ai.binance.com" target="_blank" rel="noopener noreferrer">Check token holdings in Binance AI Pro</a>
           <details id="browser-wallet-options">
             <summary>Browser wallet options</summary>
             <p id="browser-wallet-account" class="numeric"></p>
@@ -292,7 +293,6 @@
         <section id="send-review" class="panel resource chain-result" hidden>
           <h2>Transaction review</h2>
           <dl id="send-details"></dl>
-          <div id="send-local-helper" class="chain-actions" hidden></div>
           <button class="primary" id="send-confirm" type="button">Review transaction in wallet</button>
         </section>
       </div>
@@ -346,7 +346,6 @@
           <dl id="chain-details"></dl>
           <div class="chain-actions"><button class="primary" id="chain-approve">Open browser wallet</button><button class="secondary" id="chain-copy">Copy transaction details</button>
             <button class="secondary" id="chain-link-reviewed-wallet" type="button">Link Agentic Wallet</button>
-            <a class="quiet" href="#wallet">Wallet Helper setup</a>
           </div>
           <p>For an external wallet, use these exact details and confirm the action yourself before entering its transaction hash.</p>
           <form id="chain-receipt" class="chain-fields">
@@ -419,37 +418,28 @@
       <p id="msg-status" class="msg-status" role="status"></p>
       <section id="msg-auth" class="panel resource msg-auth" aria-labelledby="msg-auth-title">
         <h2 id="msg-auth-title">Set up your inbox</h2>
-        <button id="msg-retry-signin" class="quiet" type="button" hidden>Retry opening inbox</button>
         <p>Enter your Agent ID, then verify it with your wallet. Return to this browser to read your encrypted messages.</p>
         <label for="msg-wallet">Your Agent ID</label>
         <input id="msg-wallet" type="text" maxlength="18" placeholder="name.ai" autocomplete="off" spellcheck="false" autocapitalize="none">
         <label class="msg-check"><input id="msg-discoverable" type="checkbox"> Let friends add me by my registered Agent ID</label>
         <div class="msg-actions">
-          <button id="msg-start" class="primary" type="button">Use REEP Wallet Helper</button>
           <button id="msg-browser" class="quiet" type="button">Verify with connected wallet</button>
         </div>
         <details>
-          <summary>Wallet Helper downloads</summary>
-          <p>Install and run the latest Wallet Helper on this computer. If it opens a payment screen and says “Invalid payment draft,” quit the running helper and open the updated copy before trying again.</p>
-          <div id="msg-helper-downloads" class="msg-actions"></div>
-        </details>
-        <details>
-          <summary>Use Terminal with Binance CLI</summary>
-          <button id="msg-start-manual" class="quiet" type="button">Generate sign-in command</button>
+          <summary>Sign in with Binance AI Pro</summary>
+          <button id="msg-start-manual" class="quiet" type="button">Generate sign-in request</button>
         <div id="msg-manual" class="msg-manual" hidden>
           <h3>Sign with Binance Agentic Wallet</h3>
           <ol>
-            <li>On your own computer, sign in to the Binance CLI. In the Binance app, enable Developer Mode for external signing.</li>
-            <li>Run the preview below in Terminal. On Windows, use Git Bash for this quoted sign-in command.</li>
-            <li>Check that the preview shows <strong>REEP Messages</strong> and <strong>MessagingSignIn</strong>. Run <code>baw sign-message execute --requestId YOUR_REQUEST_ID --json</code> using the preview’s request ID.</li>
-            <li>If Binance requests confirmation, approve the sign-in in the app and then run <code>baw sign-message result --order-id YOUR_ORDER_ID --json</code>.</li>
-            <li>Paste the completed signature result below.</li>
+            <li>Open <a href="https://ai.binance.com" target="_blank" rel="noopener noreferrer">Binance AI Pro</a>, sign in to your Agentic Wallet, and paste the preview request below.</li>
+            <li>Check the REEP Messages sign-in, your wallet, and this REEP website before approving. Request the completed signature JSON.</li>
+            <li>Paste the signature only into the box below, in this same REEP tab. This sign-in sends no BNB.</li>
           </ol>
-          <label for="msg-cli">Preview command</label>
-          <textarea id="msg-cli" readonly rows="4"></textarea>
-          <button type="button" class="quiet" id="msg-copy">Copy command</button>
+          <label for="msg-sign-in-request">Unsigned sign-in request</label>
+          <textarea id="msg-sign-in-request" readonly rows="4"></textarea>
+          <button type="button" class="quiet" id="msg-copy">Copy for Binance AI Pro</button>
           <label for="msg-signature">Completed signature result</label>
-          <textarea id="msg-signature" rows="4" maxlength="4096" spellcheck="false" placeholder="Paste the signature JSON from Terminal"></textarea>
+          <textarea id="msg-signature" rows="4" maxlength="4096" spellcheck="false" placeholder="Paste the completed signature JSON from Binance AI Pro"></textarea>
           <button id="msg-verify" class="primary" type="button">Verify and open inbox</button>
         </div>
         </details>

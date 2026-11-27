@@ -1,13 +1,11 @@
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { rpc, toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticPreviewCommand, readAgenticName } from "./agentic.mjs?v=agent-id-only-1";
-import { addWalletHelperDownloads, addWalletHelperPayment } from "./wallet-helper.mjs?v=agent-id-actions-1";
+import { addAgenticPreview, agenticPreviewPrompt, readAgenticName } from "./agentic.mjs?v=ai-pro-1";
 import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 
 const addressPattern = /^0x[0-9a-f]{40}$/i;
 const encoder = new TextEncoder();
-const inboxHandoff = "reep.messages.signin";
 
 function element(tag, props = {}, ...children) {
     const node = document.createElement(tag);
@@ -47,16 +45,19 @@ async function api(action, params) {
     return body;
 }
 
-function readSignature(value) {
+export function readSignature(value) {
     const raw = value.trim();
-    if (!raw.startsWith("{")) return raw;
-    const json = JSON.parse(raw);
-    const data = json.data || json;
-    if (typeof data.signature !== "string") throw new Error("Paste the completed Binance signature result.");
-    const signature = data.signature.replace(/^0x/i, "");
-    if (signature.length === 130) return signature;
-    const recovery = String(data.signatureRecovery ?? "").replace(/^0x/i, "").padStart(2, "0");
-    return signature + recovery;
+    const body = raw.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)?.[1] ?? raw;
+    if (/^(?:0x)?[0-9a-f]{130}$/i.test(body)) return body;
+    const json = body.startsWith("{") ? JSON.parse(body) : null;
+    const data = json?.data ?? json;
+    const signature = typeof data?.signature === "string" ? data.signature.replace(/^0x/i, "") : "";
+    if (/^[0-9a-f]{130}$/i.test(signature ?? "")) return signature;
+    const recovery = String(data?.signatureRecovery ?? "").replace(/^0x/i, "");
+    if (!/^[0-9a-f]{128}$/i.test(signature ?? "") || !/^(0{0,1}[01]|1b|1c)$/i.test(recovery)) {
+        throw new Error("Paste the completed Binance signature result, including its recovery byte.");
+    }
+    return signature + recovery.padStart(2, "0");
 }
 
 function sameDevice(device, publicKey) {
@@ -69,10 +70,9 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     const auth = get("auth");
     const inbox = get("inbox");
     const status = get("status");
-    const retrySignIn = get("retry-signin");
     const address = get("wallet");
     const discoverable = get("discoverable");
-    const cli = get("cli");
+    const signInRequest = get("sign-in-request");
     const signature = get("signature");
     const thread = get("thread");
     const transcript = get("transcript");
@@ -88,7 +88,6 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     let profile;
     let device;
     let challenge;
-    let resumeSignIn;
     let target;
     let before;
     let lastSequence;
@@ -166,9 +165,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         }
     }
 
-    async function start(useBrowser, manual = false) {
-        resumeSignIn = undefined;
-        retrySignIn.hidden = true;
+    async function start(useBrowser) {
         const identity = await resolveAgentId(address.value, rpc);
         const nextWallet = identity.address;
         if (useBrowser && wallet?.()?.toLowerCase() !== nextWallet) {
@@ -186,18 +183,13 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             await verify(proof);
             return;
         }
-        if (!manual) {
-            const {wallet,challenge: proof,deviceKey,listAgentId,expiresAt} = challenge.typedData.message;
-            sessionStorage.setItem(inboxHandoff,JSON.stringify({nonce:challenge.nonce,expiresAt}));
-            const params = new URLSearchParams({wallet,challenge:proof,deviceKey,listAgentId,expiresAt});
-            location.assign("http://127.0.0.1:57956/#inbox-signin?" + params);
-            return;
-        }
         const request = JSON.stringify({ method: "eth_signTypedData_v4", params: [nextWallet, JSON.stringify(challenge.typedData)] });
-        cli.value = "baw sign-message preview --binanceChainId 56 --signType EIP712 --message '" + request + "' --json";
+        signInRequest.value = "Preview only the exact REEP Messages (MessagingSignIn) typed data in the command below. Show the wallet, website, and any risk flags. Do not sign or execute anything.\n\n"
+            + "baw sign-message preview --binanceChainId 56 --signType EIP712 --message '" + request + "' --json";
+        signature.value = "";
         get("manual").hidden = false;
-        cli.focus();
-        cli.select();
+        signInRequest.focus();
+        signInRequest.select();
     }
 
     async function verify(proof) {
@@ -387,9 +379,8 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             return card;
         }
         const details = element("details", {}, element("summary", { textContent: "View payment details" }),
-            element("p", { textContent: "Review with REEP Wallet Helper or use Terminal with your paired Binance CLI." }));
+            element("p", { textContent: "Review the transfer and approve it in Binance AI Pro." }));
         const actions = element("div", { className: "msg-actions" });
-        addWalletHelperPayment(actions, {amount:request.amount, recipient:peer.wallet, expires:request.expires, from:profile?.wallet});
         const fields = [["amount", request.amount], ["address", peer.wallet]];
         for (const [label, value] of fields) {
             const control = button("Copy " + label);
@@ -402,7 +393,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         }
         details.append(element("p", { className: "numeric", textContent: request.amount + " BNB · " + peer.wallet }), actions);
         const terminal = addAgenticPreview(actions);
-        terminal.setCommand(agenticPreviewCommand({from:profile.wallet,to:peer.wallet,
+        terminal.setCommand(agenticPreviewPrompt({from:profile.wallet,to:peer.wallet,
             value:"0x"+toWei(request.amount).toString(16),data:"0x"}));
         card.append(details);
         return card;
@@ -550,16 +541,13 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     }));
     document.getElementById("msg-notification-close").addEventListener("click", closeNotification);
 
-    retrySignIn.addEventListener("click", () => run(retrySignIn, completeHelperSignIn));
-    get("start").addEventListener("click", () => run(get("start"), () => start(false)));
     get("browser").addEventListener("click", () => run(get("browser"), () => start(true)));
-    get("start-manual").addEventListener("click", () => run(get("start-manual"), () => start(false,true)));
-    addWalletHelperDownloads(get("helper-downloads"));
+    get("start-manual").addEventListener("click", () => run(get("start-manual"), () => start(false)));
     get("copy").addEventListener("click", () => run(get("copy"), async () => {
-        cli.focus();
-        cli.select();
-        if (document.execCommand("copy")) { message("Sign-in command copied."); return; }
-        message("Command selected. Press Ctrl+C or Command+C to copy.");
+        signInRequest.focus();
+        signInRequest.select();
+        if (document.execCommand("copy")) { message("Sign-in request copied."); return; }
+        message("Sign-in request selected. Press Ctrl+C or Command+C to copy.");
     }));
     get("verify").addEventListener("click", () => run(get("verify"), () => verify(readSignature(signature.value))));
     get("signout").addEventListener("click", () => run(get("signout"), async () => {
@@ -623,62 +611,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         }));
     });
 
-    async function completeHelperSignIn() {
-        const pending = resumeSignIn;
-        if (!pending) return;
-        retrySignIn.hidden = true;
-        if (pending.proof && pending.expiresAt * 1000 <= Date.now()) {
-            resumeSignIn = undefined;
-            throw new Error("This inbox sign-in expired. Start again in Messages.");
-        }
-        const controls = [get("start"), get("browser"), get("start-manual")];
-        for (const control of controls) control.disabled = true;
-        message("Opening your inbox…");
-        try {
-            if (pending.proof) {
-                await api("verify", { nonce: pending.nonce, signature: pending.proof });
-                pending.proof = undefined;
-            }
-            await loadProfile({strict:true});
-            resumeSignIn = undefined;
-            message("");
-        } catch (error) {
-            if (!error.status || error.status === 429 || error.status >= 500) {
-                retrySignIn.hidden = false;
-            } else {
-                resumeSignIn = undefined;
-            }
-            throw error;
-        } finally {
-            for (const control of controls) control.disabled = false;
-        }
-    }
-
-    async function returnFromHelper() {
-        const params = new URLSearchParams(location.hash.slice("#messages-signin?".length));
-        history.replaceState(history.state,"","#messages");
-        try {
-            const pending = JSON.parse(sessionStorage.getItem(inboxHandoff) || "null");
-            sessionStorage.removeItem(inboxHandoff);
-            const nonce = params.get("nonce");
-            const proof = params.get("signature");
-            if (!pending || !Number.isSafeInteger(pending.expiresAt) || pending.expiresAt * 1000 <= Date.now() ||
-                pending.nonce !== nonce || !/^[0-9a-f]{64}$/i.test(nonce ?? "") ||
-                !/^0x[0-9a-f]{130}$/i.test(proof ?? "")) {
-                throw new Error("This inbox sign-in is invalid or expired. Start again in Messages.");
-            }
-            resumeSignIn = {nonce, proof, expiresAt:pending.expiresAt};
-            await completeHelperSignIn();
-        } catch (error) {
-            report(error);
-        }
-    }
-
     async function checkRoute() {
-        if (location.hash.startsWith("#messages-signin?")) {
-            initialized = true;
-            await returnFromHelper();
-        }
         if (!root.hidden && !address.value) address.value = agenticIdentity?.() || "";
         if (!initialized) {
             initialized = true;

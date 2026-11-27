@@ -1,6 +1,5 @@
 import { ADDRESS, rpc } from "./chain.mjs";
 import { AGENT_ID, balanceCall, resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
-import { isWindows } from "./wallet-helper.mjs?v=agent-id-actions-1";
 
 const storageKey = "reep.agentic-address.v1";
 const nameKey = "reep.agentic-name.v1";
@@ -122,87 +121,58 @@ export function mountAgenticAddress() {
     });
 }
 
-const cliName = () => isWindows() ? "baw.cmd" : "baw";
-
-export function agenticPreviewCommand({from,to,value,data}) {
+export function agenticPreviewPrompt({from, to, value, data}) {
     if (!ADDRESS.test(from ?? "") || !ADDRESS.test(to ?? "") ||
         !/^0x[0-9a-f]+$/i.test(value ?? "") || !/^0x(?:[0-9a-f]{2})*$/i.test(data ?? "")) {
         throw Error("The prepared transaction could not be exported.");
     }
-    return cliName() + " contract-call preview --binanceChainId 56 --from " + from + " --to " + to
-        + " --value " + BigInt(value).toString() + " --inputData " + data + " --json";
+    const transaction = {chainId: 56, from, to, value, data};
+    return "Preview this exact transaction from my Binance Agentic Wallet on BNB Smart Chain. Show the wallet, destination, amount, fee estimate if available, and risk flags. Do not sign, execute, or broadcast anything.\n\n"
+        + JSON.stringify(transaction);
 }
 
 export function addAgenticPreview(anchor) {
     const details = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.textContent = "Use Terminal with Binance CLI";
+    summary.textContent = "Review in Binance AI Pro";
     const help = document.createElement("p");
-    help.textContent = "Run this preview on the computer paired with your Binance Agentic Wallet. Check the amount, destination, and risk results before you approve.";
+    help.textContent = "Copy the request into Binance AI Pro while signed in to the same Agentic Wallet. Review the details and explicitly approve only if they match. Return here with the transaction hash when available.";
     const command = document.createElement("textarea");
     command.readOnly = true;
     command.rows = 4;
-    command.style.width = "100%";
     command.className = "numeric";
-    command.setAttribute("aria-label","Binance CLI preview command");
+    command.style.width = "100%";
+    command.setAttribute("aria-label", "Unsigned Binance AI Pro request");
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "secondary";
+    copy.textContent = "Copy for Binance AI Pro";
+    const open = document.createElement("a");
+    open.className = "quiet";
+    open.textContent = "Open Binance AI Pro ↗";
+    open.href = "https://ai.binance.com";
+    open.target = "_blank";
+    open.rel = "noopener noreferrer";
     const feedback = document.createElement("small");
     feedback.setAttribute("role", "status");
-    function copyButton(label, field, success) {
-        const button = document.createElement("button");
-        button.className = "quiet";
-        button.type = "button";
-        button.textContent = label;
-        button.addEventListener("click", async () => {
-            const value = field.value;
-            try {
-                await navigator.clipboard.writeText(value);
-                if (field.value === value) feedback.textContent = success;
-            } catch {
-                if (field.value !== value) return;
-                field.select();
-                feedback.textContent = "Command selected. Copy it manually.";
-            }
-        });
-        return button;
-    }
-    const previewCopy = copyButton("Copy preview command", command, "Preview command copied.");
-    const next = document.createElement("p");
-    next.textContent = "2. After checking the preview, paste its requestId to generate the execute command. Running it submits the reviewed action.";
-    const idLabel = document.createElement("label");
-    idLabel.append("Preview request ID");
-    const id = document.createElement("input");
-    id.className = "numeric";
-    id.placeholder = "Paste requestId";
-    id.maxLength = 128;
-    id.autocomplete = "off";
-    id.spellcheck = false;
-    idLabel.append(id);
-    const execute = document.createElement("input");
-    execute.className = "numeric";
-    execute.readOnly = true;
-    execute.setAttribute("aria-label", "Binance CLI execute command");
-    const executeCopy = copyButton("Copy execute command", execute, "Execute command copied.");
-    function updateExecute() {
-        const requestId = id.value.trim();
-        const valid = /^[A-Za-z0-9_-]{1,128}$/.test(requestId);
-        execute.value = cliName() + " contract-call execute --requestId " + (valid ? requestId : "REQUEST_ID") + " --json";
-        executeCopy.disabled = !valid || !command.value;
-        feedback.textContent = requestId && !valid ? "Paste only the requestId value from the preview." : "";
-    }
-    id.addEventListener("input", updateExecute);
-    id.addEventListener("keydown", event => {
-        if (event.key === "Enter") event.preventDefault();
+    copy.addEventListener("click", async () => {
+        const value = command.value;
+        try {
+            await navigator.clipboard.writeText(value);
+            if (command.value === value) feedback.textContent = "Preview request copied.";
+        } catch {
+            if (command.value !== value) return;
+            command.focus();
+            command.select();
+            feedback.textContent = "Preview request selected. Copy it manually.";
+        }
     });
     function setCommand(value) {
         command.value = value;
-        id.value = "";
-        id.disabled = previewCopy.disabled = !value;
-        updateExecute();
+        copy.disabled = !value;
+        feedback.textContent = "";
     }
-    const receipt = document.createElement("p");
-    receipt.textContent = "3. If Binance asks for approval, confirm in its app. Paste the returned transaction hash or copy it from wallet activity to check your receipt.";
-    help.textContent = "1. Run this preview on the computer paired with your Binance Agentic Wallet. Check the amount, destination, and risk results.";
-    details.append(summary, help, command, previewCopy, next, idLabel, execute, executeCopy, feedback, receipt);
+    details.append(summary, help, command, copy, open, feedback);
     anchor.after(details);
     setCommand("");
     return {details, setCommand};
