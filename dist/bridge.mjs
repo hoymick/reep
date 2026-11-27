@@ -1,6 +1,6 @@
 import { ADDRESS, HASH, formatBNB, rpc, toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticIdentity, agenticPreviewCommand, resolveAgenticWallet } from "./agentic.mjs?v=agent-id-only-1";
-import { confirmTransfer } from "./send.mjs?v=agent-id-only-1";
+import { addAgenticPreview, agenticIdentity, agenticPreviewPrompt, resolveAgenticWallet } from "./agentic.mjs?v=ai-pro-1";
+import { confirmTransfer } from "./send.mjs?v=ai-pro-1";
 
 const api = "https://1click.chaindefuser.com/v0/";
 const origin = "nep141:bnb.omdep.near";
@@ -183,7 +183,7 @@ export function mountBridge() {
         review.textContent = describe(available)+" · Deposit address "+unsigned.to+" · Deposit deadline "+new Date(deadline).toLocaleString()+".";
         deposit.value = unsigned.to;
         commit.hidden = true;
-        preview.setCommand(agenticPreviewCommand(unsigned));
+        preview.setCommand(agenticPreviewPrompt(unsigned));
         preview.details.hidden = false;
         preview.details.open = true;
         verify.hidden = false;

@@ -1,6 +1,6 @@
 import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
-import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewCommand, saveAgenticAddress } from "./agentic.mjs?v=agent-id-only-1";
+import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewPrompt, saveAgenticAddress } from "./agentic.mjs?v=ai-pro-1";
 import { selectedProvider } from "./wallet.mjs";
 import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, toWei } from "./chain.mjs?v=designated-payer-1";
 import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs?v=designated-payer-1";
@@ -178,7 +178,7 @@ export function mountOnchain() {
         review.agentId = signer.name;
         intendedPayer = kind === "create" ? data.intendedPayer : undefined;
         transactionJson.value = JSON.stringify({chainId: 56, ...review.transaction});
-        agenticPreview.setCommand(agenticPreviewCommand(review.transaction));
+        agenticPreview.setCommand(agenticPreviewPrompt(review.transaction));
         manualCopy.open = false;
         submittedHash = undefined;
         confirmedHash = undefined;
@@ -210,7 +210,7 @@ export function mountOnchain() {
         }
         el("review").hidden = false;
         updateWalletLinks();
-        report("Review the details first. For a Binance Agentic Wallet, open Use Terminal with Binance CLI to copy the signing commands.");
+        report("Review the details first. Copy the unsigned request for Binance AI Pro, then check the receipt here after approval.");
         el("review").scrollIntoView({block: "nearest"});
     }
 

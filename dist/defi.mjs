@@ -1,7 +1,7 @@
-import { agenticIdentity } from "./agentic.mjs?v=agent-id-only-1";
+import { agenticIdentity } from "./agentic.mjs?v=ai-pro-1";
 import { ADDRESS, rpc } from "./chain.mjs";
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
-import { readStakingPosition } from "./send.mjs?v=agent-id-only-1";
+import { readStakingPosition } from "./send.mjs?v=ai-pro-1";
 
 export function mountDefi({ draft }) {
     const el = id => document.getElementById("defi-" + id);

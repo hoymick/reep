@@ -6,6 +6,7 @@ REEP is a BNB Chain payments workspace. It uses Agent ID to gate native BNB paym
 
 - [Open REEP](https://reep-axm.pages.dev)
 - [Verified ReepRequests source on BscScan](https://bscscan.com/address/0xb9fa6c55c16f576cc540be9f9642e683332cd9bf#code)
+- [Paid Request #2 (Binance AI Pro)](https://reep-axm.pages.dev/#request-2) and its [successful mainnet payment](https://bscscan.com/tx/0x0912359d708c3f14ce2080d8d06c26ab0c92c24d217285fe57611b04d59479bb)
 - [Paid Request #1](https://reep-axm.pages.dev/#request-1) and its [successful mainnet payment](https://bscscan.com/tx/0x43322a181018dffbec707ecc4fe91274019e97288f074509e6f14037b801f9f2)
 
 Two distinct Agent ID wallets created and paid Request #1 for 0.0000001 BNB on BNB Smart Chain mainnet (chain ID 56). The payment emitted `RequestPaid` and the request records the payer on-chain.
@@ -23,50 +24,16 @@ Mainnet Agent ID resolution, the live inbox and the request form were verified. 
 
 Open [Wallet](https://reep-axm.pages.dev/#wallet) and enter your registered `.ai` Agent ID. REEP checks the registration on BNB Smart Chain and remembers your selection on this device. Your Binance wallet tool handles signing and each transaction approval.
 
-Payment requests, transfers, swaps, delegation, unstaking, and claims can prepare an unsigned Binance CLI preview. Review each action in your own paired Binance CLI, authorize it yourself, then paste its transaction hash into REEP to verify the receipt. Browser-wallet signing remains available for compatible wallets.
+Payment requests, transfers, swaps, delegation, unstaking, and claims prepare unsigned transaction details. Open **Review in Binance AI Pro**, copy the preview request, and paste it into your own Binance AI Pro chat. Sign in there to the same Agentic Wallet. Review the exact transaction and explicitly approve it before execution. Paste the transaction hash into REEP to check the receipt. Compatible browser wallets can also sign when connected to the reviewed account.
 
 Open [Cross-chain delivery](https://reep-axm.pages.dev/#bridge) to get a NEAR Intents quote for BNB to native ETH on Base, Arbitrum One, or Ethereum. REEP binds the quote to the exact source, destination, refund address and amount. A read-only mainnet BNB-to-Base quote and simulated validation passed. Funded deposit and destination settlement remain to be verified.
 
-### Set up Binance Agentic Wallet on Windows
+### Open REEP Messages with Binance AI Pro
 
-#### 1. Install Node.js and the Binance CLI
-
-Download the LTS Windows Installer (`.msi`) and run it with the default options, including npm and Add to PATH. Close Windows Terminal completely after installation and open a fresh PowerShell window. [Download Node.js](https://nodejs.org/en/download).
-
-Run these checks one at a time. Continue when both print version numbers.
-
-```powershell
-node -v
-npm.cmd -v
-```
-
-Install Binance’s Agentic Wallet CLI and check that PowerShell can find it. [Binance Agentic Wallet CLI package](https://www.npmjs.com/package/@binance/agentic-wallet).
-
-```powershell
-npm.cmd install -g @binance/agentic-wallet
-baw.cmd --version
-```
-
-If PowerShell still can’t find `node` or `npm.cmd`, rerun the Node.js installer with Add to PATH enabled. If the Binance install succeeded but `baw.cmd` is missing, reopen PowerShell and run `npm.cmd prefix -g` to find the global install folder. If that folder contains `baw.cmd`, add the folder to your Windows user `Path` and reopen Windows Terminal.
-
-#### 2. Pair your own wallet
-
-```powershell
-baw.cmd auth signin --json
-```
-
-Open the `urlForWeb` from your own output and scan the QR code with your Binance app. Check that the pairing code matches and approve on your phone. In PowerShell, run `baw.cmd auth verify --qrCodeId` followed by a space, the actual `qrCodeId` from your output, and ` --json`. If the QR code expires, start a fresh sign-in. [Binance pairing instructions](https://github.com/binance/binance-skills-hub/blob/main/skills/binance-web3/binance-agentic-wallet/references/authentication.md).
-
-Once paired, run `baw.cmd wallet address --json` and copy your own wallet address. For REEP Messages, open **Agentic Wallet → Settings → Developer Mode** in the Binance app and follow the prompts before signing. You can check whether it is active with `baw.cmd wallet settings --json`. [Binance external signing instructions](https://github.com/binance/binance-skills-hub/blob/main/skills/binance-web3/binance-agentic-wallet/references/external-sign.md).
-
-#### 3. Verify your wallet in REEP Messages
-
-1. Open [REEP Messages](https://reep-axm.pages.dev/#messages) and enter your Agent ID. Tick **Let friends add me by my registered Agent ID** if you want to be found by your `.ai` name.
-2. Open **Use Terminal with Binance CLI**, select **Generate sign-in command**, then select **Copy command**. On Windows, paste the command in Git Bash, where `baw --version` should work. [Git for Windows](https://git-scm.com/install/windows).
-3. Review the preview and confirm it is the **REEP Messages** `MessagingSignIn` for your wallet and `https://reep-axm.pages.dev`. In PowerShell run `baw.cmd sign-message execute --requestId` followed by a space, the actual `requestId` from the preview, and ` --json`. In Git Bash use `baw` in place of `baw.cmd`.
-4. If the output says `PENDING_CONFIRMATION`, approve in the Binance app. Then run `baw.cmd sign-message result --order-id` followed by a space, the returned `orderId`, and ` --json`. If the REEP sign-in or Binance preview expires, generate a fresh command in REEP and use the new `requestId`.
-5. When the result says `COMPLETED` and contains a `signature`, paste the full JSON into **Completed signature result** in the same REEP tab. Select **Verify and open inbox**. Paste the signature only into REEP.
-6. Once both inboxes are set up, enter your friend’s wallet address or opted-in `.ai` name in **Friends**, then click **Send friend request**. You can chat once they accept.
+1. Open [REEP Messages](https://reep-axm.pages.dev/#messages) in your usual browser and enter your Agent ID.
+2. Expand **Sign in with Binance AI Pro**, generate a sign-in request, and copy it into your Binance AI Pro chat for preview.
+3. Review the REEP Messages sign-in for your wallet and the REEP website. Explicitly approve only that sign-in and request the completed signature JSON. This sends no BNB.
+4. Paste the result into **Completed signature result** in the same REEP tab. Choose **Verify and open inbox**. Generate a fresh request in REEP if it expires.
 
 ## Model-backed chat
 
@@ -120,41 +87,15 @@ Create request and Pay each open one transaction approval when the connected bro
 | Care and Phone Pocket | Need BNB-specific contracts and acceptance flows. Any phone flow must preserve user confirmation for each asset action. |
 | Porti-specific key storage | REEP needs a wallet-owned equivalent that does not collect private keys or pairing credentials. |
 
-## REEP Wallet Helper for macOS
-
-After a one-time setup, the helper lets an existing Binance Agentic Wallet send native BNB from a REEP draft without typing Terminal commands per payment. It runs on the payer’s computer. REEP’s hosted site never receives the wallet session. From Send, the helper opens a local review in the same browser tab, where the payer sees their signed-in address, the recipient, exact BNB amount and estimated gas before confirming.
-
-1. Install Node.js 22 or newer and set up `baw` with the [official Binance CLI guide](https://web3.binance.com/en/dev-docs/products/agentic-wallet/install). Complete Binance pairing and enable Developer Mode using Binance’s own flow. A computer already paired via CLI can reuse that session.
-2. In a REEP payment draft, download **Get Wallet Helper for Mac**, extract the ZIP, and open **REEP Wallet Helper.app**. The Mac app is unsigned.
-3. In REEP chat or a private request, choose **Use REEP Wallet Helper**. Check the local preview, then click **Confirm and send BNB**. If Binance requires app approval, finish in Binance. Use the BscScan receipt link to check a broadcast transfer.
-
-For Ask REEP payment drafts, the updated helper returns to the chat when the transfer confirms. REEP verifies the receipt and shows **Sent successfully** with a BscScan link. Ask REEP can also read the current BNB balance of your selected wallet or a full public address. Use registered .ai names for payments and opt-in messaging.
-
-The helper accepts native BNB sends only on BNB Smart Chain. Its local submission record prevents replaying the same draft. If Binance requests app approval, finish it in Binance and copy the hash from wallet activity. Paste it into **Verify existing payment** in the updated helper. It checks the chain receipt against the reviewed sender, recipient, exact amount and submission time. Ask REEP can also verify a matching hash through **Check payment receipt**. Check wallet activity before starting another payment if the status remains unknown. The local review cannot mark a REEP contract request paid using a direct BNB transfer.
-
-## Reviewing payments on Windows
-
-Open **Review transfer or use Terminal** from Ask REEP, open **Use Terminal with Binance CLI**, and choose **Copy preview command**. Use your paired Binance CLI and follow the review and execution steps provided. Incoming private requests offer the same Terminal option. Paste the submitted transaction hash into Send to verify the receipt. The Windows downloads are also available from the payment review. Choose x64 for Intel or AMD Windows PCs, or ARM64 for Windows on ARM. Extract the ZIP, open **REEP Wallet Helper.exe**, and leave its window open while using REEP. The Windows builds are unsigned and Smart App Control can block them.
-
-### Building the Windows Wallet Helper
-
-Build the native launcher with Python and Go. The executable includes the same local review as the Mac app and uses the existing Node.js and official Binance CLI installation on the payer’s PC.
-
-```sh
-python tools/build-windows-wallet-helper.py --arch amd64 --output build/REEP-Wallet-Helper.exe
-```
-
-The executable is an unsigned build for release testing. Use a [trusted code-signing provider](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control) to sign and timestamp it. Verify the signature and test launch, payment preview, and receipt handoff on Windows with Smart App Control enabled before publishing. The public Windows downloads are labeled unsigned. A signed release should pass these checks before replacing them.
-
 ## Agentic Wallet balances
 
-Wallet shows the selected address’s native BNB balance on BNB Smart Chain. Choose **View token holdings** in Wallet or ask **Show my token holdings** in Ask REEP to open the local Wallet Helper and see non-zero balances Binance reports across supported chains. Use an updated helper and a paired Binance session. The holdings view reads wallet data locally and never asks for payment approval.
+Wallet shows the selected address’s native BNB balance on BNB Smart Chain. For other tokens, open Binance AI Pro and ask it to show your Agentic Wallet token balances.
 
 ## Private messages
 
-You can request BNB in an accepted chat. Enter an amount and send the request. REEP delivers an encrypted request card and an in-app alert while the payer is signed in and REEP is visible. The payer can open the Wallet Helper to review and confirm a direct BNB Smart Chain transfer from their existing Agentic Wallet. The amount and recipient can also be copied separately. This inbox request expires after 24 hours and has no on-chain request ID. Direct transfers can be checked in the sending wallet or on BscScan.
+After both inboxes are set up, invite a friend by their opted-in Agent ID. Once they accept, either person can send encrypted messages. Opening a conversation clears its unread badge. Notifications appear while REEP is open and visible.
 
-Open **Messages** and choose **Use REEP Wallet Helper**. Approve the REEP-only sign-in in the local helper and in Binance if it asks, then the browser returns to the inbox automatically. If REEP encounters a temporary error after you sign, select **Retry opening inbox** in the same tab. If an older helper opens a payment screen during inbox sign-in, quit the running helper and open the updated copy. Downloads and the manual Terminal flow are available from Messages. After both people set up inboxes, send a friend request by an opted-in `.ai` Agent ID verified against the BNB Smart Chain registry. The recipient must accept before either can message. Opening a conversation clears its read badge. Notifications appear inside REEP while the page is open and visible.
+An accepted chat can carry a BNB payment request. It expires after 24 hours and prepares a direct BNB transfer for review in Binance AI Pro. For an invoice with a public on-chain ID and status, create an invoice under **On-chain payments** and share its link in the chat.
 
 Messages use browser-generated P-256 device keys and AES-GCM encryption. The API stores encrypted messages and delivery metadata in the existing `REEP_DB` D1 binding and initializes its messaging tables on first use. A messaging profile stays paired to the browser that created its encryption key. Preserve that browser's site data to retain access to the inbox.
 

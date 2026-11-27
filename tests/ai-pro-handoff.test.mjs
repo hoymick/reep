@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { agenticPreviewPrompt } from "../dist/agentic.mjs";
+import { readSignature } from "../dist/messages.mjs";
+
+test("the invoice preview preserves the exact unsigned call and requests no execution", () => {
+    const transaction = {
+        from: "0x" + "1".repeat(40),
+        to: "0x" + "2".repeat(40),
+        value: "0x5af3107a4000",
+        data: "0xc290d691" + "2".padStart(64, "0")
+    };
+    const [instruction, payload] = agenticPreviewPrompt(transaction).split("\n\n");
+    assert.match(instruction, /Do not sign, execute, or broadcast/);
+    assert.deepEqual(JSON.parse(payload), {chainId: 56, ...transaction});
+    assert.throws(() => agenticPreviewPrompt({...transaction, data: "0x1"}));
+});
+
+test("the inbox accepts a completed Binance signature and rejects a preview or incomplete result", () => {
+    const signature = "ab".repeat(64);
+    const result = JSON.stringify({success: true, data: {status: "COMPLETED", signature, signatureRecovery: "01"}});
+    assert.equal(readSignature(result), signature + "01");
+    assert.equal(readSignature("```json\n" + result + "\n```"), signature + "01");
+    assert.equal(readSignature(JSON.stringify({signature, signatureRecovery: 0})), signature + "00");
+    assert.equal(readSignature("0x" + signature + "1b"), "0x" + signature + "1b");
+    assert.throws(() => readSignature(JSON.stringify({signature})), /recovery byte/);
+    assert.throws(() => readSignature(JSON.stringify({data: {requestId: "preview"}})), /completed Binance signature/);
+});

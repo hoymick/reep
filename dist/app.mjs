@@ -1,18 +1,17 @@
 import { invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
-import { addWalletHelperDownloads, addWalletHelperPayment, walletHoldingsUrl } from "./wallet-helper.mjs?v=agent-id-actions-1";
 import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
-import { mountDefi } from "./defi.mjs?v=agent-id-only-1";
-import { mountMessages } from "./messages.mjs?v=designated-payer-1";
+import { mountDefi } from "./defi.mjs?v=ai-pro-1";
+import { mountMessages } from "./messages.mjs?v=ai-pro-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
-import { confirmTransfer, mountSend } from "./send.mjs?v=agent-id-only-1";
-import { mountBridge } from "./bridge.mjs?v=agent-id-only-1";
-import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName } from "./agentic.mjs?v=agent-id-only-1";
+import { confirmTransfer, mountSend } from "./send.mjs?v=ai-pro-1";
+import { mountBridge } from "./bridge.mjs?v=ai-pro-1";
+import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName } from "./agentic.mjs?v=ai-pro-1";
 import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs?v=designated-payer-1";
 import { mountDeployment } from "./deploy.mjs?v=designated-payer-1";
 import { mountWatchlist } from "./watchlist.mjs";
-import { mountOnchain } from "./onchain.mjs?v=designated-payer-1";
+import { mountOnchain } from "./onchain.mjs?v=ai-pro-1";
 import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
 import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs?v=invoice-number-1";
 
@@ -52,12 +51,12 @@ function actionLink(reply, label, hash, fill = () => {}) {
     chat.scrollTop = chat.scrollHeight;
 }
 
-function openSendDraft(kind, amount, recipient, token = "", helperDraft) {
+function openSendDraft(kind, amount, recipient, token = "") {
     byId("send-kind").value = kind;
     byId("send-amount").value = amount;
     byId("send-recipient").value = recipient;
     byId("send-token").value = token;
-    byId("send-form").dispatchEvent(new CustomEvent("reep-action-draft", {detail:helperDraft}));
+    byId("send-form").dispatchEvent(new Event("reep-action-draft"));
 }
 
 const chatDraftPrefix = "reep.chat-payment.";
@@ -92,7 +91,7 @@ function showChatReceipt(draft, hash, reply) {
 }
 
 async function checkChatPayment(draft, hash, from, reply) {
-    if (!receiptHash.test(hash ?? "")) throw Error("Enter the transaction hash from Wallet Helper or BscScan.");
+    if (!receiptHash.test(hash ?? "")) throw Error("Enter the transaction hash from Binance or BscScan.");
     if (!draft) throw Error("This browser no longer has the original payment draft.");
     if (!ADDRESS.test(from ?? "")) throw Error("Select the sending Agentic Wallet in REEP before checking this receipt.");
     if (draft.from && draft.from !== from) throw Error("The receipt sender differs from the payment draft.");
@@ -122,7 +121,7 @@ async function verifyChatReceipt(route) {
     const from = params.get("from")?.toLowerCase();
     const reply = message("Checking the BNB Smart Chain receipt…");
     if (!/^[0-9a-f-]{36}$/i.test(id) || !receiptHash.test(hash ?? "") || !ADDRESS.test(from ?? "")) {
-        reply.textContent = "The Wallet Helper returned invalid receipt details.";
+        reply.textContent = "The payment link contains invalid receipt details.";
         return;
     }
     const check = async () => {
@@ -177,22 +176,17 @@ window.addEventListener("storage", event => {
     } catch {}
 });
 
-function showWalletHelperDraft(reply, draft) {
-    const actions = element("span", "", "chat-choices");
-    const helperDraft = addWalletHelperPayment(actions, { ...draft, from:agenticAddress(), chatReceipt:true });
-    const storedDraft = {...helperDraft, name:draft.name, created:Date.now()};
-    draftReplies.set(helperDraft.id, reply);
+function showChatPaymentDraft(reply, draft) {
+    const storedDraft = {...draft, id:crypto.randomUUID(), from:agenticAddress(), created:Date.now()};
+    draftReplies.set(storedDraft.id, reply);
     try {
         for (const key of Object.keys(localStorage)) {
             if (key.startsWith(chatDraftPrefix) && !readChatDraft(key.slice(chatDraftPrefix.length), storedDraft.created)) {
                 localStorage.removeItem(key);
             }
         }
-        localStorage.setItem(chatDraftPrefix + helperDraft.id, JSON.stringify(storedDraft));
+        localStorage.setItem(chatDraftPrefix + storedDraft.id, JSON.stringify(storedDraft));
     } catch {}
-    reply.append(actions);
-    const help = element("small", "Use REEP Wallet Helper with your existing Binance Agentic Wallet, or open the transfer review for Terminal commands.");
-    reply.append(help);
     const receipt = element("details", "", "message-link");
     const input = element("input", "", "numeric");
     input.placeholder = "0x… transaction hash";
@@ -216,19 +210,17 @@ function showWalletHelperDraft(reply, draft) {
         }
     });
     chat.scrollTop = chat.scrollHeight;
-    return helperDraft;
 }
 
 async function answerAction({kind, args}) {
     const [first, second, third] = args;
     if (kind === "holdings") {
-        const reply = message("View tokens reported by your paired Binance Agentic Wallet.");
-        const link = element("a", "View token holdings", "message-link");
-        link.href = walletHoldingsUrl(agenticAddress());
+        const reply = message("In Binance AI Pro, ask: Show the token balances in my Binance Agentic Wallet.");
+        const link = element("a", "Open Binance AI Pro", "message-link");
+        link.href = "https://ai.binance.com";
         link.target = "_blank";
         link.rel = "noopener noreferrer";
         reply.append(link);
-        actionLink(reply, "Wallet setup and downloads", "#wallet");
         return;
     }
     if (kind === "balance") {
@@ -245,13 +237,13 @@ async function answerAction({kind, args}) {
             if (!reply.isConnected) return;
             const expires = Date.now() + 60000;
             reply.textContent = `Send ${draft.amount} BNB (about ${first} USD) to ${draft.name}, ${draft.recipient}. Price used: ${draft.price} USD per BNB from GeckoTerminal. Network fees are separate.`;
-            const helperDraft = showWalletHelperDraft(reply, {amount:draft.amount, recipient:draft.recipient, name:draft.name, expires});
-            actionLink(reply, "Review transfer or use Terminal", "#send", () => {
+            showChatPaymentDraft(reply, {amount:draft.amount, recipient:draft.recipient, name:draft.name, expires});
+            actionLink(reply, "Review transfer", "#send", () => {
                 if (Date.now() > expires) {
                     reply.textContent = "This USD estimate expired. Repeat the command for a fresh quote.";
                     return false;
                 }
-                openSendDraft("native", draft.amount, draft.name, "", helperDraft);
+                openSendDraft("native", draft.amount, draft.name);
             });
         } catch (error) {
             reply.textContent = error.message || "The payment draft could not be prepared.";
@@ -313,8 +305,8 @@ async function answerAction({kind, args}) {
             if (!reply.isConnected) return;
             reply.textContent = "Draft for " + amount + " BNB on BNB Smart Chain to " +
                 (recipient.name ? recipient.name + " · " : "") + recipient.address + ".";
-            const helperDraft = showWalletHelperDraft(reply, {amount, recipient:recipient.address, name:recipient.name});
-            actionLink(reply, "Review transfer or use Terminal", "#send", () => openSendDraft("native", amount, recipient.name, "", helperDraft));
+            showChatPaymentDraft(reply, {amount, recipient:recipient.address, name:recipient.name});
+            actionLink(reply, "Review transfer", "#send", () => openSendDraft("native", amount, recipient.name));
         } catch (error) {
             reply.textContent = error.message || "The payment draft could not be prepared.";
         }
@@ -692,7 +684,6 @@ function updateWalletSelection() {
     browserDetails.open = !agentic;
     byId("browser-wallet-account").textContent = agentic && connectedAccount
         ? "Connected via " + selectedWalletName() + " · " + connectedAccount : "";
-    byId("agentic-holdings").href = walletHoldingsUrl(agentic);
     void checkAccount(active);
 }
 
@@ -702,7 +693,6 @@ async function openBrowserWallet() {
 }
 
 mountAgenticAddress();
-addWalletHelperDownloads(byId("holdings-helper-downloads"));
 mountWalletPicker();
 updateWalletSelection();
 window.addEventListener("reep-agentic-address", updateWalletSelection);
@@ -861,7 +851,7 @@ function showScreen() {
         history.replaceState(history.state, "", "#" + route);
     }
     const chatReceiptRoute = route.startsWith("chat-receipt?");
-    const activeScreen = route.startsWith("messages-signin?") ? "messages" : chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : /^(?:request|invoice)-/.test(route) ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
+    const activeScreen = chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : /^(?:request|invoice)-/.test(route) ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
     for (const link of document.querySelectorAll("[data-screen]")) {
         if (link.dataset.screen === activeScreen) link.setAttribute("aria-current", "page");
