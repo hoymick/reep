@@ -19,6 +19,8 @@ function display(wallet, handle) {
     return handle || wallet.slice(0, 8) + "…" + wallet.slice(-6);
 }
 
+const peerAgentId = peer => peer?.handle || peer?.agent_id;
+
 function ownLink(value, pattern) {
     try {
         const url = new URL(value);
@@ -243,7 +245,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         notificationRequest = undefined;
         notificationTitle.textContent = "New message";
         notificationOpen.textContent = "Open chat";
-        const label = display(peer.wallet, peer.handle);
+        const label = display(peer.wallet, peerAgentId(peer));
         const detail = document.getElementById("msg-notification-text");
         detail.textContent = "From " + label;
         notification.hidden = false;
@@ -282,10 +284,10 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         chats.replaceChildren();
         requests.replaceChildren();
         for (const peer of friends) {
-            const label = display(peer.wallet, peer.handle);
+            const label = display(peer.wallet, peerAgentId(peer));
             if (peer.accepted) {
                 const open = button("", "quiet msg-chat-row");
-                open.title = peer.wallet;
+                if (!peerAgentId(peer)) open.title = peer.wallet;
                 open.dataset.peer = peer.wallet;
                 const detail = element("span", { className: "msg-chat-person" }, element("strong", { textContent: label }));
                 const subtitle = peer.latest_at ? new Date(peer.latest_at * 1000) : null;
@@ -327,6 +329,12 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         let newestIncoming;
         friendSignature = snapshot;
         friends = result.friends;
+        const activePeer = target && friends.find(peer => peer.wallet === target.wallet && peer.accepted);
+        if (activePeer) {
+            target.handle = activePeer.handle;
+            target.agent_id = activePeer.agent_id;
+            renderThreadIdentity(target);
+        }
         for (const peer of friends) {
             const last = notified.get(peer.wallet) || 0;
             if (peer.latest_unread > last) {
@@ -351,9 +359,17 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         control.addEventListener("click", () => run(control, async () => {
             await messagesRequest(action, { peer: peer.wallet });
             await refreshFriends();
-            if (action === "accept") await revealThread(peer);
+            if (action === "accept") await revealThread(friends.find(friend => friend.wallet === peer.wallet) || peer);
         }));
         return control;
+    }
+
+    function renderThreadIdentity(peer) {
+        const name = peerAgentId(peer);
+        get("peer-name").textContent = display(peer.wallet, name);
+        const address = get("peer-wallet");
+        address.textContent = name ? "" : peer.wallet;
+        address.hidden = Boolean(name);
     }
 
     async function openThread(peer) {
@@ -367,8 +383,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         compose.value = "";
         thread.hidden = false;
         get("empty").hidden = true;
-        get("peer-name").textContent = display(peer.wallet, peer.handle);
-        get("peer-wallet").textContent = peer.wallet;
+        renderThreadIdentity(peer);
         older.hidden = true;
         composer.hidden = true;
         for (const link of get("chats").querySelectorAll("[data-peer]")) {
@@ -477,13 +492,14 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         if (!target || !profile) return;
         const peer = target;
         const sender = profile;
-        if (!peer.handle) throw Error("Ask your friend to share their Agent ID before preparing a transfer.");
+        const recipient = peerAgentId(peer);
+        if (!recipient) throw Error("Ask your friend to share their Agent ID before preparing a transfer.");
         const senderName = sender.handle || await readAgenticName(sender.wallet);
         if (target !== peer || profile !== sender) return;
         if (!senderName) throw Error("Link your Agent ID before preparing a transfer.");
         const form = document.getElementById("send-form");
         document.getElementById("send-kind").value = "native";
-        document.getElementById("send-recipient").value = peer.handle;
+        document.getElementById("send-recipient").value = recipient;
         document.getElementById("send-amount").value = "";
         document.getElementById("send-token").value = "";
         document.getElementById("send-agentic-address").value = senderName;
@@ -659,7 +675,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
                 const received = label === "Received";
                 const other = received ? item.sender : item.payer;
                 const contact = friends.find(peer => peer.wallet === other);
-                const description = (received ? "From " : "To ") + display(other, contact?.handle) + " · " + state;
+                const description = (received ? "From " : "To ") + display(other, peerAgentId(contact)) + " · " + state;
                 const row = element("div", {}, element("strong", {textContent:title}), element("p", {textContent:description}));
                 const actions = element("div", {className:"msg-actions"});
                 const canCancel = !received && (pending || item.status === "declined");

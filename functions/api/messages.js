@@ -14,6 +14,7 @@ const tokenPattern = /^[0-9a-f]{64}$/;
 const encoder = new TextEncoder();
 const cookieName = "__Host-reep-messages";
 const sessionSeconds = 60 * 60 * 12;
+const friendAgentIds = new Map();
 const schema = [
     `CREATE TABLE IF NOT EXISTS msg_profiles (
         wallet TEXT PRIMARY KEY, handle TEXT UNIQUE, public_key TEXT NOT NULL
@@ -209,6 +210,23 @@ function pair(wallet, peer) {
     return wallet < peer ? [wallet, peer] : [peer, wallet];
 }
 
+async function friendAgentId(wallet) {
+    const now = Date.now();
+    const cached = friendAgentIds.get(wallet);
+    if (cached && cached.expires > now) return cached.value;
+    let value = null;
+    let expires = now + 600_000;
+    try {
+        value = await registeredHandle(wallet);
+    } catch {
+        // Keep the address label available during a registry outage and retry later.
+        expires = now + 30_000;
+    }
+    if (friendAgentIds.size >= 512) friendAgentIds.delete(friendAgentIds.keys().next().value);
+    friendAgentIds.set(wallet, {value, expires});
+    return value;
+}
+
 async function friendList(db, wallet) {
     const result = await db.prepare(`WITH viewer(wallet) AS (VALUES (?))
         SELECT p.wallet, p.handle, f.requester, f.accepted, newest.sequence AS latest,
@@ -227,7 +245,11 @@ async function friendList(db, wallet) {
           WHERE m.first_wallet = f.first_wallet AND m.second_wallet = f.second_wallet
         )
         ORDER BY f.accepted DESC, newest.sequence DESC, f.created DESC LIMIT 200`).bind(wallet).all();
-    return json({ friends: result.results });
+    // Discovery controls whether new contacts can search for the ID. Existing friends can see it.
+    const friends = await Promise.all(result.results.map(async peer => peer.accepted && !peer.handle
+        ? {...peer, agent_id: await friendAgentId(peer.wallet)}
+        : peer));
+    return json({friends});
 }
 
 async function invite(db, wallet, query, now) {

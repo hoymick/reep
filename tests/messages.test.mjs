@@ -70,10 +70,12 @@ test("two verified profiles invite, accept and exchange encrypted messages", asy
         const query = JSON.parse(init.body);
         assert.equal(query.method, "eth_call");
         assert.equal(query.params[0].to, "0x60b9262456de011f7d15a54cdd8c48baaa8b022f");
-        assert.ok(query.params[0].data.endsWith(bob.wallet.slice(2)));
+        const owner = query.params[0].data.slice(-40);
+        assert.ok([alice.wallet, bob.wallet].some(wallet => wallet.endsWith(owner)));
+        const name = bob.wallet.endsWith(owner) ? "bobagent" : "aliceagent";
         return Response.json({
             jsonrpc: "2.0", id: query.id,
-            result: encodeFunctionResult({ abi: registryAbi, functionName: "handleOf", result: "bobagent" })
+            result: encodeFunctionResult({ abi: registryAbi, functionName: "handleOf", result: name })
         });
     });
     const a = await login(alice);
@@ -92,6 +94,10 @@ test("two verified profiles invite, accept and exchange encrypted messages", asy
     assert.equal((await dispatch("accept", { peer: alice.wallet }, b.cookie)).status, 200);
     assert.equal((await dispatch("invite", { query: alice.wallet }, c.cookie)).status, 200);
     assert.equal((await dispatch("thread", { peer: alice.wallet }, c.cookie)).status, 403);
+    const pending = (await dispatch("friends", {}, c.cookie)).body.friends[0];
+    assert.equal(pending.handle, null);
+    assert.equal(pending.agent_id, undefined);
+    assert.equal((await dispatch("invite", {query:"aliceagent.ai"}, c.cookie)).status, 404);
 
     const aThread = await dispatch("thread", { peer: bob.wallet }, a.cookie);
     const aKey = await deriveThreadKey(alice.privateKey, aThread.body.publicKey, alice.wallet, bob.wallet, origin);
@@ -104,6 +110,8 @@ test("two verified profiles invite, accept and exchange encrypted messages", asy
     assert.equal(row.ciphertext, data.ciphertext);
     assert.equal(sqlite.prepare("SELECT ciphertext FROM msg_messages").get().ciphertext, data.ciphertext);
     let bobChat = (await dispatch("friends", {}, b.cookie)).body.friends.find(peer => peer.wallet === alice.wallet);
+    assert.equal(bobChat.handle, null);
+    assert.equal(bobChat.agent_id, "aliceagent.ai");
     assert.equal(bobChat.latest, row.sequence);
     assert.equal(bobChat.latest_unread, row.sequence);
     assert.equal(bobChat.unread, 1);
