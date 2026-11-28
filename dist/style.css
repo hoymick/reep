@@ -94,6 +94,7 @@ main:focus { outline: none; }
 }
 .masthead { display: grid; grid-template-columns: auto 1fr auto; gap: 1.5rem; align-items: center; min-height: 4.85rem; }
 .brand, .footer-brand { display: inline-flex; gap: .6rem; align-items: center; width: fit-content; color: var(--text); font: 400 1.5rem/1 var(--display); letter-spacing: .035em; }
+.brand, .footer-brand, .section-heading h1 { -webkit-text-stroke: .032em currentColor; }
 .brand-mark {
   display: grid;
   place-items: center;
@@ -103,6 +104,7 @@ main:focus { outline: none; }
   background: var(--action);
   color: var(--action-text);
   font: 400 1.125rem/1 var(--display);
+  -webkit-text-stroke: .04em currentColor;
 }
 .masthead nav { display: flex; justify-content: center; gap: clamp(.2rem, 1vw, .65rem); }
 .masthead nav a {
@@ -179,6 +181,7 @@ main:focus { outline: none; }
   letter-spacing: -.025em;
   text-transform: uppercase;
   text-wrap: pretty;
+  -webkit-text-stroke: .046em currentColor;
 }
 .payments-intro h1 span { display: block; }
 .payments-intro p { max-width: 43ch; margin: 1.15rem 0 1.55rem; color: #373014; }
