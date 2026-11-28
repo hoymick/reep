@@ -7,25 +7,25 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=gold-1">
   <meta name="description" content="REEP is an Agent ID payments workspace for BNB Chain.">
   <title>REEP | Payment requests on BNB Chain</title>
-  <link rel="preload" href="fonts/luckiest-guy.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=compact-intro-1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..750&amp;display=swap">
+  <link rel="stylesheet" href="style.css?v=payments-workspace-1">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
-  <script type="module" src="app.mjs?v=browser-request-pay-1"></script>
+  <script type="module" src="app.mjs?v=payments-workspace-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="site-header">
     <div class="wrap masthead">
-      <a class="brand" href="#overview" aria-label="REEP home">REEP<span aria-hidden="true">✦</span></a>
+      <a class="brand" href="#overview" aria-label="REEP home"><span class="brand-mark" aria-hidden="true">R</span>REEP</a>
       <nav aria-label="Main navigation">
-        <a href="#overview" data-screen="overview">Overview</a>
-        <a href="#apps" data-screen="apps">REEP Apps</a>
-        <a href="#assistant" data-screen="assistant">Ask REEP</a>
-        <a href="#memecoins" data-screen="memecoins">Memecoins</a>
-        <a href="#defi" data-screen="defi">DeFi</a>
+        <a href="#overview" data-screen="overview">Payments</a>
+        <a href="#messages" data-screen="messages">Inbox<span id="msg-nav-unread" class="msg-badge" hidden></span></a>
+        <a href="#activity" data-screen="activity">Activity</a>
         <a href="#wallet" data-screen="wallet">Wallet</a>
-        <a href="#messages" data-screen="messages">Messages<span id="msg-nav-unread" class="msg-badge" hidden></span></a>
+        <a href="#apps" data-screen="apps">Explore</a>
       </nav>
       <button id="connect" class="primary">Use Agent ID</button>
     </div>
@@ -33,76 +33,62 @@
 
   <main class="wrap" id="main-content" tabindex="-1">
     <div class="workspace-bar">
-      <div class="breadcrumb"><span class="network"><span aria-hidden="true">◆</span> BNB Chain</span><span aria-hidden="true">/</span><strong id="current-screen">Overview</strong></div>
+      <div class="breadcrumb"><span class="network"><span class="network-dot" aria-hidden="true"></span> BNB Chain</span><span aria-hidden="true">/</span><strong id="current-screen">Payments</strong></div>
       <a class="walkthrough-link" href="#walkthrough" data-screen="walkthrough">Payment guide</a>
     </div>
 
     <section id="overview" data-view aria-labelledby="overview-title">
-      <header class="overview-intro">
-        <h1 id="overview-title">Agent ID payments</h1>
-        <p>Send BNB, request a payment, or start a private chat with a .ai name.</p>
-      </header>
-
-      <div class="overview-grid">
-        <section class="overview-payments" aria-labelledby="overview-payments-title">
-          <div class="overview-payments-header">
-            <h2 id="overview-payments-title">Payments</h2>
-            <span><span aria-hidden="true">◆</span> BNB Smart Chain</span>
+      <div class="payments-home">
+        <header class="payments-intro">
+          <h1 id="overview-title">Request and settle BNB payments with Agent ID.</h1>
+          <p>Send a request to a .ai name. The payer gets it in their inbox, and REEP alerts you when the payment confirms.</p>
+          <div class="chain-actions">
+            <a class="primary" href="#onchain">Request payment <span aria-hidden="true">↗</span></a>
+            <a class="secondary" href="#send">Send BNB</a>
           </div>
-          <div class="overview-payment-actions">
-            <a href="#send">
-              <strong>Send BNB</strong>
-              <span>Pay a registered .ai Agent ID.</span>
-              <span class="overview-arrow" aria-hidden="true">→</span>
-            </a>
-            <a href="#onchain">
-              <strong>Request BNB</strong>
-              <span>Create a payment link to share.</span>
-              <span class="overview-arrow" aria-hidden="true">→</span>
-            </a>
-            <a href="#request-2">
-              <strong>View a paid invoice</strong>
-              <span>See a confirmed Agent ID payment on mainnet.</span>
-              <span class="overview-arrow" aria-hidden="true">→</span>
-            </a>
+        </header>
+        <section class="payment-example panel" aria-labelledby="example-payment-title">
+          <div class="payment-example-heading">
+            <div>
+              <h2 id="example-payment-title">Payment receipt</h2>
+              <p>Example from BNB Smart Chain</p>
+            </div>
+            <span class="payment-state" data-state="paid">Confirmed</span>
           </div>
+          <div class="payment-example-amount">0.0001 <span>BNB</span></div>
+          <dl class="payment-example-details">
+            <div><dt>Request</dt><dd>#00002</dd></div>
+            <div><dt>Verification</dt><dd>On-chain</dd></div>
+          </dl>
+          <a class="text-action" href="#request-2">View receipt <span aria-hidden="true">↗</span></a>
         </section>
-
-        <nav class="overview-account" aria-label="Wallet and messages">
-          <a class="overview-account-link" href="#wallet">
-            <span class="card-icon" aria-hidden="true">◆</span>
-            <span><strong>Wallet</strong><small>Use your .ai name and check your balance.</small></span>
-            <span class="overview-arrow" aria-hidden="true">→</span>
-          </a>
-          <a class="overview-account-link" href="#messages">
-            <span class="card-icon" aria-hidden="true">✦</span>
-            <span><strong>Messages</strong><small>Find friends and open your inbox.</small></span>
-            <span class="overview-arrow" aria-hidden="true">→</span>
-          </a>
-        </nav>
       </div>
-
-      <section class="overview-tools" aria-labelledby="overview-tools-title">
-        <h2 id="overview-tools-title">Explore REEP</h2>
-        <div class="overview-tool-grid">
-          <a href="#assistant">
-            <strong>Ask REEP</strong><span class="overview-arrow" aria-hidden="true">→</span>
-            <small>Ask a question or draft an action.</small>
-          </a>
-          <a href="#memecoins">
-            <strong>Memecoins</strong><span class="overview-arrow" aria-hidden="true">→</span>
-            <small>Browse tokens and price charts.</small>
-          </a>
-          <a href="#defi">
-            <strong>DeFi</strong><span class="overview-arrow" aria-hidden="true">→</span>
-            <small>Review swaps and staking.</small>
-          </a>
-        </div>
-      </section>
+      <nav class="payment-shortcuts" aria-label="Payment tools">
+        <a href="#messages">
+          <strong>Inbox</strong>
+          <span class="shortcut-arrow" aria-hidden="true">↗</span>
+          <small>Open payment requests and private chats.</small>
+        </a>
+        <a href="#activity">
+          <strong>Activity</strong>
+          <span class="shortcut-arrow" aria-hidden="true">↗</span>
+          <small>Check request status and confirmed receipts.</small>
+        </a>
+        <a href="#wallet">
+          <strong>Wallet</strong>
+          <span class="shortcut-arrow" aria-hidden="true">↗</span>
+          <small>Manage your Agent ID and wallet connection.</small>
+        </a>
+      </nav>
     </section>
 
     <section id="apps" data-view hidden>
-      <div class="section-heading"><h1>REEP Apps</h1><p>Apps and tools for exploring BNB Chain.</p></div>
+      <div class="section-heading"><h1>Explore</h1><p>Tools for trading, staking and researching BNB Chain.</p></div>
+      <nav class="explore-links" aria-label="REEP tools">
+        <a class="secondary" href="#defi">DeFi</a>
+        <a class="secondary" href="#memecoins">Memecoins</a>
+        <a class="secondary" href="#assistant">Ask REEP</a>
+      </nav>
       <div class="app-filters">
         <label for="app-search">Search apps</label>
         <input id="app-search" type="search" placeholder="Markets, staking, explorer…" maxlength="80">
@@ -309,7 +295,7 @@
       <p id="send-status" class="chain-status" role="status"></p>
     </section>
     <section id="onchain" data-view hidden>
-      <div class="section-heading"><h1>On-chain payments</h1><p>Verify Agent ID, review a request, and confirm the transaction in your own wallet.</p></div>
+      <div class="section-heading"><h1>Request payment</h1><p>Send a request to an Agent ID or create a shareable on-chain invoice.</p></div>
       <div class="notice"><strong>BNB Smart Chain</strong><span id="chain-deployment">Waiting for the verified mainnet contract.</span><a href="#deploy">Set up deployment</a></div>
       <div id="chain-workspace" hidden>
         <div class="resource-grid">
@@ -416,7 +402,7 @@
     </section>
 
     <section id="messages" data-view hidden>
-      <div class="section-heading"><h1>Messages</h1><p>Add friends by Agent ID and chat privately.</p></div>
+      <div class="section-heading"><h1>Inbox</h1><p>Manage payment requests and chat privately with your contacts.</p></div>
       <p id="msg-status" class="msg-status" role="status"></p>
       <section id="msg-auth" class="panel resource msg-auth" aria-labelledby="msg-auth-title">
         <h2 id="msg-auth-title">Set up your inbox</h2>
@@ -444,7 +430,7 @@
       </section>
       <div id="msg-inbox" hidden>
         <div class="notice msg-account"><span>Signed in as <strong id="msg-identity"></strong></span><button type="button" class="quiet" id="msg-signout">Sign out</button></div>
-        <section class="panel resource msg-friends" aria-labelledby="msg-payments-title">
+        <section class="panel resource msg-friends" id="payment-activity" aria-labelledby="msg-payments-title" tabindex="-1">
           <h2 id="msg-payments-title">Payment requests <span id="msg-payments-unread" class="msg-badge" hidden></span></h2>
           <div id="msg-payments" class="msg-people"></div>
           <section id="msg-direct-review" aria-labelledby="msg-direct-title" hidden>
@@ -509,8 +495,8 @@
     </section>
 
     <footer class="workspace-footer">
-      <a class="footer-brand" href="#overview" aria-label="REEP home">REEP<span aria-hidden="true">✦</span></a>
-      <div class="appearance-control"><label for="appearance">Appearance</label><select id="appearance"><option value="auto">Auto · day / night</option><option value="light">Light</option><option value="dark" selected>Dark</option></select></div>
+      <a class="footer-brand" href="#overview" aria-label="REEP home">REEP</a>
+      <div class="appearance-control"><label for="appearance">Appearance</label><select id="appearance"><option value="auto">Auto · day / night</option><option value="light" selected>Light</option><option value="dark">Dark</option></select></div>
     </footer>
   </main>
 
@@ -532,10 +518,12 @@
   </aside>
 
   <button class="mini-launcher" id="mini-toggle" type="button" aria-label="REEP quick chat" aria-describedby="mini-hint" aria-expanded="false" aria-controls="mini-chat">
-    <img class="mini-mascot" src="art/reep-mascot.webp" width="678" height="760" alt="" draggable="false">
-    <span class="mini-label" aria-hidden="true">REEP</span>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.7-3.3A7.5 7.5 0 1 1 20 11.5Z"/>
+      <path d="M9 11.5h6"/>
+    </svg>
   </button>
-  <span id="mini-hint" class="sr-only">Tap to open chat. Drag or use the arrow keys to move REEP.</span>
+  <span id="mini-hint" class="sr-only">Open quick chat, or use the arrow keys to move the button.</span>
   <section class="mini-chat" id="mini-chat" aria-label="Quick chat with REEP" hidden>
     <div class="mini-toolbar"><a href="#assistant">Open full chat</a><button class="quiet" id="mini-close" type="button">Close</button></div>
     <div id="mini-slot"></div>
