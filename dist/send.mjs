@@ -384,7 +384,7 @@ export function mountSend() {
         link.href = "https://four.meme/token/" + token;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.textContent = "View token on Four.meme ↗";
+        link.textContent = "View token on Four.meme";
         link.style.textDecoration = "underline";
         prepareStatus.append(link);
     }
