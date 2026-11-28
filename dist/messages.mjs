@@ -3,7 +3,7 @@ import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { HASH, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
 import { addAgenticPreview, agenticPreviewPrompt, readAgenticName } from "./agentic.mjs?v=ai-pro-1";
 import { decodeInboxRequest } from "./inbox-payment.mjs";
-import { directPaymentTransaction } from "./request-payment.mjs";
+import { DIRECT_REQUEST_ID, directPaymentTransaction } from "./request-payment.mjs";
 import { chooseWallet, onWalletAccount, switchToMainnet } from "./wallet.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 
@@ -612,6 +612,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         } catch (error) {
             if (automatic && !error.pending && error.status && error.status < 500 && error.status !== 401) {
                 browserPayments.set(key, {hash, pending:false});
+                if (directReview === payment.invoice_id) renderDirectReview(reviewedPayment);
             }
             directStatus(payment, error.message);
         } finally {
@@ -680,6 +681,8 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         const receipt = canPay && browserReceipt(payment);
         get("direct-description").textContent = payment.status === "paid" ? "Paid on BNB Smart Chain."
             : payment.status !== "pending" ? "This request was " + payment.status + "."
+            : receipt?.pending ? "Payment submitted. Waiting for BNB Smart Chain confirmation."
+            : receipt ? "Payment submitted. Check the transaction receipt before trying again."
             : payer ? "Send " + payment.amount + " BNB to " + payment.sender + " on BNB Smart Chain."
             : "Waiting for payment from " + payment.payer + ".";
         if (canPay) {
@@ -701,21 +704,38 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         if (payment.hash) actions.append(element("a", {textContent:"View payment receipt", href:"https://bscscan.com/tx/" + payment.hash,
             target:"_blank", rel:"noopener noreferrer"}));
         get("direct-receipt").hidden = !canPay;
-        directPreview.details.hidden = !canPay;
-        directPreview.setCommand(canPay ? agenticPreviewPrompt({
+        if (receipt) get("direct-receipt").open = true;
+        directPreview.details.hidden = !canPay || Boolean(receipt);
+        directPreview.setCommand(canPay && !receipt ? agenticPreviewPrompt({
             from: payment.payer, to: payment.sender, value: "0x" + toWei(payment.amount).toString(16), data: "0x"
         }) : "");
     }
 
+    function showDirectReview(payment) {
+        directReview = payment.invoice_id;
+        get("direct-review").hidden = false;
+        get("direct-hash").value = "";
+        get("direct-status").textContent = "";
+        get("direct-receipt").open = false;
+        directPreview.details.open = false;
+        renderDirectReview(payment);
+    }
+
+    function restoreDirectReview(result) {
+        if (directReview || location.hash !== "#activity" || !profile) return;
+        let id;
+        try { id = sessionStorage.getItem("reep:open-request:" + profile.wallet); } catch { return; }
+        if (!DIRECT_REQUEST_ID.test(id ?? "")) return;
+        const payment = [...result.incoming, ...result.outgoing].find(item => item.kind === "direct" && item.invoice_id === id);
+        if (payment) showDirectReview(payment);
+    }
+
     async function openPayment(payment, paid = false) {
         if (payment.kind === "direct") {
-            directReview = payment.invoice_id;
-            get("direct-review").hidden = false;
-            get("direct-hash").value = "";
-            get("direct-status").textContent = "";
-            get("direct-receipt").open = false;
-            directPreview.details.open = false;
-            renderDirectReview(payment);
+            showDirectReview(payment);
+            if (profile) {
+                try { sessionStorage.setItem("reep:open-request:" + profile.wallet, payment.invoice_id); } catch {}
+            }
             if (location.hash === "#activity") get("direct-review").scrollIntoView({block:"nearest"});
             else {
                 routedPaymentReview = true;
@@ -759,6 +779,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         const version = ++paymentRefresh;
         const result = await messagesRequest("payment-notifications");
         if (session !== profile || version !== paymentRefresh) return;
+        restoreDirectReview(result);
         const current = JSON.stringify(result);
         if (paymentSnapshot === current) return;
         paymentSnapshot = current;
