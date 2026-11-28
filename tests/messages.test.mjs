@@ -136,3 +136,62 @@ test("two verified profiles invite, accept and exchange encrypted messages", asy
     assert.equal((await dispatch("signout", {}, a.cookie)).status, 200);
     assert.equal((await dispatch("friends", {}, a.cookie)).status, 401);
 });
+
+test("confirmed invoices notify the named payer and support payer decline and creator cancellation", async context => {
+    const [creator, payer, other] = await Promise.all([user(), user(), user()]);
+    const a = await login(creator);
+    const b = await login(payer);
+    const c = await login(other);
+    const contract = "0xb9fa6c55c16f576cc540be9f9642e683332cd9bf";
+    const word = value => BigInt(value).toString(16).padStart(64, "0");
+    const hash = "0x" + "a1".repeat(32);
+    const requestId = "42";
+    const amount = 10n ** 15n;
+    const expires = Math.floor(Date.now() / 1000) + 3600;
+    const args = word(amount) + word(expires);
+    let closed = false;
+    context.mock.method(globalThis, "fetch", async (_url, init) => {
+        const { id, method, params } = JSON.parse(init.body);
+        let result;
+        if (method === "eth_getTransactionByHash") {
+            assert.equal(params[0], hash);
+            result = {hash, from: creator.wallet, to: contract, input: "0xc55708ec" + args, value: "0x0"};
+        } else if (method === "eth_getTransactionReceipt") {
+            assert.equal(params[0], hash);
+            result = {transactionHash: hash, status: "0x1", logs: [{address: contract,
+                topics: ["0xe7333bd631c60288179f666356dcee86bca6239ca0729e1c7498fed050fb6765",
+                    "0x" + word(requestId), "0x" + word(creator.wallet)], data: "0x" + args}]};
+        } else if (method === "eth_call" && params[0].to === contract) {
+            assert.equal(params[0].data, "0x81d12c58" + word(requestId));
+            result = "0x" + word(creator.wallet) + args + word(closed ? 1 : 0) + word(0);
+        } else if (method === "eth_call" && params[0].to === "0x60b9262456de011f7d15a54cdd8c48baaa8b022f") {
+            assert.ok(params[0].data.startsWith("0x1da94fb4"));
+            result = "0x" + word(payer.wallet);
+        } else {
+            assert.fail("Unexpected RPC request " + method);
+        }
+        return Response.json({jsonrpc: "2.0", id, result});
+    });
+    const notify = {hash, payer: "payer.ai"};
+    const key = {kind: "request", id: requestId};
+    assert.equal((await dispatch("payment-notify", notify)).status, 401);
+    assert.equal((await dispatch("payment-notify", notify, c.cookie)).status, 403);
+    assert.equal((await dispatch("payment-notify", notify, a.cookie)).status, 200);
+    assert.equal((await dispatch("payment-notify", notify, a.cookie)).status, 200);
+    const initial = (await dispatch("payment-notifications", {}, b.cookie)).body;
+    assert.equal(initial.incoming.length, 1);
+    assert.equal(initial.incoming[0].invoice_id, requestId);
+    assert.equal(initial.incoming[0].amount, "0.001");
+    assert.equal(initial.incoming[0].seen, 0);
+    assert.deepEqual((await dispatch("payment-notifications", {}, c.cookie)).body, {incoming: [], outgoing: []});
+    assert.equal((await dispatch("payment-decline", key, a.cookie)).status, 404);
+    assert.equal((await dispatch("payment-decline", key, c.cookie)).status, 404);
+    assert.equal((await dispatch("payment-read", key, b.cookie)).status, 200);
+    assert.equal((await dispatch("payment-notifications", {}, b.cookie)).body.incoming[0].seen, 1);
+    assert.equal((await dispatch("payment-decline", key, b.cookie)).status, 200);
+    assert.equal((await dispatch("payment-notifications", {}, a.cookie)).body.outgoing[0].status, "declined");
+    assert.equal((await dispatch("payment-settle", key, a.cookie)).status, 409);
+    closed = true;
+    assert.equal((await dispatch("payment-settle", key, a.cookie)).body.status, "cancelled");
+    assert.equal((await dispatch("payment-notifications", {}, b.cookie)).body.incoming[0].status, "cancelled");
+});
