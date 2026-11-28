@@ -1,4 +1,4 @@
-import { messagesRequest } from "./messages.mjs?v=inbox-sign-in-2";
+import { messagesRequest } from "./messages.mjs?v=inbox-signature-3";
 import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewPrompt, saveAgenticAddress } from "./agentic.mjs?v=ai-pro-1";

@@ -49,16 +49,17 @@ export async function messagesRequest(action, params) {
 export function readSignature(value) {
     const raw = value.trim();
     const body = raw.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)?.[1] ?? raw;
-    if (/^(?:0x)?[0-9a-f]{130}$/i.test(body)) return body;
+    const hex = body.replace(/\s+/g, "");
+    if (/^(?:0x)?(?:[0-9a-f]{128}|[0-9a-f]{130})$/i.test(hex)) return hex;
     const json = body.startsWith("{") ? JSON.parse(body) : null;
     const data = json?.data ?? json;
     const signature = typeof data?.signature === "string" ? data.signature.replace(/^0x/i, "") : "";
     if (/^[0-9a-f]{130}$/i.test(signature ?? "")) return signature;
     const recovery = String(data?.signatureRecovery ?? "").replace(/^0x/i, "");
-    if (!/^[0-9a-f]{128}$/i.test(signature ?? "") || !/^(0{0,1}[01]|1b|1c)$/i.test(recovery)) {
-        throw new Error("Paste the completed Binance signature result, including its recovery byte.");
+    if (!/^[0-9a-f]{128}$/i.test(signature) || (recovery && !/^(0{0,1}[01]|1b|1c)$/i.test(recovery))) {
+        throw new Error("Paste the completed Binance signature result.");
     }
-    return signature + recovery.padStart(2, "0");
+    return recovery ? signature + recovery.padStart(2, "0") : signature;
 }
 
 function sameDevice(device, publicKey) {
@@ -749,9 +750,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         try {
             await verify(proof);
         } catch (error) {
-            signInProgress.textContent = error.status === 401
-                ? "This request expired or was already used. Copy a fresh sign-in request."
-                : error.message;
+            signInProgress.textContent = error.message;
             retrySignIn.hidden = error.status === 401 || !challenge;
         } finally {
             signingIn = false;
