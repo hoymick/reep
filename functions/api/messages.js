@@ -1,5 +1,6 @@
 import { createPublicClient, http, parseAbi, recoverTypedDataAddress } from "viem";
 import { bsc } from "viem/chains";
+import { paymentNotificationSchema, paymentNotifications, paymentNotificationAction } from "./payment-notifications.mjs";
 
 const bnb = createPublicClient({
     chain: bsc,
@@ -39,7 +40,8 @@ const schema = [
     `CREATE TABLE IF NOT EXISTS msg_read_cursors (
         wallet TEXT NOT NULL, peer TEXT NOT NULL, sequence INTEGER NOT NULL,
         PRIMARY KEY (wallet, peer)
-    )`
+    )`,
+    ...paymentNotificationSchema
 ];
 let pendingSchema;
 
@@ -348,6 +350,10 @@ export async function onRequestPost({ request, env }) {
         if (!user) return fail("Sign in to REEP Messages.", 401);
         if (action === "me") return json({ profile: { wallet: user.wallet, handle: user.handle, publicKey: JSON.parse(user.public_key) } });
         if (action === "friends") return await friendList(db, user.wallet);
+        if (action === "payment-notifications") return json(await paymentNotifications(db, user.wallet, now));
+        if (typeof action === "string" && action.startsWith("payment-")) {
+            return json(...await paymentNotificationAction(db, user.wallet, action, body, now));
+        }
         if (action === "invite") return await invite(db, user.wallet, body.query, now);
         const peer = walletAddress(body.peer);
         if (!peer || peer === user.wallet) return fail("Choose a valid friend.");

@@ -2,7 +2,7 @@ import { invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs?v=ai-pro-1";
-import { mountMessages } from "./messages.mjs?v=ai-pro-1";
+import { mountMessages } from "./messages.mjs?v=payment-alerts-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
 import { confirmTransfer, mountSend } from "./send.mjs?v=ai-pro-1";
@@ -11,7 +11,7 @@ import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName }
 import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs?v=designated-payer-1";
 import { mountDeployment } from "./deploy.mjs?v=designated-payer-1";
 import { mountWatchlist } from "./watchlist.mjs";
-import { mountOnchain } from "./onchain.mjs?v=ai-pro-1";
+import { mountOnchain } from "./onchain.mjs?v=payment-alerts-1";
 import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
 import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs?v=invoice-number-1";
 

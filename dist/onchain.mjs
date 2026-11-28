@@ -1,3 +1,4 @@
+import { messagesRequest } from "./messages.mjs?v=payment-alerts-1";
 import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewPrompt, saveAgenticAddress } from "./agentic.mjs?v=ai-pro-1";
@@ -147,6 +148,9 @@ export function mountOnchain() {
         el("id").value = invoiceNumber(request.id);
         renderRequest();
         report("Invoice read from BNB Smart Chain.");
+        if (request.closed) {
+            void messagesRequest("payment-settle", {kind: restricted ? "invoice" : "request", id: id.toString()}).catch(() => {});
+        }
     }
 
     async function startAction(kind, data) {
@@ -185,6 +189,7 @@ export function mountOnchain() {
         el("hash").readOnly = false;
         receiptUrl = undefined;
         el("receipt-link").replaceChildren();
+        el("notification-status").replaceChildren();
         el("hash").value = "";
         const details = el("details");
         details.replaceChildren();
@@ -297,6 +302,26 @@ export function mountOnchain() {
             if (review === copiedReview && !busy) report("Automatic copy is unavailable. Select and copy the unsigned transaction JSON above.");
         }
     });
+    async function notifyPayer(hash, payer) {
+        const status = el("notification-status");
+        status.textContent = "Sending payment notification…";
+        try {
+            await messagesRequest("payment-notify", {hash, payer});
+            status.textContent = "Payment notification sent to " + payer + ".";
+        } catch (error) {
+            if (error.status === 401) {
+                status.textContent = "Open Messages and sign in with the invoice creator’s Agent ID. Then return here and retry. ";
+                link(status, "Open Messages", "#messages");
+            } else {
+                status.textContent = "The invoice is confirmed. " + error.message + " ";
+            }
+            const retry = append(status, "button", "Retry notification");
+            retry.type = "button";
+            retry.className = "secondary";
+            retry.addEventListener("click", () => void notifyPayer(hash, payer), {once: true});
+        }
+    }
+
     async function checkReceipt(hash) {
         const result = await confirmAction(review, hash);
         submittedHash = hash;
@@ -317,18 +342,24 @@ export function mountOnchain() {
         el("id").value = number;
         const share = link(el("receipt-link"), " Open shareable invoice #" + number, (review.restricted ? "#invoice-" : "#request-") + id);
         share.className = "request-share";
-        if (review.kind === "create" && intendedPayer) {
-            const peer = intendedPayer.address;
+        const action = review.kind;
+        const payer = intendedPayer;
+        confirmedHash = hash;
+        await loadRequest(review.restricted, result.id);
+        report(action === "pay" ? "Invoice #" + number + " paid on-chain."
+            : action === "cancel" ? "Invoice #" + number + " cancelled on-chain."
+            : "Confirmed on-chain for invoice #" + number + ".");
+        if (action === "create" && payer) {
             const openChat = append(el("receipt-link"), "button", "Open chat to share request");
             openChat.type = "button";
             openChat.className = "secondary";
             openChat.addEventListener("click", () => {
-                window.dispatchEvent(new CustomEvent("reep-share-payment", { detail: { peer, peerName: intendedPayer.name, shareUrl: share.href } }));
+                window.dispatchEvent(new CustomEvent("reep-share-payment", {
+                    detail: {peer: payer.address, peerName: payer.name, shareUrl: share.href}
+                }));
             });
+            await notifyPayer(hash, payer.name);
         }
-        confirmedHash = hash;
-        await loadRequest(review.restricted, result.id);
-        report(review.kind === "pay" ? "Invoice #" + number + " paid on-chain." : "Confirmed on-chain for invoice #" + number + ".");
         return result.state;
     }
 

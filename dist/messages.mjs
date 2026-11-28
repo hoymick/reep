@@ -1,3 +1,4 @@
+import { invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { rpc, toWei } from "./chain.mjs";
 import { addAgenticPreview, agenticPreviewPrompt, readAgenticName } from "./agentic.mjs?v=ai-pro-1";
@@ -35,7 +36,7 @@ function button(textContent, className = "quiet") {
     return element("button", { type: "button", textContent, className });
 }
 
-async function api(action, params) {
+export async function messagesRequest(action, params) {
     const response = await fetch("/api/messages", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, ...params }), signal: AbortSignal.timeout(20000)
@@ -85,6 +86,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     const notification = document.getElementById("msg-notification");
     const navUnread = document.getElementById("msg-nav-unread");
     const notificationOpen = document.getElementById("msg-notification-open");
+    const notificationDecline = document.getElementById("msg-notification-decline");
     let profile;
     let device;
     let challenge;
@@ -99,6 +101,11 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     let lastAcknowledged = 0;
     let notificationPeer;
     let notificationRequest;
+    let notificationPayment;
+    let paymentSnapshot;
+    let unreadPayments = 0;
+    let paymentRefresh = 0;
+    const seenAlerts = new Set();
     let notificationTimer;
     let routedPeer;
     let routedRequest;
@@ -132,6 +139,11 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         friendSignature = undefined;
         friends = [];
         notified.clear();
+        seenAlerts.clear();
+        paymentSnapshot = undefined;
+        unreadPayments = 0;
+        updateBadge(get("payments-unread"), 0);
+        get("payments").replaceChildren();
         updateBadge(navUnread, 0);
         closeNotification();
         readRevision++;
@@ -144,7 +156,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
 
     async function loadProfile({ strict = false } = {}) {
         try {
-            const result = await api("me");
+            const result = await messagesRequest("me");
             const currentDevice = await loadDevice(result.profile.wallet);
             if (!sameDevice(currentDevice, result.profile.publicKey)) {
                 throw new Error("Your encryption key is in the original browser. Use it to open your inbox.");
@@ -157,7 +169,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             get("empty").hidden = false;
             get("identity").textContent = display(profile.wallet, profile.handle);
             get("identity").title = profile.wallet;
-            await refreshFriends();
+            await Promise.all([refreshFriends(), refreshPayments()]);
             await openShareDraft();
         } catch (error) {
             if (strict && !profile) throw error;
@@ -173,7 +185,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         }
         address.value = identity.name;
         device = await loadDevice(nextWallet, true);
-        challenge = await api("challenge", { wallet: nextWallet, publicKey: device.publicKey, discoverable: discoverable.checked });
+        challenge = await messagesRequest("challenge", { wallet: nextWallet, publicKey: device.publicKey, discoverable: discoverable.checked });
         if (useBrowser) {
             const currentProvider = provider?.();
             if (!currentProvider) throw new Error("No browser wallet is connected.");
@@ -194,7 +206,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
 
     async function verify(proof) {
         if (!challenge) throw new Error("Create a new sign-in first.");
-        await api("verify", { nonce: challenge.nonce, signature: proof });
+        await messagesRequest("verify", { nonce: challenge.nonce, signature: proof });
         challenge = undefined;
         signature.value = "";
         get("manual").hidden = true;
@@ -211,10 +223,13 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     function closeNotification() {
         clearTimeout(notificationTimer);
         notification.hidden = true;
-        notificationPeer = notificationRequest = undefined;
+        notificationDecline.hidden = true;
+        notificationPeer = notificationRequest = notificationPayment = undefined;
     }
 
     function showNotification(peer) {
+        notificationPayment = undefined;
+        notificationDecline.hidden = true;
         notificationPeer = peer;
         notificationRequest = undefined;
         notificationTitle.textContent = "New message";
@@ -233,7 +248,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     async function describeNotification(peer, label, detail) {
         const session = profile;
         try {
-            const { messages, publicKey } = await api("thread", { peer: peer.wallet, before: peer.latest_unread + 1 });
+            const { messages, publicKey } = await messagesRequest("thread", { peer: peer.wallet, before: peer.latest_unread + 1 });
             const latest = messages.find(row => row.sequence === peer.latest_unread && row.sender === peer.wallet);
             if (!latest || profile !== session || notificationPeer !== peer) return;
             const plaintext = await decryptMessage(await keyFor(peer, publicKey), latest, session.wallet);
@@ -250,7 +265,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
 
     function renderFriends() {
         const unread = friends.reduce((count, peer) => count + peer.unread, 0);
-        updateBadge(navUnread, unread);
+        updateBadge(navUnread, unread + unreadPayments);
         updateBadge(get("chats-unread"), unread);
         const chats = get("chats");
         const focusedPeer = chats.contains(document.activeElement) ? document.activeElement.dataset.peer : undefined;
@@ -295,7 +310,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     async function refreshFriends() {
         const session = profile;
         const version = ++refreshVersion;
-        const result = await api("friends");
+        const result = await messagesRequest("friends");
         if (session !== profile || version !== refreshVersion) return;
         const snapshot = JSON.stringify(result.friends);
         if (snapshot === friendSignature) return;
@@ -325,7 +340,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     function friendButton(label, action, peer) {
         const control = button(label);
         control.addEventListener("click", () => run(control, async () => {
-            await api(action, { peer: peer.wallet });
+            await messagesRequest(action, { peer: peer.wallet });
             await refreshFriends();
             if (action === "accept") await revealThread(peer);
         }));
@@ -363,7 +378,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         if (!lastSequence || lastSequence <= lastAcknowledged || root.hidden || document.hidden) return;
         const sequence = lastSequence;
         const revision = readRevision;
-        await api("read", { peer: target.wallet, sequence });
+        await messagesRequest("read", { peer: target.wallet, sequence });
         if (revision === readRevision) lastAcknowledged = Math.max(lastAcknowledged, sequence);
     }
 
@@ -404,7 +419,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         const session = profile;
         if (!peer || !session) return;
         const after = cursor ? null : lastSequence;
-        const result = await api("thread", { peer: peer.wallet, before: cursor, after });
+        const result = await messagesRequest("thread", { peer: peer.wallet, before: cursor, after });
         if (revision !== readRevision) return;
         const rows = cursor ? result.messages : result.messages.filter(row => row.sequence > (lastSequence || 0));
         const key = await keyFor(peer, result.publicKey);
@@ -515,6 +530,85 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         location.hash = "messages";
     });
 
+    function paymentLink(payment) {
+        return "#" + payment.kind + "-" + payment.invoice_id;
+    }
+
+    function paymentFields(payment) {
+        return {kind: payment.kind, id: payment.invoice_id};
+    }
+
+    async function openPayment(payment) {
+        location.hash = paymentLink(payment);
+        await messagesRequest("payment-read", paymentFields(payment));
+    }
+
+    async function declinePayment(payment) {
+        await messagesRequest("payment-decline", paymentFields(payment));
+        if (notificationPayment && paymentLink(notificationPayment) === paymentLink(payment)) closeNotification();
+        await refreshPayments();
+    }
+
+    function showPaymentNotification(payment) {
+        closeNotification();
+        notificationPayment = payment;
+        notificationTitle.textContent = "Payment requested";
+        document.getElementById("msg-notification-text").textContent =
+            "Invoice #" + invoiceNumber(BigInt(payment.invoice_id)) + " · " + payment.amount + " BNB";
+        notificationOpen.textContent = "Review and pay";
+        notificationDecline.hidden = false;
+        notification.hidden = false;
+        notificationTimer = setTimeout(() => {
+            if (!notification.contains(document.activeElement)) closeNotification();
+        }, 12000);
+    }
+
+    async function refreshPayments() {
+        const session = profile;
+        const version = ++paymentRefresh;
+        const result = await messagesRequest("payment-notifications");
+        if (session !== profile || version !== paymentRefresh) return;
+        const current = JSON.stringify(result);
+        if (paymentSnapshot === current) return;
+        paymentSnapshot = current;
+        const unread = result.incoming.filter(item => !item.seen && item.status === "pending");
+        const next = unread.find(item => !seenAlerts.has(paymentLink(item)));
+        for (const item of unread) seenAlerts.add(paymentLink(item));
+        unreadPayments = unread.length;
+        updateBadge(get("payments-unread"), unreadPayments);
+        updateBadge(navUnread, unreadPayments + friends.reduce((count, peer) => count + peer.unread, 0));
+        const list = get("payments");
+        list.replaceChildren();
+        for (const [label, items] of [["Received", result.incoming], ["Sent", result.outgoing]]) {
+            if (!items.length) continue;
+            list.append(element("h3", {textContent:label}));
+            for (const item of items) {
+                const pending = item.status === "pending";
+                const title = "Invoice #" + invoiceNumber(BigInt(item.invoice_id)) + " · " + item.amount + " BNB";
+                const state = {pending:"Awaiting payment", declined:"Declined by payer", cancelled:"Cancelled", paid:"Paid"}[item.status];
+                const received = label === "Received";
+                const other = received ? item.sender : item.payer;
+                const contact = friends.find(peer => peer.wallet === other);
+                const description = (received ? "From " : "To ") + display(other, contact?.handle) + " · " + state;
+                const row = element("div", {}, element("strong", {textContent:title}), element("p", {textContent:description}));
+                const actions = element("div", {className:"msg-actions"});
+                const canCancel = !received && (pending || item.status === "declined");
+                const open = button(received && pending ? "Review and pay" : canCancel ? "Open invoice to cancel" : "View invoice");
+                open.addEventListener("click", () => run(open, () => received ? openPayment(item) : (location.hash = paymentLink(item))));
+                actions.append(open);
+                if (received && pending) {
+                    const decline = button("Decline");
+                    decline.addEventListener("click", () => run(decline, () => declinePayment(item)));
+                    actions.append(decline);
+                }
+                row.append(actions);
+                list.append(row);
+            }
+        }
+        if (!list.childElementCount) list.append(element("p", {textContent:"No payment requests."}));
+        if (next) showPaymentNotification(next);
+    }
+
     async function revealNotification(peer, sequence) {
         await revealThread(peer);
         if (!sequence || target?.wallet !== peer.wallet) return;
@@ -529,7 +623,9 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     notificationOpen.addEventListener("click", () => run(notificationOpen, async () => {
         const peer = notificationPeer;
         const sequence = notificationRequest;
+        const payment = notificationPayment;
         closeNotification();
+        if (payment) return openPayment(payment);
         if (!peer) return;
         if (root.hidden) {
             routedPeer = peer;
@@ -539,6 +635,9 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             await revealNotification(peer, sequence);
         }
     }));
+    notificationDecline.addEventListener("click", () => {
+        if (notificationPayment) void run(notificationDecline, () => declinePayment(notificationPayment));
+    });
     document.getElementById("msg-notification-close").addEventListener("click", closeNotification);
 
     get("browser").addEventListener("click", () => run(get("browser"), () => start(true)));
@@ -551,7 +650,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     }));
     get("verify").addEventListener("click", () => run(get("verify"), () => verify(readSignature(signature.value))));
     get("signout").addEventListener("click", () => run(get("signout"), async () => {
-        await api("signout");
+        await messagesRequest("signout");
         signedOut();
     }));
     get("invite-form").addEventListener("submit", event => {
@@ -559,7 +658,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         run(get("invite"), async () => {
             const query = get("friend").value.trim().toLowerCase();
             if (!/^[a-z0-9]{3,15}\.ai$/.test(query)) throw Error("Enter your friend’s Agent ID.");
-            await api("invite", { query });
+            await messagesRequest("invite", { query });
             get("friend").value = "";
             message("Friend request sent.");
             await refreshFriends();
@@ -575,7 +674,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         const key = peer.wallet + ":" + text;
         let payload = pendingDrafts.get(key);
         if (!payload) {
-            const result = await api("thread", { peer: peer.wallet });
+            const result = await messagesRequest("thread", { peer: peer.wallet });
             if (revision !== readRevision) return;
             const cryptoKey = await keyFor(peer, result.publicKey);
             payload = await encryptMessage(cryptoKey, text, session.wallet, peer.wallet);
@@ -583,7 +682,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             if (pendingDrafts.size >= 20) pendingDrafts.delete(pendingDrafts.keys().next().value);
             pendingDrafts.set(key, payload);
         }
-        await api("send", { peer: peer.wallet, ...payload });
+        await messagesRequest("send", { peer: peer.wallet, ...payload });
         pendingDrafts.delete(key);
         if (revision !== readRevision) return;
         onSent();
@@ -644,7 +743,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         if (polling || document.hidden || !profile) return;
         polling = true;
         try {
-            await refreshFriends();
+            await Promise.all([refreshFriends(), refreshPayments()]);
             if (!root.hidden && target && !composer.hidden) {
                 const active = friends.find(peer => peer.wallet === target.wallet);
                 if (active?.latest > (lastSequence || 0)) await readThread();

@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=compact-intro-1">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
-  <script type="module" src="app.mjs?v=ai-pro-1"></script>
+  <script type="module" src="app.mjs?v=payment-alerts-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -321,7 +321,8 @@
               <button type="button" class="secondary" id="chain-link-wallet">Link Agentic Wallet</button>
             </div>
             <label id="chain-payer-label" for="chain-payer">Ask this Agent ID to pay (optional)</label>
-            <input id="chain-payer" class="numeric" placeholder="name.ai" maxlength="18" spellcheck="false" autocomplete="off" autocapitalize="none">
+            <input id="chain-payer" class="numeric" placeholder="name.ai" maxlength="18" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="chain-payer-help">
+            <p id="chain-payer-help">Sign in to Messages to notify this payer after confirming the invoice.</p>
             <label for="chain-amount">Amount in BNB</label>
             <input id="chain-amount" class="numeric" inputmode="decimal" maxlength="31" required>
             <p>New requests expire after 24 hours.</p>
@@ -354,6 +355,7 @@
             <button class="secondary">Check receipt</button>
           </form>
           <div id="chain-receipt-link"></div>
+          <p id="chain-notification-status" role="status"></p>
         </section>
       </div>
       <p id="chain-status" class="chain-status" role="status"></p>
@@ -446,6 +448,10 @@
       </section>
       <div id="msg-inbox" hidden>
         <div class="notice msg-account"><span>Signed in as <strong id="msg-identity"></strong></span><button type="button" class="quiet" id="msg-signout">Sign out</button></div>
+        <section class="panel resource msg-friends" aria-labelledby="msg-payments-title">
+          <h2 id="msg-payments-title">Payment requests <span id="msg-payments-unread" class="msg-badge" hidden></span></h2>
+          <div id="msg-payments" class="msg-people"></div>
+        </section>
         <div class="msg-layout">
           <div class="msg-sidebar">
             <section class="panel resource msg-friends" aria-labelledby="msg-chats-title">
@@ -510,6 +516,7 @@
     <div role="status"><strong id="msg-notification-title">New message</strong><p id="msg-notification-text"></p></div>
     <div class="msg-actions">
       <button id="msg-notification-open" class="primary" type="button">Open chat</button>
+      <button id="msg-notification-decline" class="quiet" type="button" hidden>Decline</button>
       <button id="msg-notification-close" class="quiet" type="button" aria-label="Dismiss message notification">Dismiss</button>
     </div>
   </aside>
