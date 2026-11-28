@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=compact-intro-1">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
-  <script type="module" src="app.mjs?v=payment-alerts-1"></script>
+  <script type="module" src="app.mjs?v=instant-requests-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -322,7 +322,7 @@
             </div>
             <label id="chain-payer-label" for="chain-payer">Ask this Agent ID to pay (optional)</label>
             <input id="chain-payer" class="numeric" placeholder="name.ai" maxlength="18" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="chain-payer-help">
-            <p id="chain-payer-help">Sign in to Messages to notify this payer after confirming the invoice.</p>
+            <p id="chain-payer-help">A named payer gets an instant request. Leave this blank to create a shareable on-chain invoice.</p>
             <label for="chain-amount">Amount in BNB</label>
             <input id="chain-amount" class="numeric" inputmode="decimal" maxlength="31" required>
             <p>New requests expire after 24 hours.</p>
@@ -399,7 +399,7 @@
     </section>
     <section id="walkthrough" data-view hidden>
       <div class="section-heading"><h1>Payment guide</h1><p>How to create and pay a request on BNB Smart Chain mainnet.</p></div>
-      <div class="panel resource"><ol class="steps"><li>Enter your .ai Agent ID, then use its wallet to approve on BNB Smart Chain mainnet.</li><li>Choose an amount, check the review, and approve creation in your wallet.</li><li>Share the confirmed request link. The payer needs an Agent ID and must approve the payment in their own wallet.</li></ol><a class="primary" href="#onchain">Open on-chain payments</a></div>
+      <div class="panel resource"><ol class="steps"><li>Enter your .ai Agent ID, then use its wallet to approve on BNB Smart Chain mainnet.</li><li>Enter a payer’s Agent ID and an amount to send them an instant request. For a shareable on-chain invoice, leave the payer blank and approve creation in your wallet.</li><li>The payer approves payment in their own wallet. For an instant request, they check the receipt in Messages to update both inboxes.</li></ol><a class="primary" href="#onchain">Open on-chain payments</a></div>
     </section>
     <section id="assistant" data-view hidden>
       <div class="section-heading"><h1>Ask REEP</h1><p>Ask about Agent ID or draft a BNB payment request.</p></div>
@@ -451,6 +451,17 @@
         <section class="panel resource msg-friends" aria-labelledby="msg-payments-title">
           <h2 id="msg-payments-title">Payment requests <span id="msg-payments-unread" class="msg-badge" hidden></span></h2>
           <div id="msg-payments" class="msg-people"></div>
+          <section id="msg-direct-review" aria-labelledby="msg-direct-title" hidden>
+            <h3 id="msg-direct-title">Payment request</h3>
+            <p id="msg-direct-description"></p>
+            <div id="msg-direct-actions"></div>
+            <form id="msg-direct-receipt" class="chain-fields" hidden>
+              <label for="msg-direct-hash">Transaction hash</label>
+              <input id="msg-direct-hash" class="numeric" maxlength="66" required>
+              <button class="secondary" id="msg-direct-check">Check receipt</button>
+            </form>
+            <p id="msg-direct-status" role="status"></p>
+          </section>
         </section>
         <div class="msg-layout">
           <div class="msg-sidebar">

@@ -103,6 +103,8 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     let notificationRequest;
     let notificationPayment;
     let paymentSnapshot;
+    let directReview;
+    const directPreview = addAgenticPreview(get("direct-actions"));
     let unreadPayments = 0;
     let paymentRefresh = 0;
     const seenAlerts = new Set();
@@ -144,6 +146,8 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         unreadPayments = 0;
         updateBadge(get("payments-unread"), 0);
         get("payments").replaceChildren();
+        directReview = undefined;
+        get("direct-review").hidden = true;
         updateBadge(navUnread, 0);
         closeNotification();
         readRevision++;
@@ -530,6 +534,11 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         location.hash = "messages";
     });
 
+    function paymentTitle(payment) {
+        const label = payment.kind === "direct" ? "Payment request" : "Invoice #" + invoiceNumber(BigInt(payment.invoice_id));
+        return label + " · " + payment.amount + " BNB";
+    }
+
     function paymentLink(payment) {
         return "#" + payment.kind + "-" + payment.invoice_id;
     }
@@ -538,10 +547,63 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         return {kind: payment.kind, id: payment.invoice_id};
     }
 
-    async function openPayment(payment) {
-        location.hash = paymentLink(payment);
-        await messagesRequest("payment-read", paymentFields(payment));
+    function renderDirectReview(payment) {
+        if (!payment) {
+            get("direct-receipt").hidden = true;
+            directPreview.details.hidden = true;
+            get("direct-description").textContent = "This request is no longer available.";
+            return;
+        }
+        get("direct-title").textContent = paymentTitle(payment);
+        const payer = payment.payer === profile?.wallet;
+        const canPay = payer && payment.status === "pending";
+        get("direct-description").textContent = payment.status === "paid" ? "Paid on BNB Smart Chain."
+            : payment.status !== "pending" ? "This request was " + payment.status + "."
+            : payer ? "Send " + payment.amount + " BNB to " + payment.sender + " on BNB Smart Chain."
+            : "Waiting for payment from " + payment.payer + ".";
+        const actions = get("direct-actions");
+        actions.replaceChildren();
+        if (payment.hash) actions.append(element("a", {textContent:"View payment receipt", href:"https://bscscan.com/tx/" + payment.hash,
+            target:"_blank", rel:"noopener noreferrer"}));
+        get("direct-receipt").hidden = !canPay;
+        directPreview.details.hidden = !canPay;
+        directPreview.details.open = canPay;
+        directPreview.setCommand(canPay ? agenticPreviewPrompt({
+            from: payment.payer, to: payment.sender, value: "0x" + toWei(payment.amount).toString(16), data: "0x"
+        }) : "");
     }
+
+    async function openPayment(payment, paid = false) {
+        if (payment.kind === "direct") {
+            directReview = payment.invoice_id;
+            get("direct-review").hidden = false;
+            get("direct-hash").value = "";
+            get("direct-status").textContent = "";
+            renderDirectReview(payment);
+            if (root.hidden) location.hash = "messages";
+            requestAnimationFrame(() => get("direct-review").scrollIntoView({block:"nearest"}));
+            await messagesRequest(paid ? "payment-paid-read" : "payment-read", paymentFields(payment));
+            await refreshPayments();
+        } else {
+            location.hash = paymentLink(payment);
+            await messagesRequest("payment-read", paymentFields(payment));
+        }
+    }
+
+    get("direct-receipt").addEventListener("submit", event => {
+        event.preventDefault();
+        const id = directReview;
+        void run(get("direct-check"), async () => {
+            const status = get("direct-status");
+            try {
+                await messagesRequest("payment-verify", {kind:"direct", id, hash:get("direct-hash").value.trim()});
+                if (directReview === id) status.textContent = "Payment verified. The requester has been notified.";
+                await refreshPayments();
+            } catch (error) {
+                if (directReview === id) status.textContent = error.message;
+            }
+        });
+    });
 
     async function declinePayment(payment) {
         await messagesRequest("payment-decline", paymentFields(payment));
@@ -549,14 +611,13 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         await refreshPayments();
     }
 
-    function showPaymentNotification(payment) {
+    function showPaymentNotification(payment, paid = false) {
         closeNotification();
         notificationPayment = payment;
-        notificationTitle.textContent = "Payment requested";
-        document.getElementById("msg-notification-text").textContent =
-            "Invoice #" + invoiceNumber(BigInt(payment.invoice_id)) + " · " + payment.amount + " BNB";
-        notificationOpen.textContent = "Review and pay";
-        notificationDecline.hidden = false;
+        notificationTitle.textContent = paid ? "Payment received" : "Payment requested";
+        document.getElementById("msg-notification-text").textContent = paymentTitle(payment);
+        notificationOpen.textContent = paid ? "View receipt" : "Review and pay";
+        notificationDecline.hidden = paid;
         notification.hidden = false;
         notificationTimer = setTimeout(() => {
             if (!notification.contains(document.activeElement)) closeNotification();
@@ -572,9 +633,13 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         if (paymentSnapshot === current) return;
         paymentSnapshot = current;
         const unread = result.incoming.filter(item => !item.seen && item.status === "pending");
-        const next = unread.find(item => !seenAlerts.has(paymentLink(item)));
-        for (const item of unread) seenAlerts.add(paymentLink(item));
-        unreadPayments = unread.length;
+        const paid = result.outgoing.filter(item => item.kind === "direct" && item.status === "paid" && !item.sender_seen);
+        const newPayment = paid.find(item => !seenAlerts.has("paid:" + paymentLink(item)));
+        const newRequest = unread.find(item => !seenAlerts.has(paymentLink(item)));
+        if (newPayment) seenAlerts.add("paid:" + paymentLink(newPayment));
+        else if (newRequest) seenAlerts.add(paymentLink(newRequest));
+        unreadPayments = unread.length + paid.length;
+        if (directReview) renderDirectReview([...result.incoming, ...result.outgoing].find(item => item.invoice_id === directReview));
         updateBadge(get("payments-unread"), unreadPayments);
         updateBadge(navUnread, unreadPayments + friends.reduce((count, peer) => count + peer.unread, 0));
         const list = get("payments");
@@ -584,7 +649,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             list.append(element("h3", {textContent:label}));
             for (const item of items) {
                 const pending = item.status === "pending";
-                const title = "Invoice #" + invoiceNumber(BigInt(item.invoice_id)) + " · " + item.amount + " BNB";
+                const title = paymentTitle(item);
                 const state = {pending:"Awaiting payment", declined:"Declined by payer", cancelled:"Cancelled", paid:"Paid"}[item.status];
                 const received = label === "Received";
                 const other = received ? item.sender : item.payer;
@@ -593,9 +658,20 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
                 const row = element("div", {}, element("strong", {textContent:title}), element("p", {textContent:description}));
                 const actions = element("div", {className:"msg-actions"});
                 const canCancel = !received && (pending || item.status === "declined");
-                const open = button(received && pending ? "Review and pay" : canCancel ? "Open invoice to cancel" : "View invoice");
-                open.addEventListener("click", () => run(open, () => received ? openPayment(item) : (location.hash = paymentLink(item))));
-                actions.append(open);
+                if (received || item.kind !== "direct" || item.status === "paid") {
+                    const open = button(received && pending ? "Review and pay" : canCancel ? "Open invoice to cancel" : item.kind === "direct" ? (item.status === "paid" ? "View receipt" : "View request") : "View invoice");
+                    open.addEventListener("click", () => run(open, () => received || item.kind === "direct"
+                        ? openPayment(item, !received) : (location.hash = paymentLink(item))));
+                    actions.append(open);
+                }
+                if (item.kind === "direct" && !received && pending) {
+                    const cancel = button("Cancel request");
+                    cancel.addEventListener("click", () => run(cancel, async () => {
+                        await messagesRequest("payment-cancel", paymentFields(item));
+                        await refreshPayments();
+                    }));
+                    actions.append(cancel);
+                }
                 if (received && pending) {
                     const decline = button("Decline");
                     decline.addEventListener("click", () => run(decline, () => declinePayment(item)));
@@ -606,7 +682,8 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             }
         }
         if (!list.childElementCount) list.append(element("p", {textContent:"No payment requests."}));
-        if (next) showPaymentNotification(next);
+        if (newPayment) showPaymentNotification(newPayment, true);
+        else if (newRequest) showPaymentNotification(newRequest);
     }
 
     async function revealNotification(peer, sequence) {
@@ -625,7 +702,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         const sequence = notificationRequest;
         const payment = notificationPayment;
         closeNotification();
-        if (payment) return openPayment(payment);
+        if (payment) return openPayment(payment, payment.sender === profile?.wallet);
         if (!peer) return;
         if (root.hidden) {
             routedPeer = peer;

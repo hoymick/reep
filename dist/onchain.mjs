@@ -1,4 +1,4 @@
-import { messagesRequest } from "./messages.mjs?v=payment-alerts-1";
+import { messagesRequest } from "./messages.mjs?v=instant-requests-1";
 import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewPrompt, saveAgenticAddress } from "./agentic.mjs?v=ai-pro-1";
@@ -16,6 +16,7 @@ export function mountOnchain() {
         lookupVersion.value = "designated";
         el("payer").required = true;
         el("payer-label").textContent = "Designated payer’s Agent ID";
+        el("payer-help").textContent = "Approve creation of the designated-payer invoice in your wallet.";
     }
     const sender = el("sender");
     const linkWallet = el("link-wallet");
@@ -33,6 +34,7 @@ export function mountOnchain() {
     let confirmedHash;
     let intendedPayer;
     let displayedRequest;
+    let pendingDirect;
 
     const manualCopy = document.createElement("details");
     append(manualCopy, "summary", "Show unsigned transaction JSON");
@@ -247,9 +249,34 @@ export function mountOnchain() {
         event.preventDefault();
         run(async () => {
             const amount = toWei(el("amount").value.trim());
-            const input = el("payer").value.trim();
-            const destination = input ? await resolveAgentId(input, rpc) : undefined;
-            await startAction("create", { contract:createContract, restricted:Boolean(REEP_INVOICE_CONTRACT), amount, intendedPayer:destination, expiry: Math.floor(Date.now() / 1000) + 86400 });
+            const payer = el("payer").value.trim().toLowerCase();
+            if (!payer || REEP_INVOICE_CONTRACT) {
+                const destination = payer ? await resolveAgentId(payer, rpc) : undefined;
+                await startAction("create", {contract: createContract, restricted: Boolean(REEP_INVOICE_CONTRACT),
+                    amount, intendedPayer: destination, expiry: Math.floor(Date.now() / 1000) + 86400});
+                return;
+            }
+            const from = agenticIdentity() || sender.value.trim().toLowerCase();
+            if (!from) throw Error("Enter your Agent ID.");
+            const value = formatBNB(amount);
+            if (pendingDirect?.sender !== from || pendingDirect?.payer !== payer || pendingDirect?.amount !== value) {
+                pendingDirect = {id: crypto.randomUUID(), sender: from, payer, amount: value};
+            }
+            report("Sending payment request…");
+            try {
+                await messagesRequest("payment-create", pendingDirect);
+            } catch (error) {
+                if (error.status !== 401) throw error;
+                const status = el("status");
+                status.textContent = "Sign in to Messages to send this request, then return here. ";
+                link(status, "Open Messages", "#messages");
+                return;
+            }
+            pendingDirect = undefined;
+            el("amount").value = "";
+            const status = el("status");
+            status.textContent = "Payment request sent to " + payer + ". ";
+            link(status, "View sent requests", "#messages");
         });
     });
     el("lookup").addEventListener("submit", event => {
