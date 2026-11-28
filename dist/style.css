@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fonts/bricolage-grotesque.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --accent: #ffeb86;
@@ -23,10 +31,10 @@
   --pending: #795721;
   --shadow: 0 2px 8px #1a1c300b;
   --floating-shadow: 0 12px 32px #1a1c3029;
-  --body: Geist, system-ui, sans-serif;
-  --display: var(--body);
-  --heading: var(--body);
-  --numbers: Geist, ui-monospace, monospace;
+  --body: "DM Sans", system-ui, sans-serif;
+  --heading: "Bricolage Grotesque", var(--body);
+  --display: var(--heading);
+  --numbers: "DM Sans", ui-monospace, monospace;
   font: 1rem/1.5 var(--body);
 }
 :root[data-theme="dark"] {
@@ -53,7 +61,7 @@ body { margin: 0; min-height: 100vh; background: var(--page); color: var(--text)
 a { color: inherit; text-decoration: none; }
 h1, h2, p { margin: 0; }
 p { color: var(--muted); }
-h2 { font: 680 1rem/1.4 var(--heading); }
+h2 { font: 720 1.075rem/1.28 var(--heading); }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .65; }
@@ -76,7 +84,7 @@ main:focus { outline: none; }
   border-bottom: 1px solid var(--rule);
 }
 .masthead { display: grid; grid-template-columns: auto 1fr auto; gap: 1.5rem; align-items: center; min-height: 4.85rem; }
-.brand, .footer-brand { display: inline-flex; gap: .6rem; align-items: center; width: fit-content; color: var(--text); font: 730 1.3rem/1 var(--display); letter-spacing: -.045em; }
+.brand, .footer-brand { display: inline-flex; gap: .6rem; align-items: center; width: fit-content; color: var(--text); font: 790 1.4rem/1 var(--display); letter-spacing: -.035em; }
 .brand-mark {
   display: grid;
   place-items: center;
@@ -93,7 +101,7 @@ main:focus { outline: none; }
   border: 1px solid transparent;
   border-radius: .4rem;
   color: var(--muted);
-  font: 550 .88rem/1.3 var(--heading);
+  font: 570 .9rem/1.3 var(--body);
   white-space: nowrap;
 }
 .masthead nav a:hover { color: var(--text); background: var(--recess); }
@@ -110,7 +118,7 @@ main:focus { outline: none; }
   padding: .55rem .86rem;
   color: var(--text);
   background: var(--surface);
-  font: 600 .87rem/1.35 var(--heading);
+  font: 670 .89rem/1.35 var(--body);
   text-align: center;
   transition: background-color .15s ease, border-color .15s ease;
 }
@@ -122,7 +130,7 @@ main:focus { outline: none; }
   .secondary:hover, .quiet:hover { border-color: var(--focus); }
 }
 .workspace-bar, .breadcrumb, .workspace-footer { display: flex; justify-content: space-between; align-items: center; gap: .8rem; }
-.workspace-bar { min-height: 3.6rem; color: var(--muted); font: 500 .82rem/1.25 var(--heading); }
+.workspace-bar { min-height: 3.6rem; color: var(--muted); font: 500 .82rem/1.25 var(--body); }
 .breadcrumb { justify-content: flex-start; gap: .65rem; }
 .breadcrumb strong { color: var(--text); font-weight: 650; }
 .network { display: inline-flex; align-items: center; gap: .38rem; white-space: nowrap; }
@@ -157,9 +165,10 @@ main:focus { outline: none; }
   pointer-events: none;
 }
 .payments-intro h1 {
-  max-width: 13ch;
-  font: 735 clamp(2.45rem, 5.8vw, 5.1rem)/.98 var(--heading);
-  letter-spacing: -.075em;
+  max-width: 16ch;
+  font: 780 clamp(2.55rem, 5.35vw, 4.85rem)/1.01 var(--display);
+  letter-spacing: -.05em;
+  text-wrap: balance;
 }
 .payments-intro h1 span { display: block; }
 .payments-intro p { max-width: 43ch; margin: 1.15rem 0 1.55rem; color: #373014; }
@@ -194,7 +203,7 @@ main:focus { outline: none; }
   color: #16171d;
 }
 .payment-example-heading p { margin-top: .22rem; font-size: .85rem; }
-.payment-example-amount { margin-block: 1.25rem .7rem; font: 700 clamp(2rem, 4vw, 3.15rem)/1.1 var(--numbers); font-variant-numeric: tabular-nums; letter-spacing: -.055em; white-space: nowrap; }
+.payment-example-amount { margin-block: 1.25rem .7rem; font: 750 clamp(2rem, 4vw, 3.15rem)/1.1 var(--numbers); font-variant-numeric: tabular-nums; letter-spacing: -.035em; white-space: nowrap; }
 .payment-example-amount span { color: var(--muted); font-size: .95rem; letter-spacing: 0; }
 .payment-example-details { margin: 0 0 .85rem; }
 .payment-example-details div { display: flex; justify-content: space-between; gap: .6rem; padding: .55rem 0; border-top: 1px solid var(--rule); font-size: .88rem; }
@@ -204,7 +213,7 @@ main:focus { outline: none; }
 .payment-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1.2rem; }
 .payment-shortcuts a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .15rem .8rem; min-width: 0; padding: 1.05rem 1.15rem; border: 1px solid var(--rule); border-radius: .8rem; background: var(--surface); box-shadow: var(--shadow); transition: border-color .15s ease, box-shadow .15s ease; }
 .payment-shortcuts a:hover { border-color: var(--focus); box-shadow: 0 4px 14px #352f7a1c; }
-.payment-shortcuts strong { grid-column: 2; grid-row: 1; }
+.payment-shortcuts strong { grid-column: 2; grid-row: 1; font: 730 1.08rem/1.2 var(--heading); }
 .payment-shortcuts small { grid-column: 2 / -1; grid-row: 2; color: var(--muted); font-size: .85rem; }
 .shortcut-icon { grid-column: 1; grid-row: 1 / 3; background: #eae7ff; color: #4f36b8; }
 .payment-shortcuts a[href="#activity"] .shortcut-icon { background: #d9f7ed; color: #12634d; }
@@ -233,7 +242,7 @@ main:focus { outline: none; }
 }
 [data-view] { animation: view-in .28s ease-out both; }
 .section-heading { margin: .4rem 0 1.2rem; padding: .85rem 0 1rem; border-bottom: 1px solid var(--rule); }
-.section-heading h1 { font: 680 clamp(1.85rem, 4vw, 2.9rem)/1.12 var(--heading); letter-spacing: -.045em; }
+.section-heading h1 { font: 760 clamp(1.85rem, 4vw, 2.9rem)/1.1 var(--heading); letter-spacing: -.035em; }
 .section-heading p { margin-top: .45rem; font-size: 1rem; }
 .resource-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .resource { display: grid; justify-items: start; gap: .7rem; padding: 1.25rem; }
