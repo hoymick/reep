@@ -57,7 +57,7 @@ export function plotCandles(canvas, candles, currency, selected = -1) {
     const x = index => left + step * (index + .5);
     const y = price => top + (high + padding - price) / range * (bottom - top);
     context.clearRect(0, 0, width, height);
-    context.font = "12px system-ui";
+    context.font = "14px " + styles.getPropertyValue("--numbers").trim();
     for (let row = 0; row <= 4; row++) {
         const line = top + row * (bottom - top) / 4;
         context.fillStyle = grid;
