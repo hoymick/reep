@@ -1,8 +1,10 @@
 import { invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
-import { rpc, toWei } from "./chain.mjs";
+import { HASH, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
 import { addAgenticPreview, agenticPreviewPrompt, readAgenticName } from "./agentic.mjs?v=ai-pro-1";
-import { encodeInboxRequest, decodeInboxRequest } from "./inbox-payment.mjs";
+import { decodeInboxRequest } from "./inbox-payment.mjs";
+import { directPaymentTransaction } from "./request-payment.mjs";
+import { chooseWallet, onWalletAccount, switchToMainnet } from "./wallet.mjs";
 import { loadDevice, deriveThreadKey, encryptMessage, decryptMessage } from "./messages-crypto.mjs";
 
 const addressPattern = /^0x[0-9a-f]{40}$/i;
@@ -44,7 +46,7 @@ export async function messagesRequest(action, params) {
         body: JSON.stringify({ action, ...params }), signal: AbortSignal.timeout(20000)
     });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(body.error || "Messages are temporarily unavailable."), { status: response.status });
+    if (!response.ok) throw Object.assign(new Error(body.error || "Messages are temporarily unavailable."), { status: response.status, pending: body.pending === true });
     return body;
 }
 
@@ -110,6 +112,11 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     let notificationPayment;
     let paymentSnapshot;
     let directReview;
+    let reviewedPayment;
+    let chatPaymentDraft;
+    const checkingPayments = new Set();
+    const browserPayments = new Map();
+    const browserApprovals = new Set();
     const directPreview = addAgenticPreview(get("direct-actions"));
     let unreadPayments = 0;
     let paymentRefresh = 0;
@@ -153,6 +160,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         updateBadge(get("payments-unread"), 0);
         get("payments").replaceChildren();
         directReview = undefined;
+        reviewedPayment = chatPaymentDraft = undefined;
         get("direct-review").hidden = true;
         updateBadge(navUnread, 0);
         closeNotification();
@@ -568,7 +576,94 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         return {kind: payment.kind, id: payment.invoice_id};
     }
 
+    function receiptKey(payment) {
+        return "reep:request-receipt:" + payment.payer + ":" + payment.invoice_id;
+    }
+
+    function browserReceipt(payment) {
+        const key = receiptKey(payment);
+        if (browserPayments.has(key)) return browserPayments.get(key);
+        try {
+            const hash = localStorage.getItem(key);
+            if (HASH.test(hash ?? "")) return {hash, pending: true};
+        } catch {
+            // Keep checking the receipt in memory if browser storage is unavailable.
+        }
+    }
+
+    function directStatus(payment, text) {
+        if (directReview === payment.invoice_id && profile?.wallet === payment.payer) get("direct-status").textContent = text;
+    }
+
+    async function verifyDirectReceipt(payment, hash, automatic = false) {
+        if (checkingPayments.has(payment.invoice_id)) return;
+        checkingPayments.add(payment.invoice_id);
+        const key = receiptKey(payment);
+        let verified = false;
+        try {
+            await messagesRequest("payment-verify", {...paymentFields(payment), hash});
+            browserPayments.delete(key);
+            try { localStorage.removeItem(key); } catch {}
+            directStatus(payment, "Payment confirmed. The requester has been notified.");
+            verified = true;
+        } catch (error) {
+            if (automatic && !error.pending && error.status && error.status < 500 && error.status !== 401) {
+                browserPayments.set(key, {hash, pending:false});
+            }
+            directStatus(payment, error.message);
+        } finally {
+            checkingPayments.delete(payment.invoice_id);
+        }
+        if (verified) await refreshPayments();
+    }
+
+    async function payWithBrowser(payment) {
+        const key = receiptKey(payment);
+        if (browserApprovals.has(key) || browserReceipt(payment)) return;
+        browserApprovals.add(key);
+        renderDirectReview(payment);
+        try {
+            const current = provider?.();
+            const from = wallet?.();
+            if (!current || !from) throw Error("Connect a wallet first.");
+            const tx = directPaymentTransaction(payment, from);
+            await switchToMainnet();
+            const {incoming} = await messagesRequest("payment-notifications");
+            const fresh = incoming.find(item => item.kind === "direct" && item.invoice_id === payment.invoice_id);
+            if (fresh?.status !== "pending" || fresh.expires <= Date.now()/1000) throw Error("This request is already closed.");
+            const [[selected], chain] = await Promise.all([
+                current.request({method:"eth_accounts"}), current.request({method:"eth_chainId"})
+            ]);
+            if (current !== provider?.() || selected?.toLowerCase() !== from.toLowerCase()) {
+                throw Error("The wallet account changed. Review the payment again.");
+            }
+            if (BigInt(chain) !== BigInt(MAINNET)) throw Error("Switch your wallet to BNB Smart Chain and try again.");
+            if (directReview !== payment.invoice_id || profile?.wallet !== payment.payer) return;
+            directStatus(payment, "Review and approve the payment in your wallet.");
+            let hash;
+            try {
+                hash = await current.request({method:"eth_sendTransaction", params:[tx]});
+            } catch (error) {
+                if (Number(error.code) === 4001) throw error;
+                throw Error("The wallet didn’t confirm submission. Check its activity before retrying.");
+            }
+            if (!HASH.test(hash ?? "")) throw Error("The wallet didn’t return a transaction hash. Check its activity before retrying.");
+            browserPayments.set(key, {hash, pending:true});
+            try { localStorage.setItem(key, hash); } catch {}
+            directStatus(payment, "Payment submitted. Waiting for BNB Smart Chain confirmation.");
+            await verifyDirectReceipt(payment, hash, true);
+        } catch (error) {
+            directStatus(payment, Number(error.code) === 4001 ? "Payment approval declined." : error.message);
+        } finally {
+            browserApprovals.delete(key);
+            if (directReview === payment.invoice_id) renderDirectReview(reviewedPayment);
+        }
+    }
+
     function renderDirectReview(payment) {
+        reviewedPayment = payment;
+        const actions = get("direct-actions");
+        actions.replaceChildren();
         if (!payment) {
             get("direct-receipt").hidden = true;
             directPreview.details.hidden = true;
@@ -578,17 +673,32 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         get("direct-title").textContent = paymentTitle(payment);
         const payer = payment.payer === profile?.wallet;
         const canPay = payer && payment.status === "pending";
+        const account = wallet?.();
+        const receipt = canPay && browserReceipt(payment);
         get("direct-description").textContent = payment.status === "paid" ? "Paid on BNB Smart Chain."
             : payment.status !== "pending" ? "This request was " + payment.status + "."
             : payer ? "Send " + payment.amount + " BNB to " + payment.sender + " on BNB Smart Chain."
             : "Waiting for payment from " + payment.payer + ".";
-        const actions = get("direct-actions");
-        actions.replaceChildren();
+        if (canPay) {
+            const connect = button(account ? "Change wallet" : "Connect wallet", account ? "quiet" : "primary");
+            connect.disabled = browserApprovals.has(receiptKey(payment)) || Boolean(receipt);
+            connect.addEventListener("click", () => run(connect, async () => {
+                await chooseWallet();
+                if (directReview === payment.invoice_id) renderDirectReview(reviewedPayment);
+            }));
+            if (account) {
+                const pay = button("Pay " + payment.amount + " BNB", "primary");
+                pay.disabled = connect.disabled;
+                pay.addEventListener("click", () => void payWithBrowser(payment));
+                actions.append(element("p", {textContent:"Paying from " + display(account), title:account}), pay);
+            }
+            actions.append(connect);
+            if (receipt && !get("direct-hash").value) get("direct-hash").value = receipt.hash;
+        }
         if (payment.hash) actions.append(element("a", {textContent:"View payment receipt", href:"https://bscscan.com/tx/" + payment.hash,
             target:"_blank", rel:"noopener noreferrer"}));
         get("direct-receipt").hidden = !canPay;
         directPreview.details.hidden = !canPay;
-        directPreview.details.open = canPay;
         directPreview.setCommand(canPay ? agenticPreviewPrompt({
             from: payment.payer, to: payment.sender, value: "0x" + toWei(payment.amount).toString(16), data: "0x"
         }) : "");
@@ -600,6 +710,8 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             get("direct-review").hidden = false;
             get("direct-hash").value = "";
             get("direct-status").textContent = "";
+            get("direct-receipt").open = false;
+            directPreview.details.open = false;
             renderDirectReview(payment);
             if (root.hidden) location.hash = "messages";
             requestAnimationFrame(() => get("direct-review").scrollIntoView({block:"nearest"}));
@@ -613,17 +725,8 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
 
     get("direct-receipt").addEventListener("submit", event => {
         event.preventDefault();
-        const id = directReview;
-        void run(get("direct-check"), async () => {
-            const status = get("direct-status");
-            try {
-                await messagesRequest("payment-verify", {kind:"direct", id, hash:get("direct-hash").value.trim()});
-                if (directReview === id) status.textContent = "Payment verified. The requester has been notified.";
-                await refreshPayments();
-            } catch (error) {
-                if (directReview === id) status.textContent = error.message;
-            }
-        });
+        const payment = reviewedPayment;
+        if (payment) void run(get("direct-check"), () => verifyDirectReceipt(payment, get("direct-hash").value.trim()));
     });
 
     async function declinePayment(payment) {
@@ -851,11 +954,28 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
 
     paymentForm.addEventListener("submit", event => {
         event.preventDefault();
-        run(get("payment-send"), () => sendChat(encodeInboxRequest(paymentAmount.value), () => {
+        run(get("payment-send"), async () => {
+            const peer = target;
+            const session = profile;
+            if (!peer || !session) return;
+            const amount = formatBNB(toWei(paymentAmount.value.trim()));
+            const [sender, payer] = await Promise.all([
+                session.handle || readAgenticName(session.wallet),
+                peerAgentId(peer) || readAgenticName(peer.wallet)
+            ]);
+            if (session !== profile || peer !== target) return;
+            if (!sender || !payer) throw Error("Both people need a registered Agent ID to send a payment request.");
+            if (chatPaymentDraft?.sender !== sender || chatPaymentDraft?.payer !== payer || chatPaymentDraft?.amount !== amount) {
+                chatPaymentDraft = {id: crypto.randomUUID(), sender, payer, amount};
+            }
+            await messagesRequest("payment-create", chatPaymentDraft);
+            chatPaymentDraft = undefined;
+            if (session !== profile || peer !== target) return;
             paymentForm.hidden = true;
             paymentAmount.value = "";
             message("Payment request sent.");
-        }));
+            await refreshPayments();
+        });
     });
 
     async function checkRoute() {
@@ -893,6 +1013,11 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         polling = true;
         try {
             await Promise.all([refreshFriends(), refreshPayments()]);
+            const payment = reviewedPayment;
+            if (payment?.status === "pending" && payment.payer === profile?.wallet) {
+                const receipt = browserReceipt(payment);
+                if (receipt?.pending) await verifyDirectReceipt(payment, receipt.hash, true);
+            }
             if (!root.hidden && target && !composer.hidden) {
                 const active = friends.find(peer => peer.wallet === target.wallet);
                 if (active?.latest > (lastSequence || 0)) await readThread();
@@ -905,6 +1030,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         }
     }
 
+    onWalletAccount(() => { if (reviewedPayment) renderDirectReview(reviewedPayment); });
     window.addEventListener("hashchange", () => queueMicrotask(checkRoute));
     document.addEventListener("visibilitychange", () => { if (!document.hidden) void poll(); });
     void checkRoute();
