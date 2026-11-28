@@ -217,6 +217,10 @@ main:focus { outline: none; }
 .payment-example-details dt { color: var(--muted); }
 .payment-example-details dd { margin: 0; font-weight: 600; }
 .text-action { display: inline-flex; gap: .42rem; color: var(--accent-ink); font-size: .88rem; font-weight: 650; }
+.link-arrow { display: inline-block; position: relative; align-self: center; flex: 0 0 auto; width: .8em; height: .8em; }
+.link-arrow::before, .link-arrow::after { position: absolute; content: ""; }
+.link-arrow::before { top: .08em; right: .08em; width: .46em; height: .46em; border-top: 1.5px solid currentColor; border-right: 1.5px solid currentColor; }
+.link-arrow::after { top: 50%; left: 50%; width: .76em; border-top: 1.5px solid currentColor; transform: translate(-50%, -50%) rotate(-45deg); }
 .payment-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1.2rem; }
 .payment-shortcuts a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .15rem .8rem; min-width: 0; padding: 1.05rem 1.15rem; border: 1px solid var(--rule); border-radius: .8rem; background: var(--surface); box-shadow: var(--shadow); transition: border-color .15s ease, box-shadow .15s ease; }
 .payment-shortcuts a:hover { border-color: var(--focus); box-shadow: 0 4px 14px #352f7a1c; }
