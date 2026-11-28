@@ -2,7 +2,7 @@ import { invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs?v=ai-pro-1";
-import { mountMessages } from "./messages.mjs?v=browser-request-pay-1";
+import { mountMessages } from "./messages.mjs?v=payments-workspace-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
 import { confirmTransfer, mountSend } from "./send.mjs?v=ai-pro-1";
@@ -831,16 +831,16 @@ miniChat.addEventListener("keydown", event => {
 });
 
 const screens = {
-    overview: "Overview",
-    apps: "REEP Apps",
+    overview: "Payments",
+    apps: "Explore",
     assistant: "Ask REEP",
     defi: "DeFi",
     memecoins: "BNB Memecoins",
     wallet: "Wallet",
     walkthrough: "Payment guide",
-    onchain: "On-chain payments",
+    onchain: "Request payment",
     watchlist: "Watchlist",
-    messages: "Messages",
+    messages: "Inbox",
     deploy: "Deploy REEP",
     send: "Send or swap"
 };
@@ -851,13 +851,15 @@ function showScreen() {
         history.replaceState(history.state, "", "#" + route);
     }
     const chatReceiptRoute = route.startsWith("chat-receipt?");
-    const activeScreen = chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : /^(?:request|invoice)-/.test(route) ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
+    const activity = route === "activity";
+    const activeScreen = activity ? "messages" : chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : /^(?:request|invoice)-/.test(route) ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
     for (const link of document.querySelectorAll("[data-screen]")) {
-        if (link.dataset.screen === activeScreen) link.setAttribute("aria-current", "page");
+        const current = activity ? "activity" : activeScreen === "onchain" ? "overview" : activeScreen;
+        if (link.dataset.screen === current) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
     }
-    byId("current-screen").textContent = screens[activeScreen];
+    byId("current-screen").textContent = activity ? "Activity" : screens[activeScreen];
     const openedFromMini = activeScreen === "assistant" && !miniChat.hidden;
     if (activeScreen === "assistant") setMiniChat(false);
     else if (miniChat.hidden) {
@@ -866,6 +868,7 @@ function showScreen() {
     }
     if (openedFromMini) byId("prompt").focus();
     if (route === "bridge" && byId("bridge-panel")) byId("bridge-panel").scrollIntoView();
+    else if (activity && !byId("msg-inbox").hidden) byId("payment-activity").scrollIntoView();
     else window.scrollTo(0, 0);
     if (chatReceiptRoute) void verifyChatReceipt(route);
 }
