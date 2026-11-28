@@ -1,4 +1,4 @@
-import { messagesRequest } from "./messages.mjs?v=friend-agent-names-1";
+import { messagesRequest } from "./messages.mjs?v=separate-inbox-1";
 import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
 import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewPrompt, saveAgenticAddress } from "./agentic.mjs?v=ai-pro-1";
@@ -268,15 +268,15 @@ export function mountOnchain() {
             } catch (error) {
                 if (error.status !== 401) throw error;
                 const status = el("status");
-                status.textContent = "Sign in to Messages to send this request, then return here. ";
-                link(status, "Open Messages", "#messages");
+                status.textContent = "Sign in with your Agent ID to send this request, then return here. ";
+                link(status, "Open Activity", "#activity");
                 return;
             }
             pendingDirect = undefined;
             el("amount").value = "";
             const status = el("status");
             status.textContent = "Payment request sent to " + payer + ". ";
-            link(status, "View sent requests", "#messages");
+            link(status, "View sent requests", "#activity");
         });
     });
     el("lookup").addEventListener("submit", event => {
@@ -338,7 +338,7 @@ export function mountOnchain() {
         } catch (error) {
             if (error.status === 401) {
                 status.textContent = "Open Messages and sign in with the invoice creator’s Agent ID. Then return here and retry. ";
-                link(status, "Open Messages", "#messages");
+                link(status, "Open Activity", "#activity");
             } else {
                 status.textContent = "The invoice is confirmed. " + error.message + " ";
             }
