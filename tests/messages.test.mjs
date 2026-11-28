@@ -271,3 +271,18 @@ test("a named request arrives without a transaction and the requester gets a ver
     assert.equal((await dispatch("payment-paid-read", payment, a.cookie)).status, 200);
     assert.equal((await outgoing()).sender_seen, 1);
 });
+
+test("a Binance signature without its recovery byte verifies only the requested wallet and challenge", async () => {
+    const [owner, other] = await Promise.all([user(), user()]);
+    const {body: challenge} = await dispatch("challenge", {wallet: owner.wallet, publicKey: owner.publicKey});
+    const sign = async account => (await account.signer.signTypedData(challenge.typedData)).slice(0, -2);
+    const wrong = await dispatch("verify", {nonce: challenge.nonce, signature: await sign(other)});
+    assert.equal(wrong.status, 401);
+    const signature = await sign(owner);
+    const result = await dispatch("verify", {nonce: challenge.nonce, signature});
+    assert.equal(result.status, 200, result.body.error);
+    assert.equal(result.body.profile.wallet, owner.wallet);
+    assert.equal((await dispatch("verify", {nonce: challenge.nonce, signature})).status, 401);
+    const {body: fresh} = await dispatch("challenge", {wallet: owner.wallet, publicKey: owner.publicKey});
+    assert.equal((await dispatch("verify", {nonce: fresh.nonce, signature})).status, 401);
+});

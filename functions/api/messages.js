@@ -124,13 +124,24 @@ async function typedData(origin, challenge) {
     };
 }
 
-function normalizeSignature(value) {
-    if (typeof value !== "string") return null;
+function signatureCandidates(value) {
+    if (typeof value !== "string") return [];
     const data = value.replace(/^0x/i, "").toLowerCase();
-    if (!/^[0-9a-f]{130}$/.test(data)) return null;
+    // Binance can return the two signature coordinates without the recovery byte.
+    if (/^[0-9a-f]{128}$/.test(data)) return ["0x" + data + "1b", "0x" + data + "1c"];
+    if (!/^[0-9a-f]{130}$/.test(data)) return [];
     const end = data.slice(-2);
-    if (end === "00" || end === "01") return "0x" + data.slice(0, -2) + (end === "00" ? "1b" : "1c");
-    return end === "1b" || end === "1c" ? "0x" + data : null;
+    if (end === "00" || end === "01") return ["0x" + data.slice(0, -2) + (end === "00" ? "1b" : "1c")];
+    return end === "1b" || end === "1c" ? ["0x" + data] : [];
+}
+
+async function verifiesWallet(data, signatures, wallet) {
+    for (const signature of signatures) {
+        const signer = await recoverTypedDataAddress({...data, signature}).catch(() => null);
+        if (signer?.toLowerCase() === wallet) return true;
+    }
+    // Preserve the contract-wallet verification path for complete signatures.
+    return signatures.length === 1 && await bnb.verifyTypedData({...data, signature: signatures[0], address: wallet});
 }
 
 async function registeredHandle(wallet) {
@@ -142,18 +153,15 @@ async function registeredHandle(wallet) {
 }
 
 async function signIn(db, origin, body, now, previousToken) {
-    const signature = normalizeSignature(body.signature);
-    if (!tokenPattern.test(body.nonce ?? "") || !signature) return fail("Enter a valid wallet signature.");
+    const signatures = signatureCandidates(body.signature);
+    if (!tokenPattern.test(body.nonce ?? "") || !signatures.length) return fail("Enter a valid wallet signature.");
     const challenge = await db.prepare("SELECT * FROM msg_challenges WHERE nonce = ? AND expires > ?")
         .bind(body.nonce, now).first();
     if (!challenge) return fail("This sign-in expired or was already used. Start a new sign-in.", 401);
     const { types: { MessagingSignIn }, ...data } = await typedData(origin, challenge);
-    const proof = { ...data, types: { MessagingSignIn }, signature };
     try {
-        const signer = await recoverTypedDataAddress(proof);
-        if (signer.toLowerCase() !== challenge.wallet &&
-            !await bnb.verifyTypedData({ ...proof, address: challenge.wallet })) {
-            return fail("That signature belongs to a different wallet.", 401);
+        if (!await verifiesWallet({...data, types:{MessagingSignIn}}, signatures, challenge.wallet)) {
+            return fail("This signature doesn’t match this REEP request. Check your Binance wallet and sign the latest request.", 401);
         }
     } catch {
         return fail("Wallet ownership could not be verified.", 401);

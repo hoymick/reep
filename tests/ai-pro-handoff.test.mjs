@@ -23,6 +23,9 @@ test("the inbox accepts a completed Binance signature and rejects a preview or i
     assert.equal(readSignature("```json\n" + result + "\n```"), signature + "01");
     assert.equal(readSignature(JSON.stringify({signature, signatureRecovery: 0})), signature + "00");
     assert.equal(readSignature("0x" + signature + "1b"), "0x" + signature + "1b");
-    assert.throws(() => readSignature(JSON.stringify({signature})), /recovery byte/);
+    assert.equal(readSignature(JSON.stringify({signature})), signature);
+    assert.equal(readSignature("0x" + signature), "0x" + signature);
+    assert.equal(readSignature("0x" + signature.slice(0, 65) + "\r\n" + signature.slice(65)), "0x" + signature);
+    assert.throws(() => readSignature(JSON.stringify({signature, signatureRecovery: "05"})), /completed Binance signature/);
     assert.throws(() => readSignature(JSON.stringify({data: {requestId: "preview"}})), /completed Binance signature/);
 });
