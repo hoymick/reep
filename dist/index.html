@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=compact-intro-1">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
-  <script type="module" src="app.mjs?v=friend-agent-names-1"></script>
+  <script type="module" src="app.mjs?v=browser-request-pay-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -451,11 +451,14 @@
             <h3 id="msg-direct-title">Payment request</h3>
             <p id="msg-direct-description"></p>
             <div id="msg-direct-actions"></div>
-            <form id="msg-direct-receipt" class="chain-fields" hidden>
-              <label for="msg-direct-hash">Transaction hash</label>
-              <input id="msg-direct-hash" class="numeric" maxlength="66" required>
-              <button class="secondary" id="msg-direct-check">Check receipt</button>
-            </form>
+            <details id="msg-direct-receipt" hidden>
+              <summary>Verify an existing payment</summary>
+              <form class="chain-fields">
+                <label for="msg-direct-hash">Transaction hash</label>
+                <input id="msg-direct-hash" class="numeric" maxlength="66" required>
+                <button class="secondary" id="msg-direct-check">Check receipt</button>
+              </form>
+            </details>
             <p id="msg-direct-status" role="status"></p>
           </section>
         </section>
