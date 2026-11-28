@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="style.css?v=payments-visual-2">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
-  <script type="module" src="app.mjs?v=payments-workspace-1"></script>
+  <script type="module" src="app.mjs?v=separate-inbox-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -23,7 +23,7 @@
       <nav aria-label="Main navigation">
         <a href="#overview" data-screen="overview">Payments</a>
         <a href="#messages" data-screen="messages">Inbox<span id="msg-nav-unread" class="msg-badge" hidden></span></a>
-        <a href="#activity" data-screen="activity">Activity</a>
+        <a href="#activity" data-screen="activity">Activity <span id="msg-activity-unread" class="msg-badge" hidden></span></a>
         <a href="#wallet" data-screen="wallet">Wallet</a>
         <a href="#apps" data-screen="apps">Explore</a>
       </nav>
@@ -414,11 +414,12 @@
     </section>
 
     <section id="messages" data-view hidden>
-      <div class="section-heading"><h1>Inbox</h1><p>Manage payment requests and chat privately with your contacts.</p></div>
+      <div class="section-heading" id="msg-inbox-heading"><h1>Inbox</h1><p>Read and send private messages to your Agent ID contacts.</p></div>
+      <div class="section-heading" id="msg-activity-heading" hidden><h1>Activity</h1><p>Track payment requests you’ve sent or received and open confirmed receipts.</p></div>
       <p id="msg-status" class="msg-status" role="status"></p>
       <section id="msg-auth" class="panel resource msg-auth" aria-labelledby="msg-auth-title">
-        <h2 id="msg-auth-title">Set up your inbox</h2>
-        <p>Sign in once with the wallet behind your Agent ID to open your inbox.</p>
+        <h2 id="msg-auth-title">Sign in with Agent ID</h2>
+        <p>Verify your wallet to open your messages and payment activity.</p>
         <label for="msg-wallet">Your Agent ID</label>
         <input id="msg-wallet" type="text" maxlength="18" placeholder="name.ai" autocomplete="off" spellcheck="false" autocapitalize="none">
         <label class="msg-check"><input id="msg-discoverable" type="checkbox"> Let new contacts find me by my Agent ID</label>
@@ -442,7 +443,7 @@
       </section>
       <div id="msg-inbox" hidden>
         <div class="notice msg-account"><span>Signed in as <strong id="msg-identity"></strong></span><button type="button" class="quiet" id="msg-signout">Sign out</button></div>
-        <section class="panel resource msg-friends" id="payment-activity" aria-labelledby="msg-payments-title" tabindex="-1">
+        <section class="panel resource msg-friends" id="payment-activity" aria-labelledby="msg-payments-title" hidden>
           <h2 id="msg-payments-title">Payment requests <span id="msg-payments-unread" class="msg-badge" hidden></span></h2>
           <div id="msg-payments" class="msg-people"></div>
           <section id="msg-direct-review" aria-labelledby="msg-direct-title" hidden>
@@ -460,7 +461,7 @@
             <p id="msg-direct-status" role="status"></p>
           </section>
         </section>
-        <div class="msg-layout">
+        <div class="msg-layout" id="msg-conversations">
           <div class="msg-sidebar">
             <section class="panel resource msg-friends" aria-labelledby="msg-chats-title">
               <h2 id="msg-chats-title">Chats <span id="msg-chats-unread" class="msg-badge" hidden></span></h2>
