@@ -2,7 +2,7 @@ import { invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs?v=ai-pro-1";
-import { mountMessages } from "./messages.mjs?v=friend-agent-names-1";
+import { mountMessages } from "./messages.mjs?v=browser-request-pay-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
 import { confirmTransfer, mountSend } from "./send.mjs?v=ai-pro-1";
