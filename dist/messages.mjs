@@ -75,6 +75,8 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     const discoverable = get("discoverable");
     const signInRequest = get("sign-in-request");
     const signature = get("signature");
+    const retrySignIn = get("verify");
+    const signInProgress = get("signin-progress");
     const thread = get("thread");
     const transcript = get("transcript");
     const composer = get("composer");
@@ -90,6 +92,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     let profile;
     let device;
     let challenge;
+    let signingIn = false;
     let target;
     let before;
     let lastSequence;
@@ -204,8 +207,9 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             + "baw sign-message preview --binanceChainId 56 --signType EIP712 --message '" + request + "' --json";
         signature.value = "";
         get("manual").hidden = false;
-        signInRequest.focus();
-        signInRequest.select();
+        get("request-details").open = false;
+        retrySignIn.hidden = true;
+        signInProgress.textContent = "";
     }
 
     async function verify(proof) {
@@ -213,8 +217,8 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         await messagesRequest("verify", { nonce: challenge.nonce, signature: proof });
         challenge = undefined;
         signature.value = "";
+        await loadProfile({strict:true});
         get("manual").hidden = true;
-        await loadProfile();
     }
 
     function updateBadge(badge, unread) {
@@ -717,15 +721,67 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     });
     document.getElementById("msg-notification-close").addEventListener("click", closeNotification);
 
-    get("browser").addEventListener("click", () => run(get("browser"), () => start(true)));
-    get("start-manual").addEventListener("click", () => run(get("start-manual"), () => start(false)));
-    get("copy").addEventListener("click", () => run(get("copy"), async () => {
-        signInRequest.focus();
-        signInRequest.select();
-        if (document.execCommand("copy")) { message("Sign-in request copied."); return; }
-        message("Sign-in request selected. Press Ctrl+C or Command+C to copy.");
+    async function copySignInRequest() {
+        try {
+            await navigator.clipboard.writeText(signInRequest.value);
+            message("Request copied. Paste it into Binance AI Pro.");
+        } catch {
+            get("request-details").open = true;
+            signInRequest.focus();
+            signInRequest.select();
+            message("Copy the selected text, then paste it into Binance AI Pro.");
+        }
+    }
+
+    async function openWithSignature(fromPaste = false) {
+        if (signingIn || get("start-manual").disabled || get("browser").disabled) return;
+        let proof;
+        try {
+            proof = readSignature(signature.value);
+        } catch {
+            if (fromPaste) signInProgress.textContent = "Paste the completed signature from Binance AI Pro.";
+            return;
+        }
+        signingIn = true;
+        signature.readOnly = true;
+        retrySignIn.hidden = true;
+        signInProgress.textContent = "Opening your inbox…";
+        try {
+            await verify(proof);
+        } catch (error) {
+            signInProgress.textContent = error.status === 401
+                ? "This request expired or was already used. Copy a fresh sign-in request."
+                : error.message;
+            retrySignIn.hidden = error.status === 401 || !challenge;
+        } finally {
+            signingIn = false;
+            signature.readOnly = false;
+        }
+    }
+
+    get("browser").addEventListener("click", () => run(get("browser"), () => {
+        if (!signingIn && !get("start-manual").disabled) return start(true);
     }));
-    get("verify").addEventListener("click", () => run(get("verify"), () => verify(readSignature(signature.value))));
+    get("start-manual").addEventListener("click", () => run(get("start-manual"), async () => {
+        if (signingIn || get("browser").disabled) return;
+        const request = start(false);
+        if (globalThis.ClipboardItem && navigator.clipboard?.write) {
+            try {
+                const content = request.then(() => new Blob([signInRequest.value], {type:"text/plain"}));
+                await navigator.clipboard.write([new ClipboardItem({"text/plain":content})]);
+                message("Request copied. Paste it into Binance AI Pro.");
+                return;
+            } catch {
+                await request;
+            }
+        } else {
+            await request;
+        }
+        await copySignInRequest();
+    }));
+    get("copy").addEventListener("click", () => run(get("copy"), copySignInRequest));
+    signature.addEventListener("input", event => void openWithSignature(event.inputType === "insertFromPaste"));
+    retrySignIn.addEventListener("click", () => void openWithSignature(true));
     get("signout").addEventListener("click", () => run(get("signout"), async () => {
         await messagesRequest("signout");
         signedOut();
@@ -788,6 +844,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     });
 
     async function checkRoute() {
+        get("browser").hidden = !wallet?.();
         if (!root.hidden && !address.value) address.value = agenticIdentity?.() || "";
         if (!initialized) {
             initialized = true;
