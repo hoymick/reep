@@ -92,6 +92,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     const notificationTitle = document.getElementById("msg-notification-title");
     const notification = document.getElementById("msg-notification");
     const navUnread = document.getElementById("msg-nav-unread");
+    const activityUnread = document.getElementById("msg-activity-unread");
     const notificationOpen = document.getElementById("msg-notification-open");
     const notificationDecline = document.getElementById("msg-notification-decline");
     let profile;
@@ -118,17 +119,18 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     const browserPayments = new Map();
     const browserApprovals = new Set();
     const directPreview = addAgenticPreview(get("direct-actions"));
-    let unreadPayments = 0;
     let paymentRefresh = 0;
     const seenAlerts = new Set();
     let notificationTimer;
     let routedPeer;
     let routedRequest;
+    let routedPaymentReview = false;
     let shareDraft;
     let initialized = false;
     const notified = new Map();
     let polling = false;
     const pendingDrafts = new Map();
+    const viewingInbox = () => location.hash === "#messages";
 
     function message(text) {
         status.textContent = text;
@@ -156,11 +158,12 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         notified.clear();
         seenAlerts.clear();
         paymentSnapshot = undefined;
-        unreadPayments = 0;
         updateBadge(get("payments-unread"), 0);
+        updateBadge(activityUnread, 0);
         get("payments").replaceChildren();
         directReview = undefined;
         reviewedPayment = chatPaymentDraft = undefined;
+        routedPaymentReview = false;
         get("direct-review").hidden = true;
         updateBadge(navUnread, 0);
         closeNotification();
@@ -232,10 +235,10 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         get("manual").hidden = true;
     }
 
-    function updateBadge(badge, unread) {
+    function updateBadge(badge, unread, label = "unread messages") {
         badge.hidden = unread === 0;
         badge.textContent = unread > 99 ? "99+" : String(unread);
-        if (unread) badge.setAttribute("aria-label", unread + " unread messages");
+        if (unread) badge.setAttribute("aria-label", unread + " " + label);
         else badge.removeAttribute("aria-label");
     }
 
@@ -284,7 +287,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
 
     function renderFriends() {
         const unread = friends.reduce((count, peer) => count + peer.unread, 0);
-        updateBadge(navUnread, unread + unreadPayments);
+        updateBadge(navUnread, unread);
         updateBadge(get("chats-unread"), unread);
         const chats = get("chats");
         const focusedPeer = chats.contains(document.activeElement) ? document.activeElement.dataset.peer : undefined;
@@ -356,7 +359,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
 
     async function revealThread(peer) {
         if (target?.wallet !== peer.wallet || composer.hidden) await openThread(peer);
-        if (target?.wallet !== peer.wallet || root.hidden) return;
+        if (target?.wallet !== peer.wallet || !viewingInbox()) return;
         get("thread-head").focus();
         fillTokenDraft();
         if (matchMedia("(max-width: 720px)").matches) get("thread-head").scrollIntoView({ block: "start" });
@@ -407,7 +410,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     }
 
     async function markRead() {
-        if (!lastSequence || lastSequence <= lastAcknowledged || root.hidden || document.hidden) return;
+        if (!lastSequence || lastSequence <= lastAcknowledged || !viewingInbox() || document.hidden) return;
         const sequence = lastSequence;
         const revision = readRevision;
         await messagesRequest("read", { peer: target.wallet, sequence });
@@ -516,7 +519,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     }
 
     async function openShareDraft() {
-        if (!shareDraft || root.hidden || !profile) return;
+        if (!shareDraft || !viewingInbox() || !profile) return;
         const { peer, peerName, shareUrl } = shareDraft;
         shareDraft = undefined;
         const contact = friends.find(friend => friend.wallet === peer && friend.accepted);
@@ -551,7 +554,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     });
 
     function fillTokenDraft() {
-        if (!tokenDraft || !profile || !target || composer.hidden || root.hidden || compose.value.trim()) return;
+        if (!tokenDraft || !profile || !target || composer.hidden || !viewingInbox() || compose.value.trim()) return;
         compose.value = tokenDraft;
         tokenDraft = undefined;
         compose.focus();
@@ -713,8 +716,11 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             get("direct-receipt").open = false;
             directPreview.details.open = false;
             renderDirectReview(payment);
-            if (root.hidden) location.hash = "messages";
-            requestAnimationFrame(() => get("direct-review").scrollIntoView({block:"nearest"}));
+            if (location.hash === "#activity") get("direct-review").scrollIntoView({block:"nearest"});
+            else {
+                routedPaymentReview = true;
+                location.hash = "activity";
+            }
             await messagesRequest(paid ? "payment-paid-read" : "payment-read", paymentFields(payment));
             await refreshPayments();
         } else {
@@ -762,10 +768,10 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         const newRequest = unread.find(item => !seenAlerts.has(paymentLink(item)));
         if (newPayment) seenAlerts.add("paid:" + paymentLink(newPayment));
         else if (newRequest) seenAlerts.add(paymentLink(newRequest));
-        unreadPayments = unread.length + paid.length;
+        const unreadPayments = unread.length + paid.length;
         if (directReview) renderDirectReview([...result.incoming, ...result.outgoing].find(item => item.invoice_id === directReview));
-        updateBadge(get("payments-unread"), unreadPayments);
-        updateBadge(navUnread, unreadPayments + friends.reduce((count, peer) => count + peer.unread, 0));
+        updateBadge(get("payments-unread"), unreadPayments, "payment updates");
+        updateBadge(activityUnread, unreadPayments, "payment updates");
         const list = get("payments");
         list.replaceChildren();
         for (const [label, items] of [["Received", result.incoming], ["Sent", result.outgoing]]) {
@@ -835,7 +841,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         closeNotification();
         if (payment) return openPayment(payment, payment.sender === profile?.wallet);
         if (!peer) return;
-        if (root.hidden) {
+        if (!viewingInbox()) {
             routedPeer = peer;
             routedRequest = sequence;
             location.hash = "messages";
@@ -992,14 +998,17 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             initialized = true;
             await loadProfile();
         }
-        if (location.hash === "#activity" && profile) get("payments-title").scrollIntoView({block:"start"});
-        if (!root.hidden && routedPeer && profile) {
+        if (location.hash === "#activity" && routedPaymentReview) {
+            routedPaymentReview = false;
+            get("direct-review").scrollIntoView({block:"nearest"});
+        }
+        if (viewingInbox() && routedPeer && profile) {
             const peer = routedPeer;
             const sequence = routedRequest;
             routedPeer = routedRequest = undefined;
             try { await revealNotification(peer, sequence); } catch (error) { report(error); }
         }
-        if (!root.hidden && shareDraft && profile) {
+        if (viewingInbox() && shareDraft && profile) {
             try {
                 await refreshFriends();
                 await openShareDraft();
@@ -1007,7 +1016,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
                 report(error);
             }
         }
-        if (!root.hidden && tokenDraft) {
+        if (viewingInbox() && tokenDraft) {
             fillTokenDraft();
             if (tokenDraft) message(profile
                 ? "Choose a friend to share this token. Existing message drafts stay in the composer."
@@ -1026,7 +1035,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
                 const receipt = browserReceipt(payment);
                 if (receipt?.pending) await verifyDirectReceipt(payment, receipt.hash, true);
             }
-            if (!root.hidden && target && !composer.hidden) {
+            if (viewingInbox() && target && !composer.hidden) {
                 const active = friends.find(peer => peer.wallet === target.wallet);
                 if (active?.latest > (lastSequence || 0)) await readThread();
                 else await markRead();
