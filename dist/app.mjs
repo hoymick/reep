@@ -1,5 +1,5 @@
 import { invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
-import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
+import { mountMemecoins } from "./memecoins.mjs?v=fusion-pixel-sitewide-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs?v=ai-pro-1";
 import { mountMessages } from "./messages.mjs?v=separate-inbox-1";
