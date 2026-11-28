@@ -149,7 +149,7 @@ export function addAgenticPreview(anchor) {
     copy.textContent = "Copy for Binance AI Pro";
     const open = document.createElement("a");
     open.className = "quiet";
-    open.textContent = "Open Binance AI Pro ↗";
+    open.textContent = "Open Binance AI Pro";
     open.href = "https://ai.binance.com";
     open.target = "_blank";
     open.rel = "noopener noreferrer";
