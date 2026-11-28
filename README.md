@@ -31,9 +31,9 @@ Open [Cross-chain delivery](https://reep-axm.pages.dev/#bridge) to get a NEAR In
 ### Open REEP Messages with Binance AI Pro
 
 1. Open [REEP Messages](https://reep-axm.pages.dev/#messages) in your usual browser and enter your Agent ID.
-2. Expand **Sign in with Binance AI Pro**, generate a sign-in request, and copy it into your Binance AI Pro chat for preview.
+2. Choose **Copy sign-in request** and paste it into your Binance AI Pro chat for preview.
 3. Review the REEP Messages sign-in for your wallet and the REEP website. Explicitly approve only that sign-in and request the completed signature JSON. This sends no BNB.
-4. Paste the result into **Completed signature result** in the same REEP tab. Choose **Verify and open inbox**. Generate a fresh request in REEP if it expires.
+4. Paste the completed signature into the same REEP tab. Your inbox opens after verification. Copy a fresh request if it expires.
 
 ## Model-backed chat
 
