@@ -5,6 +5,7 @@ import { encodeFunctionResult, parseAbi } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { onRequestPost } from "../functions/api/messages.js";
 import { decryptMessage, deriveThreadKey, encryptMessage } from "../dist/messages-crypto.mjs";
+import { directPaymentTransaction } from "../dist/request-payment.mjs";
 
 const origin = "https://localhost";
 const sqlite = new DatabaseSync(":memory:");
@@ -215,6 +216,9 @@ test("a named request arrives without a transaction and the requester gets a ver
     const word = value => BigInt(value).toString(16).padStart(64, "0");
     let wrongAmount = false;
     let allowPaymentReads = false;
+    let paymentFrom = payer.wallet;
+    let paymentInput = "0x";
+    let pending = false;
     context.mock.method(globalThis, "fetch", async (_url, init) => {
         const {id: rpcId, method, params} = JSON.parse(init.body);
         let result;
@@ -232,10 +236,10 @@ test("a named request arrives without a transaction and the requester gets a ver
             } else {
                 assert.equal(params[0], hash);
                 if (method === "eth_getTransactionReceipt") {
-                    result = {transactionHash: hash, status: "0x1", blockNumber: block};
+                    result = pending ? null : {transactionHash: hash, status: "0x1", blockNumber: block};
                 } else {
                     assert.equal(method, "eth_getTransactionByHash");
-                    result = {hash, from: payer.wallet, to: requester.wallet, input: "0x",
+                    result = {hash, from: paymentFrom, to: requester.wallet, input: paymentInput,
                         value: "0x" + (wrongAmount ? 1n : 10n ** 15n).toString(16)};
                 }
             }
@@ -263,11 +267,24 @@ test("a named request arrives without a transaction and the requester gets a ver
     assert.equal((await dispatch("payment-cancel", {id:cancelled, kind:"direct"}, a.cookie)).body.status, "cancelled");
 
     allowPaymentReads = true;
+    pending = true;
+    assert.equal((await dispatch("payment-verify", payment, b.cookie)).body.pending, true);
+    pending = false;
+    paymentFrom = stranger.wallet;
+    assert.equal((await dispatch("payment-verify", payment, b.cookie)).status, 400);
+    paymentInput = directPaymentTransaction({sender:requester.wallet, amount:"0.001", invoice_id:cancelled}, paymentFrom).data;
+    assert.equal((await dispatch("payment-verify", payment, b.cookie)).status, 400);
+    const browserTransaction = directPaymentTransaction({sender:requester.wallet, amount:"0.001", invoice_id:id}, paymentFrom);
+    assert.equal(browserTransaction.value, "0x38d7ea4c68000");
+    assert.equal(browserTransaction.to, requester.wallet);
+    paymentInput = browserTransaction.data;
     wrongAmount = true;
     assert.equal((await dispatch("payment-verify", payment, b.cookie)).status, 400);
     wrongAmount = false;
     assert.equal((await dispatch("payment-verify", payment, b.cookie)).body.status, "paid");
     assert.equal((await dispatch("payment-verify", payment, b.cookie)).body.status, "paid");
+    paymentFrom = payer.wallet;
+    paymentInput = "0x";
     assert.equal((await dispatch("payment-verify", {...payment, id:cancelled}, b.cookie)).status, 409);
     const duplicate = crypto.randomUUID();
     assert.equal((await dispatch("payment-create", {...request, id:duplicate}, a.cookie)).status, 200);
