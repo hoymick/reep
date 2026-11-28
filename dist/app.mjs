@@ -2,7 +2,7 @@ import { invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
 import { mountMemecoins } from "./memecoins.mjs?v=market-fallback-1";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
 import { mountDefi } from "./defi.mjs?v=ai-pro-1";
-import { mountMessages } from "./messages.mjs?v=payments-workspace-1";
+import { mountMessages } from "./messages.mjs?v=separate-inbox-1";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
 import { confirmTransfer, mountSend } from "./send.mjs?v=ai-pro-1";
@@ -11,7 +11,7 @@ import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName }
 import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs?v=designated-payer-1";
 import { mountDeployment } from "./deploy.mjs?v=designated-payer-1";
 import { mountWatchlist } from "./watchlist.mjs";
-import { mountOnchain } from "./onchain.mjs?v=friend-agent-names-1";
+import { mountOnchain } from "./onchain.mjs?v=separate-inbox-1";
 import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
 import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs?v=invoice-number-1";
 
@@ -854,6 +854,10 @@ function showScreen() {
     const activity = route === "activity";
     const activeScreen = activity ? "messages" : chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : /^(?:request|invoice)-/.test(route) ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
+    byId("msg-inbox-heading").hidden = activity;
+    byId("msg-activity-heading").hidden = !activity;
+    byId("msg-conversations").hidden = activity;
+    byId("payment-activity").hidden = !activity;
     for (const link of document.querySelectorAll("[data-screen]")) {
         const current = activity ? "activity" : activeScreen === "onchain" ? "overview" : activeScreen;
         if (link.dataset.screen === current) link.setAttribute("aria-current", "page");
@@ -868,7 +872,6 @@ function showScreen() {
     }
     if (openedFromMini) byId("prompt").focus();
     if (route === "bridge" && byId("bridge-panel")) byId("bridge-panel").scrollIntoView();
-    else if (activity && !byId("msg-inbox").hidden) byId("payment-activity").scrollIntoView();
     else window.scrollTo(0, 0);
     if (chatReceiptRoute) void verifyChatReceipt(route);
 }
