@@ -778,8 +778,15 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
                 const received = label === "Received";
                 const other = received ? item.sender : item.payer;
                 const contact = friends.find(peer => peer.wallet === other);
-                const description = (received ? "From " : "To ") + display(other, peerAgentId(contact)) + " · " + state;
-                const row = element("div", {}, element("strong", {textContent:title}), element("p", {textContent:description}));
+                const identity = display(other, peerAgentId(contact));
+                const row = element("div", {className:"payment-row"},
+                    element("div", {className:"payment-row-party"},
+                        element("strong", {textContent:identity}),
+                        element("small", {textContent:received ? "From" : "To"})),
+                    element("strong", {className:"payment-row-amount", textContent:item.amount + " BNB"}),
+                    element("span", {className:"payment-state", textContent:state}));
+                row.querySelector(".payment-state").dataset.state = item.status;
+                if (item.kind !== "direct") row.title = title;
                 const actions = element("div", {className:"msg-actions"});
                 const canCancel = !received && (pending || item.status === "declined");
                 if (received || item.kind !== "direct" || item.status === "paid") {
@@ -985,6 +992,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             initialized = true;
             await loadProfile();
         }
+        if (location.hash === "#activity" && profile) get("payments-title").scrollIntoView({block:"start"});
         if (!root.hidden && routedPeer && profile) {
             const peer = routedPeer;
             const sequence = routedRequest;
