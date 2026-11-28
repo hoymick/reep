@@ -15,7 +15,7 @@ body:has(#memecoins:not([hidden])) .workspace-bar { display: none; }
   margin-block: 1rem 2rem;
   border: 1px solid var(--desk-line);
   border-radius: .75rem;
-  font: 500 .92rem/1.45 system-ui, sans-serif;
+  font: 500 1rem/1.45 var(--body);
   padding: 1.25rem clamp(.8rem, 2vw, 1.7rem);
 }
 #memecoins :is(p, small) { color: var(--desk-dim); }
@@ -28,7 +28,7 @@ body:has(#memecoins:not([hidden])) .workspace-bar { display: none; }
   box-shadow: none;
   min-height: 2.15rem;
   padding: .36rem .7rem;
-  font: 650 .78rem/1.3 system-ui, sans-serif;
+  font: 650 .875rem/1.3 var(--body);
 }
 #memecoins :is(.meme-search-button, .meme-trade .primary) {
   color: var(--ink);
@@ -43,7 +43,7 @@ body:has(#memecoins:not([hidden])) .workspace-bar { display: none; }
   gap: .7rem;
 }
 .meme-heading { margin-bottom: 1.1rem; }
-.meme-heading h1 { font: 750 clamp(1.4rem, 2.35vw, 2.15rem)/1.16 system-ui, sans-serif; letter-spacing: -.04em; }
+.meme-heading h1 { font: 750 clamp(1.4rem, 2.35vw, 2.15rem)/1.16 var(--heading); letter-spacing: -.02em; }
 .meme-feeds, .meme-layout { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; }
 .meme-board-controls { border-bottom: 1px solid var(--desk-line); }
 .meme-feeds button, .meme-layout button {
@@ -97,7 +97,7 @@ body:has(#memecoins:not([hidden])) .workspace-bar { display: none; }
   border-radius: .4rem;
   color: var(--desk-accent);
   background: #3a2f11;
-  font: 750 .77rem system-ui, sans-serif;
+  font: 750 .875rem var(--body);
 }
 .meme-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .meme-up { color: var(--meme-up); }
@@ -118,7 +118,7 @@ body:has(#memecoins:not([hidden])) .workspace-bar { display: none; }
 }
 .meme-detail::backdrop { background: #080808db; }
 .meme-detail-head { padding: .75rem 1rem; border-bottom: 1px solid var(--desk-line); }
-.meme-detail-head h2 { font: 750 1.4rem/1.25 system-ui, sans-serif; }
+.meme-detail-head h2 { font: 750 1.4rem/1.25 var(--heading); }
 .meme-detail-head p { overflow-wrap: anywhere; font-size: .78rem; }
 #meme-head-price { margin-left: auto; color: var(--desk-text); font-size: 1.35rem; font-weight: 750; }
 .meme-detail-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(15rem, 1fr); }
