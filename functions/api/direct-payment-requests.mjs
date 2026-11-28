@@ -1,18 +1,18 @@
-import { HASH, formatBNB, rpc, toWei } from "../../dist/chain.mjs";
+import { ADDRESS, HASH, formatBNB, rpc, toWei } from "../../dist/chain.mjs";
 import { resolveAgentId } from "../../dist/flow.mjs";
+import { DIRECT_REQUEST_ID, directPaymentData } from "../../dist/request-payment.mjs";
 
 export const directPaymentSchema = `CREATE TABLE IF NOT EXISTS msg_payment_receipts (
     hash TEXT PRIMARY KEY, request_id TEXT UNIQUE NOT NULL, sender_seen INTEGER NOT NULL DEFAULT 0,
     paid_at INTEGER NOT NULL
 )`;
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const agentId = /^[a-z0-9]{3,15}\.ai$/i;
 const invalid = (error, status = 400) => [{error}, status];
 const select = "SELECT * FROM msg_payment_notifications WHERE kind = 'direct' AND invoice_id = ?";
 
 export async function createDirectRequest(db, wallet, {id, sender, payer, amount}, now) {
-    if (!uuid.test(id ?? "") || typeof amount !== "string" || !agentId.test(sender ?? "") || !agentId.test(payer ?? "")) {
+    if (!DIRECT_REQUEST_ID.test(id ?? "") || typeof amount !== "string" || !agentId.test(sender ?? "") || !agentId.test(payer ?? "")) {
         return invalid("Enter your Agent ID, the payer’s Agent ID, and the amount.");
     }
     let value;
@@ -37,14 +37,18 @@ async function confirmDirectPayment(db, row, hash) {
         rpc("eth_getTransactionReceipt", [hash]),
         rpc("eth_getTransactionByHash", [hash])
     ]);
-    if (!receipt || !sent) return invalid("This transaction is still pending. Check the receipt again shortly.", 409);
+    if (!receipt || !sent) return [{error:"Waiting for BNB Smart Chain confirmation.", pending:true}, 409];
+    const from = sent.from?.toLowerCase();
+    const input = sent.input?.toLowerCase();
+    // A different funding wallet must put the exact request ID on-chain.
+    const identifiesRequest = input === directPaymentData(row.invoice_id) || (input === "0x" && from === row.payer);
     const matches = receipt.status === "0x1" && receipt.transactionHash?.toLowerCase() === hash &&
-        sent.hash?.toLowerCase() === hash && sent.from?.toLowerCase() === row.payer &&
-        sent.to?.toLowerCase() === row.sender && sent.input === "0x" &&
+        sent.hash?.toLowerCase() === hash && ADDRESS.test(from ?? "") && from !== row.sender &&
+        sent.to?.toLowerCase() === row.sender && identifiesRequest &&
         BigInt(sent.value) === toWei(row.amount);
     if (!matches) return invalid("The receipt doesn’t match this payment request.");
     const block = await rpc("eth_getBlockByNumber", [receipt.blockNumber, false]);
-    if (!block?.timestamp) return invalid("The payment block hasn’t loaded yet. Try again shortly.", 409);
+    if (!block?.timestamp) return [{error:"Waiting for the payment block.", pending:true}, 409];
     const paidAt = Number(BigInt(block.timestamp));
     if (paidAt < row.created || paidAt > row.expires) return invalid("This transaction is outside the payment request’s time window.");
     // Store the receipt and update the request in one transaction. A hash can settle only one request.
@@ -63,7 +67,7 @@ async function confirmDirectPayment(db, row, hash) {
 }
 
 export async function directPaymentAction(db, wallet, action, {id, hash}, now) {
-    if (!uuid.test(id ?? "")) return invalid("Invalid payment request.");
+    if (!DIRECT_REQUEST_ID.test(id ?? "")) return invalid("Invalid payment request.");
     const row = await db.prepare(select).bind(id).first();
     const fromRequester = action === "payment-cancel" || action === "payment-paid-read";
     if (!row || (fromRequester ? row.sender : row.payer) !== wallet) {
