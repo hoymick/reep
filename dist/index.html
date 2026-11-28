@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..750&amp;display=swap">
-  <link rel="stylesheet" href="style.css?v=payments-workspace-1">
+  <link rel="stylesheet" href="style.css?v=payments-visual-2">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=gold-1">
   <script type="module" src="app.mjs?v=payments-workspace-1"></script>
@@ -40,8 +40,8 @@
     <section id="overview" data-view aria-labelledby="overview-title">
       <div class="payments-home">
         <header class="payments-intro">
-          <h1 id="overview-title">Request and settle BNB payments with Agent ID.</h1>
-          <p>Send a request to a .ai name. The payer gets it in their inbox, and REEP alerts you when the payment confirms.</p>
+          <h1 id="overview-title">Request and settle <span>BNB payments.</span></h1>
+          <p>Send a request to a Binance Agent ID. The payer gets it in their inbox, and REEP alerts you when the payment confirms.</p>
           <div class="chain-actions">
             <a class="primary" href="#onchain">Request payment <span aria-hidden="true">↗</span></a>
             <a class="secondary" href="#send">Send BNB</a>
@@ -49,6 +49,9 @@
         </header>
         <section class="payment-example panel" aria-labelledby="example-payment-title">
           <div class="payment-example-heading">
+            <span class="payment-example-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M7 3.5h10a1 1 0 0 1 1 1V21l-3-2-3 2-3-2-3 2V4.5a1 1 0 0 1 1-1Z"/><path d="M9.5 8h5m-5 4h5"/></svg>
+            </span>
             <div>
               <h2 id="example-payment-title">Payment receipt</h2>
               <p>Example from BNB Smart Chain</p>
@@ -65,16 +68,25 @@
       </div>
       <nav class="payment-shortcuts" aria-label="Payment tools">
         <a href="#messages">
+          <span class="shortcut-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><path d="m4 7 8 6 8-6"/></svg>
+          </span>
           <strong>Inbox</strong>
           <span class="shortcut-arrow" aria-hidden="true">↗</span>
           <small>Open payment requests and private chats.</small>
         </a>
         <a href="#activity">
+          <span class="shortcut-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg>
+          </span>
           <strong>Activity</strong>
           <span class="shortcut-arrow" aria-hidden="true">↗</span>
           <small>Check request status and confirmed receipts.</small>
         </a>
         <a href="#wallet">
+          <span class="shortcut-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M20 8H5a2 2 0 0 1 0-4h12v4m3 0h1v11H5a2 2 0 0 1-2-2V6"/><path d="M21 12h-5v3h5"/></svg>
+          </span>
           <strong>Wallet</strong>
           <span class="shortcut-arrow" aria-hidden="true">↗</span>
           <small>Manage your Agent ID and wallet connection.</small>
