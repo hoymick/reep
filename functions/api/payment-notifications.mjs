@@ -2,6 +2,7 @@ import { HASH, confirmAction, formatBNB, readRequest, rpc } from "../../dist/cha
 import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "../../dist/deployment.mjs";
 import { resolveAgentId } from "../../dist/flow.mjs";
 import { invoiceId } from "../../dist/invoice.mjs";
+import { directPaymentAction, createDirectRequest, directPaymentSchema } from "./direct-payment-requests.mjs";
 
 export const paymentNotificationSchema = [
     `CREATE TABLE IF NOT EXISTS msg_payment_notifications (
@@ -11,21 +12,29 @@ export const paymentNotificationSchema = [
         PRIMARY KEY (kind, invoice_id)
     )`,
     "CREATE INDEX IF NOT EXISTS msg_payments_payer ON msg_payment_notifications(payer, created)",
-    "CREATE INDEX IF NOT EXISTS msg_payments_sender ON msg_payment_notifications(sender, created)"
+    "CREATE INDEX IF NOT EXISTS msg_payments_sender ON msg_payment_notifications(sender, created)",
+    directPaymentSchema
 ];
 
 const contractFor = kind => kind === "invoice" ? REEP_INVOICE_CONTRACT : REEP_CONTRACT;
 const invalid = (error, status = 400) => [{error}, status];
 
 export async function paymentNotifications(db, wallet, now) {
-    const list = side => db.prepare(`SELECT kind, invoice_id, sender, payer, amount, expires, seen, status
-        FROM msg_payment_notifications WHERE ${side} = ? AND expires > ?
-        ORDER BY created DESC, invoice_id DESC LIMIT 30`).bind(wallet, now).all();
+    const list = side => db.prepare(`SELECT n.kind, n.invoice_id, n.sender, n.payer, n.amount, n.expires, n.seen, n.status,
+        r.hash, r.sender_seen, r.paid_at
+        FROM msg_payment_notifications n LEFT JOIN msg_payment_receipts r
+        ON n.kind = 'direct' AND r.request_id = n.invoice_id
+        WHERE n.${side} = ? AND (n.expires > ? OR r.paid_at > ?)
+        ORDER BY COALESCE(r.paid_at, n.created) DESC, n.invoice_id DESC LIMIT 30`).bind(wallet, now, now - 86400).all();
     const [incoming, outgoing] = await Promise.all([list("payer"), list("sender")]);
     return {incoming: incoming.results, outgoing: outgoing.results};
 }
 
 export async function paymentNotificationAction(db, wallet, action, body, now) {
+    if (action === "payment-create") return createDirectRequest(db, wallet, body, now);
+    if (body.kind === "direct" && ["payment-read", "payment-decline", "payment-cancel", "payment-verify", "payment-paid-read"].includes(action)) {
+        return directPaymentAction(db, wallet, action, body, now);
+    }
     if (action === "payment-notify") {
         const hash = typeof body.hash === "string" ? body.hash.toLowerCase() : "";
         if (!HASH.test(hash) || typeof body.payer !== "string" || !/^[a-z0-9]{3,15}\.ai$/i.test(body.payer)) {

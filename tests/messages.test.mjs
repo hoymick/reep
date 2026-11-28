@@ -195,3 +195,79 @@ test("confirmed invoices notify the named payer and support payer decline and cr
     assert.equal((await dispatch("payment-settle", key, a.cookie)).body.status, "cancelled");
     assert.equal((await dispatch("payment-notifications", {}, b.cookie)).body.incoming[0].status, "cancelled");
 });
+
+test("a named request arrives without a transaction and the requester gets a verified payment alert", async context => {
+    const [requester, payer, stranger] = await Promise.all([user(), user(), user()]);
+    const a = await login(requester);
+    const b = await login(payer);
+    const c = await login(stranger);
+    const id = crypto.randomUUID();
+    const hash = "0x" + "b2".repeat(32);
+    const block = "0x123";
+    const word = value => BigInt(value).toString(16).padStart(64, "0");
+    let wrongAmount = false;
+    let allowPaymentReads = false;
+    context.mock.method(globalThis, "fetch", async (_url, init) => {
+        const {id: rpcId, method, params} = JSON.parse(init.body);
+        let result;
+        if (method === "eth_call") {
+            const data = params[0].data;
+            assert.ok(data.startsWith("0x1da94fb4"));
+            const name = Buffer.from(data.slice(138), "hex").toString().replace(/\0+$/, "");
+            assert.ok(name === "requester" || name === "payer");
+            result = "0x" + word(name === "payer" ? payer.wallet : requester.wallet);
+        } else {
+            assert.equal(allowPaymentReads, true);
+            if (method === "eth_getBlockByNumber") {
+                assert.equal(params[0], block);
+                result = {timestamp: "0x" + Math.floor(Date.now() / 1000).toString(16)};
+            } else {
+                assert.equal(params[0], hash);
+                if (method === "eth_getTransactionReceipt") {
+                    result = {transactionHash: hash, status: "0x1", blockNumber: block};
+                } else {
+                    assert.equal(method, "eth_getTransactionByHash");
+                    result = {hash, from: payer.wallet, to: requester.wallet, input: "0x",
+                        value: "0x" + (wrongAmount ? 1n : 10n ** 15n).toString(16)};
+                }
+            }
+        }
+        return Response.json({jsonrpc:"2.0", id:rpcId, result});
+    });
+    const request = {id, sender:"requester.ai", payer:"payer.ai", amount:"0.001"};
+    const payment = {id, kind:"direct", hash};
+    assert.equal((await dispatch("payment-create", request)).status, 401);
+    assert.equal((await dispatch("payment-create", request, c.cookie)).status, 403);
+    assert.equal((await dispatch("payment-create", request, a.cookie)).status, 200);
+    assert.equal((await dispatch("payment-create", request, a.cookie)).status, 200);
+    const inbox = (await dispatch("payment-notifications", {}, b.cookie)).body;
+    assert.equal(inbox.incoming.length, 1);
+    assert.equal(inbox.incoming[0].invoice_id, id);
+    assert.equal(inbox.incoming[0].seen, 0);
+    assert.equal((await dispatch("payment-verify", payment, c.cookie)).status, 404);
+
+    const declined = crypto.randomUUID();
+    assert.equal((await dispatch("payment-create", {...request, id:declined}, a.cookie)).status, 200);
+    assert.equal((await dispatch("payment-decline", {id:declined, kind:"direct"}, b.cookie)).body.status, "declined");
+    const cancelled = crypto.randomUUID();
+    assert.equal((await dispatch("payment-create", {...request, id:cancelled}, a.cookie)).status, 200);
+    assert.equal((await dispatch("payment-cancel", {id:cancelled, kind:"direct"}, b.cookie)).status, 404);
+    assert.equal((await dispatch("payment-cancel", {id:cancelled, kind:"direct"}, a.cookie)).body.status, "cancelled");
+
+    allowPaymentReads = true;
+    wrongAmount = true;
+    assert.equal((await dispatch("payment-verify", payment, b.cookie)).status, 400);
+    wrongAmount = false;
+    assert.equal((await dispatch("payment-verify", payment, b.cookie)).body.status, "paid");
+    assert.equal((await dispatch("payment-verify", payment, b.cookie)).body.status, "paid");
+    assert.equal((await dispatch("payment-verify", {...payment, id:cancelled}, b.cookie)).status, 409);
+    const duplicate = crypto.randomUUID();
+    assert.equal((await dispatch("payment-create", {...request, id:duplicate}, a.cookie)).status, 200);
+    assert.equal((await dispatch("payment-verify", {...payment, id:duplicate}, b.cookie)).status, 409);
+    const outgoing = async () => (await dispatch("payment-notifications", {}, a.cookie)).body.outgoing.find(item => item.invoice_id === id);
+    assert.equal((await outgoing()).status, "paid");
+    assert.equal((await outgoing()).sender_seen, 0);
+    assert.equal((await dispatch("payment-paid-read", payment, b.cookie)).status, 404);
+    assert.equal((await dispatch("payment-paid-read", payment, a.cookie)).status, 200);
+    assert.equal((await outgoing()).sender_seen, 1);
+});
