@@ -1,6 +1,7 @@
 import { ADDRESS, HASH, formatBNB, rpc, shortAddress, toWei } from "./chain.mjs";
 import { addAgenticPreview, agenticIdentity, agenticPreviewPrompt, resolveAgenticWallet } from "./agentic.mjs";
 import { confirmTransfer } from "./send.mjs";
+import { watchNextTransaction } from "./watch.mjs";
 
 const api = "https://1click.chaindefuser.com/v0/";
 const origin = "nep141:bnb.omdep.near";
@@ -128,7 +129,21 @@ export function mountBridge() {
     verify.hidden = true;
     const status = add(panel,"p");
     status.setAttribute("role","status");
-    let draft, liveQuote, transaction, busy=false;
+    let draft, liveQuote, transaction, busy=false, watcher;
+    // After approval in Binance AI Pro, REEP spots the deposit on-chain, so no hash needs pasting.
+    function watchDeposit(watched) {
+        watcher?.stop();
+        watcher = watchNextTransaction(watched.from, async found => {
+            if (transaction !== watched) return true;
+            let state;
+            try { state = await confirmTransfer({transaction: watched}, found); } catch { return false; }
+            if (state === "pending") return false;
+            hash.value = found;
+            status.textContent = state === "confirmed" ? "BNB deposit confirmed. Check delivery status to track the destination."
+                : "The source-chain deposit reverted.";
+            return true;
+        });
+    }
     let formRevision = 0;
     function inputsChanged() {
         formRevision++;
@@ -210,7 +225,8 @@ export function mountBridge() {
         preview.details.hidden = false;
         preview.details.open = true;
         verify.hidden = false;
-        status.textContent = "Run the preview and use this deposit only once, before the deadline. Reopen the quote if it expires.";
+        watchDeposit(unsigned);
+        status.textContent = "Approve the deposit in Binance AI Pro, once and before the deadline. REEP watches BNB Smart Chain and confirms it here by itself.";
     }));
     const saved = loadDeposit();
     if (saved) {

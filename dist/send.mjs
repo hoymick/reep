@@ -3,6 +3,7 @@ import { resolveAgentId } from "./flow.mjs";
 import { selectedProvider } from "./wallet.mjs";
 import { addAgenticPreview, agenticIdentity, agenticPreviewPrompt, resolveAgenticWallet } from "./agentic.mjs";
 import { ADDRESS, HASH, MAINNET, STAKE_HUB, rpc, shortAddress } from "./chain.mjs";
+import { watchNextTransaction } from "./watch.mjs";
 const undelegatedTopic = "0x3aace7340547de7b9156593a7652dc07ee900cea3fd8f82cb6c9d38b40829802";
 const claimedTopic = "0xf7a40077ff7a04c7e61f6f26fb13774259ddf1b6bce9ecf26a8276cdd3992683";
 const delegatedTopic = "0x24d7bda8602b916d64417f0dbfe2e2e88ec9b1157bd9f596dfdb91ba26624e04";
@@ -367,6 +368,28 @@ export function mountSend() {
     let awaitingWallet = false;
     let busy = false;
     let minimumRequested = false;
+    let watcher;
+
+    // After approval in Binance AI Pro, REEP spots the transaction on-chain, so no hash needs pasting.
+    function watchForApproval() {
+        watcher?.stop();
+        const watched = review;
+        if (!watched?.agentic || hash) return;
+        watcher = watchNextTransaction(watched.transaction.from, async found => {
+            if (review !== watched || hash) return true;
+            let state;
+            try { state = await confirmTransfer(watched, found); } catch { return false; }
+            if (state === "pending") return false;
+            hash = found;
+            awaitingWallet = false;
+            exposeReceipt();
+            finishReceipt(state);
+            controls();
+            return true;
+        }, {onGiveUp: () => {
+            if (review === watched && !hash) report("Paste the transaction hash below to check the receipt.");
+        }});
+    }
     const prepareStatus = el("prepare-status");
     const reportPreparation = message => {
         prepareStatus.textContent = message;
@@ -605,7 +628,8 @@ export function mountSend() {
             save(null, true);
             showReview();
             reportPreparation("");
-            report("Review the action in Binance AI Pro. After approval, paste its transaction hash to check the receipt.");
+            report("Approve it in Binance AI Pro. REEP is watching BNB Smart Chain and updates here by itself once it's confirmed.");
+            watchForApproval();
             if (kind === "stake") el("review").scrollIntoView({ block: "start" });
         }, (message, error) => ["swap","sell"].includes(el("kind").value) && error.code !== 4001
             ? reportSwapError(error, swapToken) : reportPreparation(message));
@@ -646,6 +670,7 @@ export function mountSend() {
         });
     });
     function finishReceipt(state) {
+        watcher?.stop();
         const message = review.exitKind === "unstake" ? "Unstake confirmed. Your BNB is now in the withdrawal queue."
             : review.exitKind === "claim" ? "The unstaked BNB claim was confirmed."
             : review.swapApproval ? "Token allowance confirmed. Click Review swap to prepare the trade." : review.validator ? "The reviewed BNB delegation was confirmed." : review.minimum !== undefined
@@ -670,6 +695,7 @@ export function mountSend() {
     }));
     if (review) showReview();
     if (hash) exposeReceipt();
+    else if (review?.agentic) watchForApproval();
     if (awaitingWallet) report("A wallet submission may still be pending. Check wallet activity before trying again.");
     controls();
 }

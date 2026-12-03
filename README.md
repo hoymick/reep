@@ -40,7 +40,7 @@ REEP is a payments workspace for Agent ID holders on BNB Smart Chain. You ask a 
 
 Open [Wallet](https://reep-axm.pages.dev/#wallet) and enter your registered `.ai` Agent ID. REEP checks the registration on BNB Smart Chain and remembers your selection on this device. Your Binance wallet tool handles signing and each transaction approval.
 
-Payment requests, transfers, swaps, delegation, unstaking, and claims prepare unsigned transaction details. Open **Review in Binance AI Pro**, copy the preview request, and paste it into your own Binance AI Pro chat. Sign in there to the same Agentic Wallet. Review the exact transaction and explicitly approve it before execution. Paste the transaction hash into REEP to check the receipt. Compatible browser wallets can also sign when connected to the reviewed account.
+Payment requests, transfers, swaps, delegation, unstaking, and claims prepare unsigned transaction details. Open **Review in Binance AI Pro** and choose **Copy & open Binance AI Pro**, then paste the request into your own Binance AI Pro chat, signed in to the same Agentic Wallet. Review the exact transaction and explicitly approve it. REEP watches BNB Smart Chain for the next transaction from your wallet, checks that it matches the review, and shows the receipt by itself, so there is no hash to paste back. Pasting the hash still works if the page was closed while you approved. Compatible browser wallets can also sign when connected to the reviewed account.
 
 Open [Cross-chain delivery](https://reep-axm.pages.dev/#bridge) to get a NEAR Intents quote for BNB to native ETH on Base, Arbitrum One, or Ethereum. REEP binds the quote to the exact source, destination, refund address and amount.
 
