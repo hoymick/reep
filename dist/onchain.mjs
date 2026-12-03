@@ -216,7 +216,7 @@ export function mountOnchain() {
         details.replaceChildren();
         const fields = {
             Action: {create:"Create request",pay:"Pay request",cancel:"Cancel request"}[kind],
-            Wallet: from,
+            Wallet: shortAddress(from),
             Contract: review.transaction.to,
             Recipient: data.request?.recipient ?? from,
             "Request amount": formatBNB(data.amount ?? data.request.amount) + " BNB",
