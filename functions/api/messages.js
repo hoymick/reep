@@ -15,7 +15,7 @@ const handlePattern = /^[a-z0-9]{3,15}\.ai$/;
 const tokenPattern = /^[0-9a-f]{64}$/;
 const encoder = new TextEncoder();
 const cookieName = "__Host-reep-messages";
-const sessionSeconds = 60 * 60 * 12;
+const sessionSeconds = 60 * 60 * 24 * 7; // A week: a session opens the inbox only and can never move funds.
 const friendAgentIds = new Map();
 const schema = [
     `CREATE TABLE IF NOT EXISTS msg_profiles (
