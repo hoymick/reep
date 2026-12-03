@@ -289,7 +289,9 @@
         <section id="send-review" class="panel resource chain-result" hidden>
           <h2>Transaction review</h2>
           <dl id="send-details"></dl>
-          <button class="primary" id="send-confirm" type="button">Review transaction in wallet</button>
+          <p class="approve-option"><strong>Option 1 · Browser wallet</strong></p>
+          <button class="primary" id="send-confirm" type="button">Connect browser wallet</button>
+          <p id="send-wallet-note" class="approve-note"></p>
         </section>
       </div>
       <section id="send-receipt" class="panel resource chain-result" hidden>
@@ -341,9 +343,11 @@
         <section id="chain-review" class="panel resource chain-result" hidden aria-labelledby="chain-review-title">
           <h2 id="chain-review-title">Transaction review</h2>
           <dl id="chain-details"></dl>
-          <div class="chain-actions"><button class="primary" id="chain-approve">Open browser wallet</button><button class="secondary" id="chain-copy">Copy transaction details</button>
+          <p class="approve-option"><strong>Option 1 · Browser wallet</strong></p>
+          <div class="chain-actions"><button class="primary" id="chain-approve">Connect browser wallet</button><button class="secondary" id="chain-copy">Copy transaction details</button>
             <button class="secondary" id="chain-link-reviewed-wallet" type="button">Link Agentic Wallet</button>
           </div>
+          <p id="chain-wallet-note" class="approve-note"></p>
           <p>For an external wallet, use these exact details and confirm the action yourself before entering its transaction hash.</p>
           <form id="chain-receipt" class="chain-fields">
             <label for="chain-hash">Didn’t update after you approved? Paste the transaction hash (optional)</label>

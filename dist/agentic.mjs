@@ -131,10 +131,10 @@ export function agenticPreviewPrompt({from, to, value, data}) {
         + JSON.stringify(transaction);
 }
 
-export function addAgenticPreview(anchor) {
+export function addAgenticPreview(anchor, label = "Approve with Binance AI Pro") {
     const details = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.textContent = "Review in Binance AI Pro";
+    summary.textContent = label;
     const help = document.createElement("p");
     help.textContent = "Step 1: Copy & open Binance AI Pro, paste the request, and approve it only if the details match. Step 2: Come back here. REEP spots the confirmed transaction by itself.";
     const command = document.createElement("textarea");
