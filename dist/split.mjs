@@ -8,6 +8,19 @@ import { REEP_CONTRACT } from "./deployment.mjs";
 import { watchNextTransaction } from "./watch.mjs";
 
 const WEEK = 7 * 86400;
+const SAVED = "reep.splits.v1";
+
+function loadSplits() {
+    try { return JSON.parse(localStorage.getItem(SAVED) || "[]").filter(split => Array.isArray(split.rows)); } catch { return []; }
+}
+function saveSplits(splits) {
+    try { localStorage.setItem(SAVED, JSON.stringify(splits.slice(0, 20))); } catch { /* Storage unavailable. */ }
+}
+
+/** The message a friend gets: their share and the link that opens the request in REEP. */
+export function shareText(name, share, id, origin) {
+    return "Hi " + name + ", your share of the bill is " + share + " BNB. Pay it in REEP: " + origin + "/#request-" + id;
+}
 
 /** Equal shares in wei. The organiser keeps the leftover wei, and a share of their own when they ate too. */
 export function splitShares(total, people, includeMe) {
@@ -41,15 +54,30 @@ export function mountSplit(root) {
 
     function setStatus(text) { status.textContent = text; }
 
-    function render() {
-        const table = get("people");
+    function shareButton(row, share) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary";
+        button.textContent = "Share";
+        button.addEventListener("click", async () => {
+            const text = shareText(row.name, share, row.id, location.origin);
+            try {
+                if (navigator.share) { await navigator.share({text}); return; }
+            } catch (error) { if (error?.name === "AbortError") return; }
+            try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; } catch { /* Opens WhatsApp below anyway. */ }
+            window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
+        });
+        return button;
+    }
+
+    function rowsInto(table, rows, share) {
         table.replaceChildren();
-        for (const row of plan?.rows ?? []) {
+        for (const row of rows) {
             const tr = document.createElement("tr");
             const name = document.createElement("td");
             name.textContent = row.name;
             const amount = document.createElement("td");
-            amount.textContent = formatBNB(plan.share) + " BNB";
+            amount.textContent = share + " BNB";
             const state = document.createElement("td");
             if (row.id) {
                 const link = document.createElement("a");
@@ -57,9 +85,72 @@ export function mountSplit(root) {
                 link.textContent = "#" + invoiceNumber(BigInt(row.id));
                 state.append(row.state + " · ", link);
             } else state.textContent = row.state;
-            tr.append(name, amount, state);
+            const action = document.createElement("td");
+            if (row.id && row.state !== "Paid ✓") action.append(shareButton(row, share));
+            tr.append(name, amount, state, action);
             table.append(tr);
         }
+    }
+
+    function persist() {
+        if (!plan) return;
+        const splits = loadSplits().filter(split => split.created !== plan.created);
+        splits.unshift({created: plan.created, share: formatBNB(plan.share), by: plan.signer.name,
+            rows: plan.rows.map(({name, id, state}) => ({name, id, state}))});
+        saveSplits(splits);
+    }
+
+    function renderHistory() {
+        const list = get("history");
+        list.replaceChildren();
+        const splits = loadSplits().filter(split => split.created !== plan?.created && split.rows.some(row => row.id));
+        get("history-section").hidden = splits.length === 0;
+        for (const split of splits) {
+            const card = document.createElement("div");
+            card.className = "split-card";
+            const title = document.createElement("p");
+            const paid = split.rows.filter(row => row.state === "Paid ✓").length;
+            title.innerHTML = "<strong></strong> · ";
+            title.firstChild.textContent = new Date(split.created).toLocaleDateString(undefined, {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+            title.append(split.share + " BNB each · " + paid + " of " + split.rows.length + " paid");
+            const table = document.createElement("table");
+            table.className = "split-table";
+            const body = document.createElement("tbody");
+            table.append(body);
+            rowsInto(body, split.rows.filter(row => row.id), split.share);
+            const check = document.createElement("button");
+            check.type = "button";
+            check.className = "secondary";
+            check.textContent = "Check who paid";
+            check.addEventListener("click", async () => {
+                check.disabled = true;
+                await refreshRows(split.rows);
+                const splits = loadSplits().map(saved => saved.created === split.created ? split : saved);
+                saveSplits(splits);
+                renderHistory();
+            });
+            card.append(title, table, check);
+            list.append(card);
+        }
+    }
+
+    async function refreshRows(rows) {
+        for (const row of rows) {
+            if (!row.id) continue;
+            try {
+                const request = await readRequest(REEP_CONTRACT, BigInt(row.id));
+                if (request.payer) row.state = "Paid ✓";
+                else if (request.closed) row.state = "Cancelled";
+                else if (request.expiry <= Date.now() / 1000) row.state = "Expired";
+                else if (!row.state.startsWith("Requested")) row.state = "Not paid yet";
+            } catch { /* Keep the last known state. */ }
+        }
+    }
+
+    function render() {
+        rowsInto(get("people"), plan?.rows ?? [], plan ? formatBNB(plan.share) : "");
+        persist();
+        renderHistory();
         get("result").hidden = !plan;
         const made = plan?.rows.filter(row => row.id).length ?? 0;
         get("refresh").hidden = made === 0;
@@ -68,10 +159,10 @@ export function mountSplit(root) {
 
     async function notify(row, hash) {
         try {
-            await messagesRequest("payment-notify", {hash, payer: row.name});
-            row.state = "Requested, alert sent";
-        } catch (error) {
-            row.state = error.status === 403 ? "Requested. Not your friend yet: share the link" : "Requested. Alert failed: share the link";
+            const result = await messagesRequest("payment-notify", {hash, payer: row.name});
+            row.state = result.invited ? "Requested, friend request sent" : "Requested, alert sent";
+        } catch {
+            row.state = "Requested. Alert failed: share the link";
         }
     }
 
@@ -123,7 +214,7 @@ export function mountSplit(root) {
                 }
                 const review = await prepareAction({contract: REEP_CONTRACT, from: signer.address, kind: "create",
                     amount: share, expiry: Math.floor(Date.now() / 1000) + WEEK});
-                plan = {review, share, signer, rows: people.map(person => ({name: person.name, state: "Waiting for your approval"}))};
+                plan = {created: Date.now(), review, share, signer, rows: people.map(person => ({name: person.name, state: "Waiting for your approval"}))};
                 preview.details.hidden = false;
                 preview.details.open = true;
                 preview.setCommand(agenticBatchPrompt(review.transaction, people.length));
@@ -154,17 +245,11 @@ export function mountSplit(root) {
         }
     })());
 
+    renderHistory();
+
     get("refresh").addEventListener("click", () => void (async () => {
-        for (const row of plan?.rows ?? []) {
-            if (!row.id) continue;
-            try {
-                const request = await readRequest(REEP_CONTRACT, BigInt(row.id));
-                if (request.payer) row.state = "Paid ✓";
-                else if (request.closed) row.state = "Cancelled";
-                else if (request.expiry <= Date.now() / 1000) row.state = "Expired";
-                else if (!row.state.startsWith("Requested")) row.state = "Not paid yet";
-            } catch { /* Keep the last known state. */ }
-        }
+        if (!plan) return;
+        await refreshRows(plan.rows);
         render();
         const paid = plan.rows.filter(row => row.state === "Paid ✓").length;
         setStatus(paid + " of " + plan.rows.length + " paid.");

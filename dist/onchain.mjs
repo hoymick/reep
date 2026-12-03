@@ -1,7 +1,7 @@
 import { messagesRequest } from "./messages.mjs";
 import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs";
 import { resolveAgentId } from "./flow.mjs";
-import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewPrompt, saveAgenticAddress } from "./agentic.mjs";
+import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPayPrompt, agenticPreviewPrompt, readAgenticName, saveAgenticAddress } from "./agentic.mjs";
 import { onWalletAccount, selectedProvider } from "./wallet.mjs";
 import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, shortAddress, toWei } from "./chain.mjs";
 import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs";
@@ -122,12 +122,17 @@ export function mountOnchain() {
         box.replaceChildren();
         append(box, "h3", "Invoice #" + invoiceNumber(current.id));
         append(box, "p", formatBNB(current.amount) + " BNB");
-        append(box, "p", "Recipient: " + current.recipient);
+        const recipient = append(box, "p", "Requested by " + shortAddress(current.recipient));
+        void readAgenticName(current.recipient).then(name => {
+            if (name && recipient.isConnected) recipient.textContent = "Requested by " + name + " · " + shortAddress(current.recipient);
+        }).catch(() => {});
         append(box, "p", restricted ? "Designated payer: " + current.designatedPayer : "Open to eligible Agent ID wallets.");
         append(box, "p", "Expires: " + new Date(current.expiry * 1000).toLocaleString());
         append(box, "p", current.payer ? "Paid" : current.closed ? "Cancelled" : current.expiry <= now ? "Expired" : "Awaiting payment");
         const wallet = agenticAddress();
-        if (!current.closed && !wallet) {
+        if (!current.closed && !wallet && !restricted && current.expiry > now) {
+            quickPay(box, current, contract);
+        } else if (!current.closed && !wallet) {
             append(box, "p", "Link your Agent ID to take action on this invoice.");
         }
         for (const kind of invoiceActions(current, wallet, now)) {
@@ -140,6 +145,32 @@ export function mountOnchain() {
                 await startAction(kind, {request:fresh, contract, restricted});
             }));
         }
+    }
+
+    // Pay straight from a shared link: Binance AI Pro supplies the payer's own wallet, and REEP watches the request.
+    let payWatch;
+    function quickPay(box, current, contract) {
+        append(box, "p", "Pay with Binance AI Pro. No need to type your name: it pays from your own Agentic Wallet.");
+        const anchor = append(box, "div", "");
+        const pay = addAgenticPreview(anchor, "Pay " + formatBNB(current.amount) + " BNB with Binance AI Pro");
+        pay.details.open = true;
+        pay.setCommand(agenticPayPrompt({to: contract, value: "0x" + current.amount.toString(16), data: "0xc290d691" + current.id.toString(16).padStart(64, "0")}));
+        pay.setWaiting("Waiting for your payment in Binance AI Pro. This updates by itself.");
+        const other = append(box, "p", "Using MetaMask or another browser wallet? Tap Use Agent ID at the top right first.");
+        other.className = "approve-note";
+        clearInterval(payWatch);
+        payWatch = setInterval(async () => {
+            if (displayedRequest?.request.id !== current.id) { clearInterval(payWatch); return; }
+            try {
+                const fresh = await readRequest(contract, current.id, rpc, false);
+                if (!fresh.closed) return;
+                clearInterval(payWatch);
+                displayedRequest = {...displayedRequest, request: fresh};
+                renderRequest();
+                report(fresh.payer ? "Paid ✓ Invoice #" + invoiceNumber(fresh.id) + " is settled on-chain." : "This request was cancelled.");
+                void messagesRequest("payment-settle", {kind: "request", id: fresh.id.toString()}).catch(() => {});
+            } catch { /* Try again on the next tick. */ }
+        }, 4000);
     }
 
     async function loadRequest(restricted = lookupVersion.value === "designated", id = invoiceId(el("id").value)) {
@@ -339,8 +370,10 @@ export function mountOnchain() {
         const status = el("notification-status");
         status.textContent = "Sending payment notification…";
         try {
-            await messagesRequest("payment-notify", {hash, payer});
-            status.textContent = "Payment notification sent to " + payer + ".";
+            const result = await messagesRequest("payment-notify", {hash, payer});
+            status.textContent = result.invited
+                ? "Friend request sent to " + payer + ". They get this request in their inbox as soon as they accept."
+                : "Payment notification sent to " + payer + ".";
         } catch (error) {
             {
                 status.textContent = "The invoice is confirmed. " + error.message + " ";

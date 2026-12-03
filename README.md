@@ -4,6 +4,11 @@
 
 Ate together? Type the total and your friends' `.ai` names. REEP asks each friend for their share on-chain, alerts them in their inbox, and shows who has paid. Binance AI Pro can send BNB, but it can't ask anyone to pay you, remember who owes you, or split a bill. You can also request BNB from a single `.ai` name.
 
+- **No setup to see it:** [60-second demo](https://reep-axm.pages.dev/#demo) with example data. New users start at [Start here](https://reep-axm.pages.dev/#start).
+- **Friends pay from a link:** open it, paste into Binance AI Pro, Confirm. No name to type.
+- **Not friends yet?** REEP sends a friend request and delivers the alert once they accept.
+- **Your splits are saved,** with a Share button per friend and Check who paid.
+
 REEP is a payments workspace for Agent ID holders on BNB Smart Chain. You ask a friend for BNB by their `.ai` name, they pay through the REEP contract, and you both see the result on-chain. Encrypted chat between Agent IDs sits next to it, so requests, links and receipts stay in one place. Every transaction is reviewed and approved by its owner in their own wallet.
 
 ## Live mainnet deployment

@@ -188,10 +188,18 @@ test("confirmed invoices notify the named payer and support payer decline and cr
     });
     const notify = {hash, payer: "payer.ai"};
     const key = {kind: "request", id: requestId};
-    // Invoice alerts reach only accepted friends of the wallet that created the request on-chain.
-    assert.equal((await dispatch("payment-notify", notify)).status, 403);
-    assert.equal((await dispatch("payment-notify", notify, a.cookie)).status, 403);
-    await befriend(a, b);
+    // Not friends yet: the alert waits, and the creator's friend request goes out instead.
+    const invited = await dispatch("payment-notify", notify);
+    assert.equal(invited.status, 200);
+    assert.equal(invited.body.invited, true);
+    assert.deepEqual((await dispatch("payment-notifications", {}, b.cookie)).body.incoming, []);
+    assert.equal((await dispatch("payment-notifications", {}, a.cookie)).body.outgoing[0].status, "awaiting");
+    const requests = (await dispatch("friends", {}, b.cookie)).body.friends;
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].requester, creator.wallet);
+    assert.equal(requests[0].accepted, 0);
+    // Accepting the friend request releases the waiting alert.
+    assert.equal((await dispatch("accept", { peer: creator.wallet }, b.cookie)).status, 200);
     // The creation transaction proves the creator, so no inbox sign-in is needed to notify.
     assert.equal((await dispatch("payment-notify", notify)).status, 200);
     assert.equal((await dispatch("payment-notify", notify, c.cookie)).status, 200);

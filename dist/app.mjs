@@ -15,6 +15,7 @@ import { mountOnchain } from "./onchain.mjs";
 import { mountReady } from "./ready.mjs";
 import { mountStart } from "./start.mjs";
 import { mountSplit } from "./split.mjs";
+import { mountDemo } from "./demo.mjs";
 import { ADDRESS, MAINNET, formatBNB, rpc, shortAddress, toWei } from "./chain.mjs";
 import { ownershipHelp, ownsWallet } from "./ownership.mjs";
 import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs";
@@ -849,6 +850,7 @@ const screens = {
     memecoins: "BNB Memecoins",
     wallet: "Wallet",
     walkthrough: "Start here",
+    demo: "60-second demo",
     onchain: "Split or request",
     watchlist: "Watchlist",
     messages: "Inbox",
@@ -920,6 +922,7 @@ mountOnchain();
 mountReady(document.getElementById("ready"));
 mountStart(document.getElementById("walkthrough"));
 mountSplit(document.getElementById("split"));
+mountDemo(document.getElementById("demo"));
 mountWatchlist();
 
 mountDeployment();

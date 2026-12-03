@@ -64,10 +64,12 @@ REEP turns Agent ID into the identity behind payments between people and agents 
 
 ## Demo flow for judges (about 2 minutes)
 
+No wallet set up? Watch the 60-second walkthrough first: https://reep-axm.pages.dev/#demo (example data, no money moves). New users follow https://reep-axm.pages.dev/#start.
+
 1. Open https://reep-axm.pages.dev/#split and enter your Agent ID.
 2. Split 0.0003 BNB between you and two friends' `.ai` names, then tap **Prepare split**. Each friend's share is 0.0001 BNB.
 3. Tap **Copy & open Binance AI Pro**, paste once, and confirm both requests. REEP spots each one on-chain, marks it **Requested, alert sent**, and alerts your friends in their inbox.
-4. As each friend, open the alert or request link and pay it in Binance AI Pro or a browser wallet. The contract checks their Agent ID.
+4. As each friend, open the alert or the link from **Share**, and pay with Binance AI Pro without typing a name: Binance AI Pro fills in its own Agentic Wallet. A browser wallet works too. The contract checks their Agent ID.
 5. Back on the split, tap **Check who paid** to see **Paid ✓** next to each friend, with every payer recorded on-chain.
 6. For a single request, use **Request payment**, or **Request payment** inside a Messages chat.
 
