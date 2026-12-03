@@ -3,6 +3,7 @@ import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "../../dist/deployment.mjs"
 import { resolveAgentId } from "../../dist/flow.mjs";
 import { invoiceId } from "../../dist/invoice.mjs";
 import { directPaymentAction, createDirectRequest, directPaymentSchema } from "./direct-payment-requests.mjs";
+import { areFriends } from "./friends.mjs";
 
 export const paymentNotificationSchema = [
     `CREATE TABLE IF NOT EXISTS msg_payment_notifications (
@@ -56,6 +57,9 @@ export async function paymentNotificationAction(db, wallet, action, body, now) {
         ]);
         if (payer.address === wallet || (restricted && request.designatedPayer !== payer.address)) {
             return invalid("This Agent ID cannot receive this invoice.", 403);
+        }
+        if (!await areFriends(db, wallet, payer.address)) {
+            return invalid("Invoice alerts go only to accepted friends. Add " + body.payer.toLowerCase() + " as a friend in REEP Messages, or copy the invoice link and share it yourself.", 403);
         }
         if (request.closed || request.expiry <= now) return invalid("This invoice is no longer open.", 409);
         const kind = restricted ? "invoice" : "request";

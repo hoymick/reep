@@ -1,6 +1,6 @@
 import { ADDRESS } from "./chain.mjs";
-import { loadMarketFallback, loadMemeFeed } from "./meme-feed.mjs?v=market-fallback-1";
-import { findTokenPool, intervals, loadCandles, plotCandles } from "./meme-chart.mjs?v=fusion-pixel-sitewide-1";
+import { loadMarketFallback, loadMemeFeed } from "./meme-feed.mjs";
+import { findTokenPool, intervals, loadCandles, plotCandles } from "./meme-chart.mjs";
 
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 2 });
 const compactUsd = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", notation: "compact" });

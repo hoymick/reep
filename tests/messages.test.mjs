@@ -52,6 +52,11 @@ async function user() {
     };
 }
 
+async function befriend(from, to) {
+    assert.equal((await dispatch("invite", { query: to.account.wallet }, from.cookie)).status, 200);
+    assert.equal((await dispatch("accept", { peer: from.account.wallet }, to.cookie)).status, 200);
+}
+
 async function login(account, discoverable = false) {
     const { status, body: { nonce, typedData } } = await dispatch("challenge", {
         wallet: account.wallet, publicKey: account.publicKey, discoverable
@@ -61,7 +66,7 @@ async function login(account, discoverable = false) {
     const result = await dispatch("verify", { nonce, signature });
     assert.equal(result.status, 200, result.body.error);
     assert.equal(result.body.profile.wallet, account.wallet);
-    return { ...result, nonce, signature };
+    return { ...result, nonce, signature, account };
 }
 
 test("two verified profiles invite, accept and exchange encrypted messages", async context => {
@@ -185,6 +190,9 @@ test("confirmed invoices notify the named payer and support payer decline and cr
     const key = {kind: "request", id: requestId};
     assert.equal((await dispatch("payment-notify", notify)).status, 401);
     assert.equal((await dispatch("payment-notify", notify, c.cookie)).status, 403);
+    // Invoice alerts reach only accepted friends.
+    assert.equal((await dispatch("payment-notify", notify, a.cookie)).status, 403);
+    await befriend(a, b);
     assert.equal((await dispatch("payment-notify", notify, a.cookie)).status, 200);
     assert.equal((await dispatch("payment-notify", notify, a.cookie)).status, 200);
     const initial = (await dispatch("payment-notifications", {}, b.cookie)).body;
@@ -250,6 +258,12 @@ test("a named request arrives without a transaction and the requester gets a ver
     const payment = {id, kind:"direct", hash};
     assert.equal((await dispatch("payment-create", request)).status, 401);
     assert.equal((await dispatch("payment-create", request, c.cookie)).status, 403);
+    // A stranger can't put a payment request in someone's inbox.
+    const refused = await dispatch("payment-create", request, a.cookie);
+    assert.equal(refused.status, 403);
+    assert.match(refused.body.error, /accepted friends/);
+    assert.equal((await dispatch("payment-notifications", {}, b.cookie)).body.incoming.length, 0);
+    await befriend(a, b);
     assert.equal((await dispatch("payment-create", request, a.cookie)).status, 200);
     assert.equal((await dispatch("payment-create", request, a.cookie)).status, 200);
     const inbox = (await dispatch("payment-notifications", {}, b.cookie)).body;

@@ -1,10 +1,10 @@
-import { messagesRequest } from "./messages.mjs?v=separate-inbox-1";
-import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
-import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
-import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewPrompt, saveAgenticAddress } from "./agentic.mjs?v=ai-pro-1";
+import { messagesRequest } from "./messages.mjs";
+import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs";
+import { resolveAgentId } from "./flow.mjs";
+import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewPrompt, saveAgenticAddress } from "./agentic.mjs";
 import { selectedProvider } from "./wallet.mjs";
-import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, toWei } from "./chain.mjs?v=designated-payer-1";
-import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs?v=designated-payer-1";
+import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, toWei } from "./chain.mjs";
+import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs";
 
 export function mountOnchain() {
     const el = id => document.getElementById("chain-" + id);

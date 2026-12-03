@@ -1,7 +1,7 @@
-import { invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
-import { resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
+import { invoiceNumber } from "./invoice.mjs";
+import { resolveAgentId } from "./flow.mjs";
 import { HASH, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticPreviewPrompt, readAgenticName } from "./agentic.mjs?v=ai-pro-1";
+import { addAgenticPreview, agenticPreviewPrompt, readAgenticName } from "./agentic.mjs";
 import { decodeInboxRequest } from "./inbox-payment.mjs";
 import { DIRECT_REQUEST_ID, directPaymentTransaction } from "./request-payment.mjs";
 import { chooseWallet, onWalletAccount, switchToMainnet } from "./wallet.mjs";
@@ -46,7 +46,7 @@ export async function messagesRequest(action, params) {
         body: JSON.stringify({ action, ...params }), signal: AbortSignal.timeout(20000)
     });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(body.error || "Messages are temporarily unavailable."), { status: response.status, pending: body.pending === true });
+    if (!response.ok) throw Object.assign(new Error(body.error || "Messages are temporarily unavailable."), { status: response.status, pending: body.pending === true, code: body.code });
     return body;
 }
 
@@ -180,7 +180,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             const result = await messagesRequest("me");
             const currentDevice = await loadDevice(result.profile.wallet);
             if (!sameDevice(currentDevice, result.profile.publicKey)) {
-                throw new Error("Your encryption key is in the original browser. Use it to open your inbox.");
+                throw new Error("Your encryption key is in the original browser. Use it to open your inbox, or sign out and sign in again here to reset your inbox.");
             }
             profile = result.profile;
             device = currentDevice;
@@ -226,9 +226,31 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         signInProgress.textContent = "";
     }
 
-    async function verify(proof) {
+    const resetPanel = element("div", { className: "msg-reset", hidden: true });
+    auth.append(resetPanel);
+
+    function offerReset(proof) {
+        const confirm = button("Reset inbox on this browser", "secondary");
+        resetPanel.replaceChildren(
+            element("p", { textContent: "Your inbox is locked to the browser where you first set it up. If you can’t use that browser any more, you can move your inbox here. Your friends stay. Earlier messages can’t be read any more, and other browsers are signed out." }),
+            confirm);
+        resetPanel.hidden = false;
+        confirm.addEventListener("click", () => run(confirm, async () => {
+            await verify(proof, true);
+            resetPanel.hidden = true;
+            message("Your inbox now opens on this browser.");
+        }));
+    }
+
+    async function verify(proof, reset = false) {
         if (!challenge) throw new Error("Create a new sign-in first.");
-        await messagesRequest("verify", { nonce: challenge.nonce, signature: proof });
+        try {
+            await messagesRequest("verify", { nonce: challenge.nonce, signature: proof, ...(reset ? { reset: true } : {}) });
+        } catch (error) {
+            if (error.code === "device-mismatch") offerReset(proof);
+            throw error;
+        }
+        resetPanel.hidden = true;
         challenge = undefined;
         signature.value = "";
         await loadProfile({strict:true});
@@ -323,6 +345,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
                     element("small", { textContent: received ? "Incoming request" : "Request sent" }));
                 if (received) person.append(friendButton("Accept", "accept", peer));
                 person.append(friendButton(received ? "Decline" : "Cancel", "dismiss", peer));
+                if (received) person.append(friendButton("Block", "block", peer));
                 requests.append(person);
             }
         }
@@ -546,6 +569,39 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         if (!paymentForm.hidden) paymentAmount.focus();
     });
     get("send-bnb").addEventListener("click", () => run(get("send-bnb"), paymentDraft));
+
+    // Removing or blocking asks for a second click, then closes the chat.
+    for (const [id, action, label, confirmLabel, done] of [
+        ["remove-friend", "remove", "Remove friend", "Confirm remove", "Friend removed."],
+        ["block", "block", "Block", "Confirm block", "Blocked. They can’t message you, invite you or request payments."]
+    ]) {
+        const control = get(id);
+        let armed;
+        control.addEventListener("click", () => run(control, async () => {
+            const peer = target;
+            if (!peer || !profile) return;
+            if (armed !== peer.wallet) {
+                armed = peer.wallet;
+                control.textContent = confirmLabel;
+                setTimeout(() => {
+                    if (armed === peer.wallet) { armed = undefined; control.textContent = label; }
+                }, 5000);
+                return;
+            }
+            armed = undefined;
+            control.textContent = label;
+            await messagesRequest(action, { peer: peer.wallet });
+            if (target === peer) {
+                readRevision++;
+                target = undefined;
+                thread.hidden = true;
+                get("empty").hidden = false;
+                transcript.replaceChildren();
+            }
+            await refreshFriends();
+            message(done);
+        }));
+    }
     window.addEventListener("reep-share-payment", event => {
         const draft = event.detail;
         if (!draft || !addressPattern.test(draft.peer) || !paymentRequestPath(draft.shareUrl)) return;
@@ -664,6 +720,11 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         }
     }
 
+    function partyLabel(wallet) {
+        const name = peerAgentId(friends.find(peer => peer.wallet === wallet));
+        return name ? name + " (" + wallet + ")" : wallet + " (not in your friends)";
+    }
+
     function renderDirectReview(payment) {
         reviewedPayment = payment;
         const actions = get("direct-actions");
@@ -683,7 +744,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             : payment.status !== "pending" ? "This request was " + payment.status + "."
             : receipt?.pending ? "Payment submitted. Waiting for BNB Smart Chain confirmation."
             : receipt ? "Payment submitted. Check the transaction receipt before trying again."
-            : payer ? "Send " + payment.amount + " BNB to " + payment.sender + " on BNB Smart Chain."
+            : payer ? "Send " + payment.amount + " BNB to " + partyLabel(payment.sender) + " on BNB Smart Chain."
             : "Waiting for payment from " + payment.payer + ".";
         if (canPay) {
             const connect = button(account ? "Change wallet" : "Connect wallet", account ? "quiet" : "primary");
@@ -765,7 +826,11 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         closeNotification();
         notificationPayment = payment;
         notificationTitle.textContent = paid ? "Payment received" : "Payment requested";
-        document.getElementById("msg-notification-text").textContent = paymentTitle(payment);
+        // Name the other person so a request is never shown without who sent it.
+        const other = paid ? payment.payer : payment.sender;
+        const contact = friends.find(peer => peer.wallet === other);
+        document.getElementById("msg-notification-text").textContent = paymentTitle(payment) +
+            (paid ? " · from " : " · requested by ") + display(other, peerAgentId(contact)) + (contact ? "" : " (not in your friends)");
         notificationOpen.textContent = paid ? "View receipt" : "Review and pay";
         notificationDecline.hidden = paid;
         notification.hidden = false;
@@ -1072,5 +1137,8 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
     window.addEventListener("hashchange", () => queueMicrotask(checkRoute));
     document.addEventListener("visibilitychange", () => { if (!document.hidden) void poll(); });
     void checkRoute();
-    window.setInterval(poll, 5000);
+    // Check every 10 seconds in the inbox and every 20 seconds elsewhere. Hidden tabs don't poll.
+    (function schedule() {
+        setTimeout(() => { void poll().finally(schedule); }, viewingInbox() ? 10000 : 20000);
+    })();
 }

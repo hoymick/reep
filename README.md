@@ -39,7 +39,7 @@ Open [Cross-chain delivery](https://reep-axm.pages.dev/#bridge) to get a NEAR In
 
 Ask REEP and the mini chat use IBM Granite through Cloudflare Workers AI for general questions. Existing interactive guides, wallet address checks, action drafts, and approvals use REEP’s deterministic workflows. The assistant cannot sign or submit anything.
 
-The production Pages project uses the `AI` binding and a dedicated D1 database named `reep-data`, bound as `REEP_DB`. Apply `migrations/0001_ai_usage.sql` before running the endpoint in a new environment. The endpoint allows 100 model requests per UTC day across the deployment and stores only daily usage counts. Chat context stays in the open page and is cleared with Clear chat.
+The production Pages project uses the `AI` binding and a dedicated D1 database named `reep-data`, bound as `REEP_DB`. Apply `migrations/0001_ai_usage.sql` and `migrations/0002_rate_limits.sql` before running the endpoint in a new environment. The endpoint allows 100 model requests per UTC day across the deployment and 10 per visitor connection. It stores daily usage counts and a hashed connection identifier, never the IP address itself. Chat context stays in the open page and is cleared with Clear chat.
 
 ## Ask REEP and DeFi
 
@@ -58,7 +58,7 @@ Serve `dist/` over localhost or HTTPS. Open Ask REEP to draft a payment request 
 
 ## Contract
 
-`contracts/ReepRequests.sol` is a Solidity contract for direct native BNB settlement. The contract checks Agent ID at request creation and settlement, requires exact payment, and supports expiry, cancellation, and one-time payment. It has no owner controls or fees.
+`contracts/ReepRequests.sol` is a Solidity contract for direct native BNB settlement. The contract checks the creator’s Agent ID when a request is created and the payer’s Agent ID when it is paid, requires exact payment, and supports expiry, cancellation, and one-time payment. It has no owner controls or fees.
 
 REEP displays invoice numbers padded to five digits, for example `00001`. Lookup accepts padded and unpadded numbers, and existing payment links use the original on-chain ID. A linked Agent ID is needed to act. The creator can cancel an open request and any other eligible Agent ID holder can pay it before expiry.
 
@@ -93,10 +93,16 @@ Wallet shows the selected address’s native BNB balance on BNB Smart Chain. For
 
 ## Private messages
 
-After both inboxes are set up, invite a friend by their opted-in Agent ID. Once they accept, either person can send encrypted messages. Opening a conversation clears its unread badge. Notifications appear while REEP is open and visible.
+After both inboxes are set up, invite a friend by their opted-in Agent ID. Once they accept, either person can send encrypted messages. Opening a conversation clears its unread badge. Notifications appear while REEP is open and visible. Each chat has **Remove friend** and **Block**. A blocked person can't message you, invite you or request payments from you. Incoming friend requests can also be blocked.
+
+Payment requests and invoice alerts reach only accepted friends, and each profile can send 20 payment requests a day. Payment pop-ups name the person asking. Messages are limited to 30 a minute per profile, and sign-in requests to 20 per connection every 10 minutes.
 
 An accepted chat can carry a BNB payment request. It expires after 24 hours and prepares a direct BNB transfer for review in Binance AI Pro. For an invoice with a public on-chain ID and status, create an invoice under **On-chain payments** and share its link in the chat.
 
-Messages use browser-generated P-256 device keys and AES-GCM encryption. The API stores encrypted messages and delivery metadata in the existing `REEP_DB` D1 binding and initializes its messaging tables on first use. A messaging profile stays paired to the browser that created its encryption key. Preserve that browser's site data to retain access to the inbox.
+Messages use browser-generated P-256 device keys and AES-GCM encryption. The API stores encrypted messages and delivery metadata in the existing `REEP_DB` D1 binding and initializes its messaging tables on first use. A messaging profile stays paired to the browser that created its encryption key. If that browser is no longer available, sign in on the new browser and choose **Reset inbox on this browser**. The reset needs the wallet's signature, keeps friends, signs out other browsers, and makes earlier messages unreadable.
 
 Run `npm test` on Node 24+ to test the bidirectional exchange, signature replay rejection, and access controls.
+
+## Security headers
+
+`dist/_headers` sets a Content Security Policy, blocks framing and adds other standard headers on Cloudflare Pages. If you add a new external API, image host or font, add it to the policy.

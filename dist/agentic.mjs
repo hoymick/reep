@@ -1,5 +1,5 @@
 import { ADDRESS, rpc } from "./chain.mjs";
-import { AGENT_ID, balanceCall, resolveAgentId } from "./flow.mjs?v=agent-id-only-1";
+import { AGENT_ID, balanceCall, resolveAgentId } from "./flow.mjs";
 
 const storageKey = "reep.agentic-address.v1";
 const nameKey = "reep.agentic-name.v1";
