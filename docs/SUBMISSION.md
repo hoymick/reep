@@ -27,7 +27,7 @@ https://github.com/hoymick/reep
 
 ## One-line description
 
-Split bills with friends by `.ai` name: REEP asks each friend for their share on-chain, alerts them and shows who has paid. REEP is where you ask for money; Binance AI Pro is where you pay.
+Split bills with friends by Agent ID: REEP asks each friend for their share on-chain, alerts them and shows who has paid. REEP is where you ask for money; Binance AI Pro is where you pay.
 
 ## Why REEP and not just Binance AI Pro
 
