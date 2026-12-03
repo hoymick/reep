@@ -3,7 +3,7 @@ import test from "node:test";
 import { agenticPreviewPrompt } from "../dist/agentic.mjs";
 import { readSignature } from "../dist/messages.mjs";
 
-test("the invoice preview preserves the exact unsigned call and requests no execution", () => {
+test("the hand-off keeps the exact call and waits for the user to tap Confirm", () => {
     const transaction = {
         from: "0x" + "1".repeat(40),
         to: "0x" + "2".repeat(40),
@@ -11,7 +11,8 @@ test("the invoice preview preserves the exact unsigned call and requests no exec
         data: "0xc290d691" + "2".padStart(64, "0")
     };
     const [instruction, payload] = agenticPreviewPrompt(transaction).split("\n\n");
-    assert.match(instruction, /Do not sign, execute, or broadcast/);
+    assert.match(instruction, /broadcast only after I tap Confirm/);
+    assert.match(instruction, /Do not change any field/);
     assert.deepEqual(JSON.parse(payload), {chainId: 56, ...transaction});
     assert.throws(() => agenticPreviewPrompt({...transaction, data: "0x1"}));
 });
