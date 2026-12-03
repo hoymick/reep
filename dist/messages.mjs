@@ -217,7 +217,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             return;
         }
         const request = JSON.stringify({ method: "eth_signTypedData_v4", params: [nextWallet, JSON.stringify(challenge.typedData)] });
-        signInRequest.value = "Preview only the exact REEP Messages (MessagingSignIn) typed data in the command below. Show the wallet, website, and any risk flags. Do not sign or execute anything.\n\n"
+        signInRequest.value = "Sign in to REEP Messages with my Binance Agentic Wallet. Preview the exact MessagingSignIn typed data in the command below and show the wallet, website and any risk flags. Then ask me to confirm, sign it without changing anything, and reply with the completed signature result.\n\n"
             + "baw sign-message preview --binanceChainId 56 --signType EIP712 --message '" + request + "' --json";
         signature.value = "";
         get("manual").hidden = false;
@@ -944,6 +944,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         try {
             await navigator.clipboard.writeText(signInRequest.value);
             message("Request copied. Paste it into Binance AI Pro.");
+            return true;
         } catch {
             get("request-details").open = true;
             signInRequest.focus();
@@ -986,7 +987,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             try {
                 const content = request.then(() => new Blob([signInRequest.value], {type:"text/plain"}));
                 await navigator.clipboard.write([new ClipboardItem({"text/plain":content})]);
-                message("Request copied. Paste it into Binance AI Pro.");
+                openAiPro();
                 return;
             } catch {
                 await request;
@@ -994,9 +995,35 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         } else {
             await request;
         }
-        await copySignInRequest();
+        if (await copySignInRequest()) openAiPro();
     }));
+    function openAiPro() {
+        // Still within the click's user activation, so the browser allows the new tab.
+        window.open("https://ai.binance.com", "_blank", "noopener,noreferrer");
+        message("Copied. In Binance AI Pro, paste and press Enter, then confirm.");
+    }
     get("copy").addEventListener("click", () => run(get("copy"), copySignInRequest));
+    async function pasteSignature(quiet = false) {
+        if (get("manual").hidden || signingIn) return;
+        try {
+            const text = await navigator.clipboard.readText();
+            if (!text || text === signInRequest.value) {
+                if (!quiet) signInProgress.textContent = "Copy the signature result in Binance AI Pro first.";
+                return;
+            }
+            signature.value = text;
+            await openWithSignature(!quiet);
+        } catch {
+            if (!quiet) { signature.focus(); signInProgress.textContent = "Paste the signature into the box (Cmd+V or Ctrl+V)."; }
+        }
+    }
+    get("paste-signature").addEventListener("click", () => void pasteSignature());
+    // When the person comes back from Binance AI Pro, read a copied signature by itself if the browser already allows it.
+    window.addEventListener("focus", async () => {
+        try {
+            if ((await navigator.permissions.query({name: "clipboard-read"})).state === "granted") await pasteSignature(true);
+        } catch { /* Not supported here. */ }
+    });
     signature.addEventListener("input", event => void openWithSignature(event.inputType === "insertFromPaste"));
     retrySignIn.addEventListener("click", () => void openWithSignature(true));
     get("signout").addEventListener("click", () => run(get("signout"), async () => {

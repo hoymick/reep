@@ -426,12 +426,13 @@
         <input id="msg-wallet" type="text" maxlength="18" placeholder="name.ai" autocomplete="off" spellcheck="false" autocapitalize="none">
         <label class="msg-check"><input id="msg-discoverable" type="checkbox"> Let new contacts find me by my Agent ID</label>
         <div class="msg-actions">
-          <button id="msg-start-manual" class="primary" type="button">Copy sign-in request</button>
+          <button id="msg-start-manual" class="primary" type="button">Copy &amp; open Binance AI Pro</button>
           <button id="msg-browser" class="quiet" type="button" hidden>Use connected wallet</button>
         </div>
         <div id="msg-manual" class="msg-manual" hidden>
-          <p>Paste the request into <a href="https://ai.binance.com" target="_blank" rel="noopener noreferrer">Binance AI Pro</a>. Check that it says REEP Messages for this website, then approve signing and ask for the completed signature. Sign-in sends no BNB.</p>
-          <label for="msg-signature">Paste the Binance signature to sign in</label>
+          <p>1. In <a href="https://ai.binance.com" target="_blank" rel="noopener noreferrer">Binance AI Pro</a>, paste and press Enter. 2. Check it says REEP Messages for this website, then confirm. 3. Copy the signature it gives you, come back and tap <strong>Paste signature</strong>. Sign-in sends no BNB.</p>
+          <button id="msg-paste-signature" class="primary" type="button">Paste signature</button>
+          <label for="msg-signature">Or paste it here</label>
           <textarea id="msg-signature" rows="3" maxlength="4096" spellcheck="false" autocomplete="off" placeholder="Paste the completed signature here"></textarea>
           <p id="msg-signin-progress" role="status"></p>
           <button id="msg-verify" class="secondary" type="button" hidden>Retry sign-in</button>
