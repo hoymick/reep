@@ -169,6 +169,30 @@ export function addAgenticPreview(anchor, label = "Approve with Binance AI Pro")
             feedback.textContent = "Preview request selected. Copy it manually.";
         }
     });
+    // Binance Agentic Wallet only sends to addresses saved in the user's address book (error 351703).
+    const book = document.createElement("p");
+    book.className = "approve-note";
+    book.hidden = true;
+    const bookText = document.createElement("span");
+    const bookCopy = document.createElement("button");
+    bookCopy.type = "button";
+    bookCopy.className = "secondary";
+    bookCopy.textContent = "Copy address";
+    let bookAddress = "";
+    bookCopy.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(bookAddress); bookCopy.textContent = "Copied"; }
+        catch { bookCopy.textContent = "Copy failed"; }
+    });
+    book.append(bookText, " ", bookCopy);
+    function setBook(value) {
+        let to = "";
+        try { to = JSON.parse(value.slice(value.lastIndexOf("\n\n") + 2)).to ?? ""; } catch { /* Not a transaction. */ }
+        bookAddress = ADDRESS.test(to) ? to : "";
+        book.hidden = !bookAddress;
+        bookCopy.textContent = "Copy address";
+        bookText.textContent = "First time? Binance only sends to addresses in your address book. If it says the address isn't saved, add " +
+            bookAddress.slice(0, 6) + "…" + bookAddress.slice(-4) + " in the Binance App: Wallet → Settings → Address Book (BNB Smart Chain), then tell Binance AI Pro \"retry\".";
+    }
     // Shows that REEP is watching the chain for the approved transaction.
     const waiting = document.createElement("p");
     waiting.className = "agentic-waiting";
@@ -181,12 +205,13 @@ export function addAgenticPreview(anchor, label = "Approve with Binance AI Pro")
     function setCommand(value) {
         command.value = value;
         command.scrollTop = 0;
+        setBook(value);
         copy.disabled = !value;
         feedback.textContent = "";
         setWaiting("");
     }
     open.textContent = "Open Binance AI Pro without copying";
-    details.append(summary, help, command, copy, open, feedback, waiting);
+    details.append(summary, help, book, command, copy, open, feedback, waiting);
     anchor.after(details);
     setCommand("");
     return {details, setCommand, setWaiting};
