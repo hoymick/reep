@@ -31,7 +31,7 @@
   <main class="wrap" id="main-content" tabindex="-1">
     <div class="workspace-bar">
       <div class="breadcrumb"><span class="network"><span class="network-dot" aria-hidden="true"></span> BNB Chain</span><span aria-hidden="true">/</span><strong id="current-screen">Payments</strong></div>
-      <a class="walkthrough-link" href="#walkthrough" data-screen="walkthrough">Payment guide</a>
+      <a class="walkthrough-link" href="#walkthrough" data-screen="walkthrough">New here? Start here</a>
     </div>
 
     <section id="overview" data-view aria-labelledby="overview-title">
@@ -43,6 +43,7 @@
             <a class="primary" href="#onchain">Request payment <span class="link-arrow" aria-hidden="true"></span></a>
             <a class="secondary" href="#send">Send payment</a>
           </div>
+          <p class="start-hint">New to REEP? <a href="#walkthrough">Start here</a>: 9 short steps, about 10 minutes.</p>
         </header>
         <section class="payment-example panel" aria-labelledby="example-payment-title">
           <div class="payment-example-heading">
@@ -310,6 +311,7 @@
       <div class="section-heading"><h1>Request payment</h1><p>Send a request to an Agent ID or create a shareable on-chain invoice.</p></div>
       <section id="ready" class="panel ready" aria-labelledby="ready-title">
         <h2 id="ready-title">Get ready (once)</h2>
+        <p>New to Binance Agent ID? Follow <a href="#walkthrough">Start here</a> first.</p>
         <ol id="ready-list" class="ready-list">
           <li><label><input id="ready-devmode" type="checkbox"> <strong>Turn on Developer Mode</strong> in the Binance app: open your Agentic Wallet, tap Settings (top right), turn on Developer Mode and confirm. Binance needs it for payment requests. It lasts 7 days and renews each time you use it.</label></li>
           <li><span id="ready-inbox" class="ready-tick" aria-label="Not done yet"></span> <strong>Open your inbox</strong> so friends’ requests reach you. <a href="#messages">Open Inbox</a> (once a week).</li>
@@ -405,9 +407,35 @@
       </section>
       <p id="deploy-status" class="chain-status" role="status"></p>
     </section>
-    <section id="walkthrough" data-view hidden>
-      <div class="section-heading"><h1>Payment guide</h1><p>How to create and pay a request on BNB Smart Chain mainnet.</p></div>
-      <div class="panel resource"><ol class="steps"><li>Enter your .ai Agent ID, then use its wallet to approve on BNB Smart Chain mainnet.</li><li>Enter a payer’s Agent ID and an amount to send them an instant request. For a shareable on-chain invoice, leave the payer blank and approve creation in your wallet.</li><li>The payer approves payment in their own wallet. For an instant request, they check the receipt in Messages to update both inboxes.</li></ol><a class="primary" href="#onchain">Open on-chain payments</a></div>
+    <section id="walkthrough" data-view hidden aria-labelledby="start-title">
+      <div class="section-heading"><h1 id="start-title">Start here</h1><p>New to REEP? Do part A once in the Binance app, then part B here. About 10 minutes. Tick each step as you go.</p></div>
+      <div class="resource-grid start-grid">
+        <section class="panel resource" aria-labelledby="start-a">
+          <h2 id="start-a">A · In the Binance app (once)</h2>
+          <ol class="start-list">
+            <li><label><input type="checkbox" data-start="account"> <strong>Get the Binance app</strong> and sign in to your Binance account.</label></li>
+            <li><label><input type="checkbox" data-start="wallet"> <strong>Create your Binance Wallet.</strong> In the app, switch from Exchange to Wallet at the top and follow the steps.</label></li>
+            <li><label><input type="checkbox" data-start="agentid"> <strong>Claim your Agent ID</strong>, your free .ai name. On the Wallet home page, tap <em>Claim Your Exclusive Agent ID</em>, pick a name and create your Agentic Wallet.</label></li>
+            <li><label><input type="checkbox" data-start="fund"> <strong>Add a little BNB</strong> to your Agentic Wallet, enough for a small payment and fees. Keep it small: Developer Mode only works under Binance’s balance limit.</label></li>
+            <li><label><input type="checkbox" data-start="devmode"> <strong>Turn on Developer Mode.</strong> Open your Agentic Wallet, tap Settings (top right), turn on Developer Mode and confirm. Binance needs it for payment requests. It lasts 7 days and renews each time you use it.</label></li>
+          </ol>
+        </section>
+        <section class="panel resource" aria-labelledby="start-b">
+          <h2 id="start-b">B · In REEP</h2>
+          <ol class="start-list" start="6">
+            <li><label><input type="checkbox" data-start="name"> <strong>Enter your .ai name</strong> with <em>Use Agent ID</em> at the top right.</label></li>
+            <li><label><input type="checkbox" data-start="inbox"> <strong>Open your inbox.</strong> In <a href="#messages">Inbox</a>, tap <em>Copy &amp; open Binance AI Pro</em>, paste, Confirm, then tap <em>Paste signature</em>. It lasts 7 days.</label></li>
+            <li><label><input type="checkbox" data-start="friend"> <strong>Add a friend</strong> by their .ai name in the Inbox. Once they accept, your requests reach them.</label></li>
+            <li><label><input type="checkbox" data-start="first"> <strong>Make your first request.</strong> In <a href="#onchain">Request payment</a>, enter your friend and an amount, tap <em>Create request</em>, then the yellow button. Paste into Binance AI Pro and tap Confirm. REEP spots it by itself.</label></li>
+          </ol>
+        </section>
+      </div>
+      <div class="panel resource start-after">
+        <h2>Every payment after that</h2>
+        <p><strong>Tap the yellow button, paste, tap Confirm.</strong> Sending straight to an address? Save it once in the Binance app first: Wallet → Settings → Address Book. If Binance shows an error number, open <em>Binance AI Pro showed an error?</em> under the yellow button.</p>
+        <p id="start-progress" role="status"></p>
+        <a class="primary" href="#onchain">Request payment</a>
+      </div>
     </section>
     <section id="assistant" data-view hidden>
       <div class="section-heading"><h1>Ask REEP</h1><p>Ask about Agent ID or draft a BNB payment request.</p></div>
