@@ -4,6 +4,8 @@ export const MAINNET = "0x38";
 export const STAKE_HUB = "0x0000000000000000000000000000000000002002";
 export const ADDRESS = /^0x[0-9a-f]{40}$/i;
 export const HASH = /^0x[0-9a-f]{64}$/i;
+// Wallets found from a .ai name are shown shortened, so REEP isn't a name-to-wallet lookup.
+export const shortAddress = value => typeof value === "string" && ADDRESS.test(value) ? value.slice(0, 6) + "…" + value.slice(-4) : value;
 const word = value => BigInt(value).toString(16).padStart(64, "0");
 const quantity = value => "0x" + BigInt(value).toString(16);
 const same = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();

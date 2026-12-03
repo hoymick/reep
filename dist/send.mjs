@@ -2,7 +2,7 @@ import { findTokenPool } from "./meme-chart.mjs";
 import { resolveAgentId } from "./flow.mjs";
 import { selectedProvider } from "./wallet.mjs";
 import { addAgenticPreview, agenticIdentity, agenticPreviewPrompt, resolveAgenticWallet } from "./agentic.mjs";
-import { ADDRESS, HASH, MAINNET, STAKE_HUB, rpc } from "./chain.mjs";
+import { ADDRESS, HASH, MAINNET, STAKE_HUB, rpc, shortAddress } from "./chain.mjs";
 const undelegatedTopic = "0x3aace7340547de7b9156593a7652dc07ee900cea3fd8f82cb6c9d38b40829802";
 const claimedTopic = "0xf7a40077ff7a04c7e61f6f26fb13774259ddf1b6bce9ecf26a8276cdd3992683";
 const delegatedTopic = "0x24d7bda8602b916d64417f0dbfe2e2e88ec9b1157bd9f596dfdb91ba26624e04";
@@ -461,7 +461,8 @@ export function mountSend() {
             "Quoted output":review.quoted, "Minimum received":review.minOutput, "Slippage limit":(review.slippage/100)+"%",
             "Expires at":new Date(review.expiry*1000).toLocaleTimeString(), "Estimated gas units":BigInt(review.gas).toString()
         } : {
-            Network:"BNB Smart Chain mainnet", Sender:review.transaction.from, Recipient:review.recipient,
+            Network:"BNB Smart Chain mainnet", Sender:review.transaction.from,
+            Recipient:review.recipientName ? shortAddress(review.recipient) : review.recipient,
             Asset:review.token || "BNB", Amount:review.amount, "Estimated gas units":BigInt(review.gas).toString()
         };
         const details = el("details");

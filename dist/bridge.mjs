@@ -1,4 +1,4 @@
-import { ADDRESS, HASH, formatBNB, rpc, toWei } from "./chain.mjs";
+import { ADDRESS, HASH, formatBNB, rpc, shortAddress, toWei } from "./chain.mjs";
 import { addAgenticPreview, agenticIdentity, agenticPreviewPrompt, resolveAgenticWallet } from "./agentic.mjs";
 import { confirmTransfer } from "./send.mjs";
 
@@ -154,9 +154,9 @@ export function mountBridge() {
     }
     function describe(data) {
         const {intent,quote} = data;
-        return intent.amount+" BNB from "+intent.from+" · Expected "+formatBNB(quote.amountOut)
+        return intent.amount+" BNB from "+shortAddress(intent.from)+" · Expected "+formatBNB(quote.amountOut)
             +" ETH · Minimum "+formatBNB(quote.minAmountOut)+" ETH on "+networks[intent.chain].label
-            +" · Recipient "+intent.recipient+" · BNB refund to "+intent.from+" · Route fees are included in the quote. Refunds may incur fees.";
+            +" · Recipient "+intent.recipient+" · BNB refund to "+shortAddress(intent.from)+" · Route fees are included in the quote. Refunds may incur fees.";
     }
     form.addEventListener("submit",event => {
         event.preventDefault();

@@ -1,6 +1,6 @@
 import { invoiceNumber } from "./invoice.mjs";
 import { resolveAgentId } from "./flow.mjs";
-import { HASH, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
+import { HASH, MAINNET, formatBNB, rpc, shortAddress, toWei } from "./chain.mjs";
 import { addAgenticPreview, agenticPreviewPrompt, readAgenticName } from "./agentic.mjs";
 import { decodeInboxRequest } from "./inbox-payment.mjs";
 import { DIRECT_REQUEST_ID, directPaymentTransaction } from "./request-payment.mjs";
@@ -722,7 +722,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
 
     function partyLabel(wallet) {
         const name = peerAgentId(friends.find(peer => peer.wallet === wallet));
-        return name ? name + " (" + wallet + ")" : wallet + " (not in your friends)";
+        return name ? name + " (" + shortAddress(wallet) + ")" : shortAddress(wallet) + " (not in your friends)";
     }
 
     function renderDirectReview(payment) {
@@ -1051,6 +1051,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
         });
     });
 
+    // Chat requests become on-chain REEP requests: review and approve creation, then the friend is alerted.
     paymentForm.addEventListener("submit", event => {
         event.preventDefault();
         run(get("payment-send"), async () => {
@@ -1064,16 +1065,16 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             ]);
             if (session !== profile || peer !== target) return;
             if (!sender || !payer) throw Error("Both people need a registered Agent ID to send a payment request.");
-            if (chatPaymentDraft?.sender !== sender || chatPaymentDraft?.payer !== payer || chatPaymentDraft?.amount !== amount) {
-                chatPaymentDraft = {id: crypto.randomUUID(), sender, payer, amount};
-            }
-            await messagesRequest("payment-create", chatPaymentDraft);
-            chatPaymentDraft = undefined;
-            if (session !== profile || peer !== target) return;
+            const field = id => document.getElementById("chain-" + id);
+            if (!field("create")) throw Error("On-chain payments are unavailable.");
+            field("amount").value = amount;
+            field("payer").value = payer;
+            if (!field("sender").readOnly) field("sender").value = sender;
             paymentForm.hidden = true;
             paymentAmount.value = "";
-            message("Payment request sent.");
-            await refreshPayments();
+            location.hash = "onchain";
+            field("create").scrollIntoView({ block: "start" });
+            field("status").textContent = "Check the request for " + payer + " and choose Create request. You approve it in your wallet, then " + payer + " gets an alert.";
         });
     });
 

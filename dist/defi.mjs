@@ -1,5 +1,6 @@
 import { agenticIdentity } from "./agentic.mjs";
-import { ADDRESS, rpc } from "./chain.mjs";
+import { ADDRESS, rpc, shortAddress } from "./chain.mjs";
+import { ownershipHelp, ownsWallet } from "./ownership.mjs";
 import { resolveAgentId } from "./flow.mjs";
 import { readStakingPosition } from "./send.mjs";
 
@@ -39,12 +40,13 @@ export function mountDefi({ draft }) {
             const operator = validator.value.trim();
             if (!ADDRESS.test(operator)) throw Error("Enter a valid validator operator address.");
             const owner = await resolveAgentId(field.value, rpc);
+            if (!await ownsWallet(owner.address)) throw Error("Staking positions are shown only for your own wallet. " + ownershipHelp);
             const result = await readStakingPosition({ wallet: owner.address, validator: operator });
             if (revision !== current) return;
             position = { owner: owner.name, operator };
             results.replaceChildren();
             for (const [label, value] of [
-                ["Agent ID", owner.name], ["Wallet", owner.address], ["Delegated value", result.delegated + " BNB"],
+                ["Agent ID", owner.name], ["Wallet", shortAddress(owner.address)], ["Delegated value", result.delegated + " BNB"],
                 ["Queued withdrawals", result.pending.toString()], ["Claimable", result.claimAmount + " BNB"]
             ]) {
                 const title = document.createElement("dt");
