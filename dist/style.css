@@ -522,3 +522,9 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 */
+
+.agentic-waiting { display:flex; align-items:center; gap:.6rem; margin:.75rem 0 0; color:var(--text) }
+.agentic-waiting::before { content:""; flex:none; width:.7rem; height:.7rem; border-radius:50%; background:var(--action); animation:agentic-pulse 1.4s ease-in-out infinite }
+@keyframes agentic-pulse { 50% { opacity:.25; transform:scale(.8) } }
+@media (prefers-reduced-motion: reduce) { .agentic-waiting::before { animation:none } }
+.agentic-waiting[hidden] { display:none }

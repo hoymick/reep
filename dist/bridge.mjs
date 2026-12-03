@@ -133,11 +133,13 @@ export function mountBridge() {
     // After approval in Binance AI Pro, REEP spots the deposit on-chain, so no hash needs pasting.
     function watchDeposit(watched) {
         watcher?.stop();
+        preview.setWaiting("Waiting for your approval in Binance AI Pro. This updates by itself.");
         watcher = watchNextTransaction(watched.from, async found => {
             if (transaction !== watched) return true;
             let state;
             try { state = await confirmTransfer({transaction: watched}, found); } catch { return false; }
             if (state === "pending") return false;
+            preview.setWaiting("");
             hash.value = found;
             status.textContent = state === "confirmed" ? "BNB deposit confirmed. Check delivery status to track the destination."
                 : "The source-chain deposit reverted.";

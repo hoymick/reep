@@ -139,13 +139,13 @@ export function addAgenticPreview(anchor) {
     help.textContent = "Step 1: Copy & open Binance AI Pro, paste the request, and approve it only if the details match. Step 2: Come back here. REEP spots the confirmed transaction by itself.";
     const command = document.createElement("textarea");
     command.readOnly = true;
-    command.rows = 4;
+    command.rows = 9;
     command.className = "numeric";
     command.style.width = "100%";
     command.setAttribute("aria-label", "Unsigned Binance AI Pro request");
     const copy = document.createElement("button");
     copy.type = "button";
-    copy.className = "secondary";
+    copy.className = "primary";
     copy.textContent = "Copy & open Binance AI Pro";
     const open = document.createElement("a");
     open.className = "quiet";
@@ -169,14 +169,25 @@ export function addAgenticPreview(anchor) {
             feedback.textContent = "Preview request selected. Copy it manually.";
         }
     });
+    // Shows that REEP is watching the chain for the approved transaction.
+    const waiting = document.createElement("p");
+    waiting.className = "agentic-waiting";
+    waiting.setAttribute("role", "status");
+    waiting.hidden = true;
+    function setWaiting(text) {
+        waiting.textContent = text || "";
+        waiting.hidden = !text;
+    }
     function setCommand(value) {
         command.value = value;
+        command.scrollTop = 0;
         copy.disabled = !value;
         feedback.textContent = "";
+        setWaiting("");
     }
     open.textContent = "Open Binance AI Pro without copying";
-    details.append(summary, help, command, copy, open, feedback);
+    details.append(summary, help, command, copy, open, feedback, waiting);
     anchor.after(details);
     setCommand("");
-    return {details, setCommand};
+    return {details, setCommand, setWaiting};
 }

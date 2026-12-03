@@ -179,14 +179,17 @@ export function mountOnchain() {
     // After approval in Binance AI Pro, REEP spots the transaction on-chain, so no hash needs pasting.
     function watchForApproval(action) {
         watcher?.stop();
+        agenticPreview.setWaiting("Waiting for your approval in Binance AI Pro. This updates by itself.");
         watcher = watchNextTransaction(action.transaction.from, async hash => {
             if (review !== action || submittedHash) return true;
             try { await confirmAction(action, hash); } catch { return false; }
+            agenticPreview.setWaiting("Found it. Checking the receipt…");
             el("hash").value = hash;
             const check = () => busy ? setTimeout(check, 500) : run(() => checkReceipt(hash));
             check();
             return true;
         }, {onGiveUp: () => {
+            agenticPreview.setWaiting("");
             if (review === action && !submittedHash) report("Paste the transaction hash below to check the receipt.");
         }});
         report("Approve it in Binance AI Pro. REEP is watching BNB Smart Chain and updates here by itself once it's confirmed.");
@@ -347,6 +350,7 @@ export function mountOnchain() {
 
     async function checkReceipt(hash) {
         const result = await confirmAction(review, hash);
+        agenticPreview.setWaiting("");
         submittedHash = hash;
         el("hash").readOnly = true;
         receiptLink(hash);

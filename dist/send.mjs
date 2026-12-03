@@ -375,6 +375,7 @@ export function mountSend() {
         watcher?.stop();
         const watched = review;
         if (!watched?.agentic || hash) return;
+        preview.setWaiting("Waiting for your approval in Binance AI Pro. This updates by itself.");
         watcher = watchNextTransaction(watched.transaction.from, async found => {
             if (review !== watched || hash) return true;
             let state;
@@ -387,6 +388,7 @@ export function mountSend() {
             controls();
             return true;
         }, {onGiveUp: () => {
+            preview.setWaiting("");
             if (review === watched && !hash) report("Paste the transaction hash below to check the receipt.");
         }});
     }
@@ -671,6 +673,7 @@ export function mountSend() {
     });
     function finishReceipt(state) {
         watcher?.stop();
+        preview.setWaiting("");
         const message = review.exitKind === "unstake" ? "Unstake confirmed. Your BNB is now in the withdrawal queue."
             : review.exitKind === "claim" ? "The unstaked BNB claim was confirmed."
             : review.swapApproval ? "Token allowance confirmed. Click Review swap to prepare the trade." : review.validator ? "The reviewed BNB delegation was confirmed." : review.minimum !== undefined
