@@ -536,3 +536,5 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .start-list { padding-left:1.3rem; display:grid; gap:.8rem; margin:.6rem 0 0 } .start-list label { display:block; line-height:1.5 }
 .start-after { margin-top:1rem } .start-hint { margin-top:1rem }
 .start-list { align-content:start } .start-grid .panel { align-content:start } .start-hint a { text-decoration:underline; font-weight:700; color:inherit }
+.split { margin-bottom:1rem } .split-table { width:100%; border-collapse:collapse; margin:.8rem 0 } .split-table th, .split-table td { text-align:left; padding:.4rem .3rem; border-bottom:1px solid var(--line, #e3e3e3) }
+#split-names { width:100% }
