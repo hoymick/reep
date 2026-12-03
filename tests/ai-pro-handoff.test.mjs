@@ -10,10 +10,13 @@ test("the hand-off keeps the exact call and waits for the user to tap Confirm", 
         value: "0x5af3107a4000",
         data: "0xc290d691" + "2".padStart(64, "0")
     };
-    const [instruction, payload] = agenticPreviewPrompt(transaction).split("\n\n");
-    assert.match(instruction, /broadcast only after I tap Confirm/);
-    assert.match(instruction, /Do not change any field/);
-    assert.deepEqual(JSON.parse(payload), {chainId: 56, ...transaction});
+    const [instruction, command] = agenticPreviewPrompt(transaction).split("\n\n");
+    assert.match(instruction, /ask me to confirm/);
+    assert.equal(command, "baw contract-call preview --binanceChainId 56 --from " + transaction.from + " --to " + transaction.to
+        + " --value 100000000000000 --inputData " + transaction.data + " --json");
+    const [plain, payload] = agenticPreviewPrompt({...transaction, data: "0x"}).split("\n\n");
+    assert.match(plain, /broadcast only after I tap Confirm/);
+    assert.deepEqual(JSON.parse(payload), {chainId: 56, ...transaction, data: "0x"});
     assert.throws(() => agenticPreviewPrompt({...transaction, data: "0x1"}));
 });
 
