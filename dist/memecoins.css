@@ -148,3 +148,6 @@ body:has(#memecoins:not([hidden])) .workspace-bar { display: none; }
   .meme-detail-side { border-left: 0; border-top: 1px solid var(--desk-line); }
   #meme-chart { height: auto; }
 }
+
+.meme-risk { margin: 0 0 1.1rem; padding: .75rem 1rem; border: 1px solid var(--desk-accent); border-radius: .5rem; background: var(--desk-raised); color: var(--desk-text); font-size: .95rem; }
+.meme-risk strong { color: var(--desk-accent); }

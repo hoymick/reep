@@ -1,19 +1,20 @@
-import { invoiceId, invoiceNumber } from "./invoice.mjs?v=designated-payer-1";
-import { mountMemecoins } from "./memecoins.mjs?v=fusion-pixel-sitewide-1";
+import { invoiceId, invoiceNumber } from "./invoice.mjs";
+import { mountMemecoins } from "./memecoins.mjs";
 import { fetchResearch, formatUsd, securitySignals, wrappedBNB } from "./research.mjs";
-import { mountDefi } from "./defi.mjs?v=ai-pro-1";
-import { mountMessages } from "./messages.mjs?v=separate-inbox-1";
+import { mountDefi } from "./defi.mjs";
+import { mountMessages } from "./messages.mjs";
 import { chooseWallet, mountWalletPicker, onWalletAccount, onWalletNetwork, selectedProvider, selectedWalletName, switchToMainnet } from "./wallet.mjs";
 import { mountAppCatalog } from "./apps.mjs";
-import { confirmTransfer, mountSend } from "./send.mjs?v=ai-pro-1";
-import { mountBridge } from "./bridge.mjs?v=ai-pro-1";
-import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName } from "./agentic.mjs?v=ai-pro-1";
-import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs?v=designated-payer-1";
-import { mountDeployment } from "./deploy.mjs?v=designated-payer-1";
+import { confirmTransfer, mountSend } from "./send.mjs";
+import { mountBridge } from "./bridge.mjs";
+import { agenticAddress, agenticIdentity, mountAgenticAddress, readAgenticName } from "./agentic.mjs";
+import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs";
+import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
-import { mountOnchain } from "./onchain.mjs?v=separate-inbox-1";
-import { ADDRESS, MAINNET, formatBNB, rpc, toWei } from "./chain.mjs";
-import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs?v=invoice-number-1";
+import { mountOnchain } from "./onchain.mjs";
+import { ADDRESS, MAINNET, formatBNB, rpc, shortAddress, toWei } from "./chain.mjs";
+import { ownershipHelp, ownsWallet } from "./ownership.mjs";
+import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs";
 
 const byId = id => document.getElementById(id);
 const chat = byId("chat");
@@ -224,8 +225,10 @@ async function answerAction({kind, args}) {
         return;
     }
     if (kind === "balance") {
-        const wallet = agenticAddress() || connectedAccount;
-        if (first || wallet) return replyWithWalletBalance(first || wallet);
+        if (first) return replyWithWalletBalance(first);
+        const wallet = connectedAccount || agenticAddress();
+        if (wallet && await ownsWallet(wallet)) return replyWithWalletBalance(wallet);
+        if (wallet) return void actionLink(message(ownershipHelp), "Open Messages", "#messages");
         actionLink(message("Select your Agentic Wallet in Wallet, or enter a full wallet address to check its balance."),
             "Open Wallet", "#wallet");
         return;
@@ -236,7 +239,7 @@ async function answerAction({kind, args}) {
             const draft = await draftNamedPayment(first, second, rpc);
             if (!reply.isConnected) return;
             const expires = Date.now() + 60000;
-            reply.textContent = `Send ${draft.amount} BNB (about ${first} USD) to ${draft.name}, ${draft.recipient}. Price used: ${draft.price} USD per BNB from GeckoTerminal. Network fees are separate.`;
+            reply.textContent = `Send ${draft.amount} BNB (about ${first} USD) to ${draft.name} (${shortAddress(draft.recipient)}). Price used: ${draft.price} USD per BNB from GeckoTerminal. Network fees are separate.`;
             showChatPaymentDraft(reply, {amount:draft.amount, recipient:draft.recipient, name:draft.name, expires});
             actionLink(reply, "Review transfer", "#send", () => {
                 if (Date.now() > expires) {
@@ -304,7 +307,7 @@ async function answerAction({kind, args}) {
             const recipient = await resolveAgentId(second, rpc);
             if (!reply.isConnected) return;
             reply.textContent = "Draft for " + amount + " BNB on BNB Smart Chain to " +
-                (recipient.name ? recipient.name + " · " : "") + recipient.address + ".";
+                (recipient.name ? recipient.name + " · " : "") + shortAddress(recipient.address) + ".";
             showChatPaymentDraft(reply, {amount, recipient:recipient.address, name:recipient.name});
             actionLink(reply, "Review transfer", "#send", () => openSendDraft("native", amount, recipient.name));
         } catch (error) {
@@ -624,10 +627,13 @@ async function checkAccount(account) {
     const balance = byId("connected-balance");
     balance.hidden = false;
     balance.textContent = "Checking BNB balance…";
-    rpc("eth_getBalance", [account, "latest"]).then(value => {
+    ownsWallet(account).then(owned => {
+        if (!owned) throw Object.assign(Error(ownershipHelp), {ownership:true});
+        return rpc("eth_getBalance", [account, "latest"]);
+    }).then(value => {
         if (revision === accountRevision) balance.textContent = formatBNB(value) + " BNB";
-    }).catch(() => {
-        if (revision === accountRevision) balance.textContent = "BNB balance unavailable.";
+    }).catch(error => {
+        if (revision === accountRevision) balance.textContent = error.ownership ? error.message : "BNB balance unavailable.";
     });
     try {
         const result = await rpc("eth_call", [{to:AGENT_ID, data:balanceCall(account)}, "latest"]);
@@ -677,7 +683,7 @@ function updateWalletSelection() {
     const active = agentic || connectedAccount;
     connect.textContent = agenticIdentity() || "Use Agent ID";
     connectedWallet.hidden = !active;
-    connectedWallet.textContent = agentic ? (agenticIdentity() || "Selected Agentic Wallet") + " · " + agentic : connectedAccount
+    connectedWallet.textContent = agentic ? (agenticIdentity() || "Selected Agentic Wallet") + " · " + shortAddress(agentic) : connectedAccount
         ? "Connected via " + selectedWalletName() + " · " + connectedAccount : "";
     walletConnect.textContent = connectedAccount ? "Change browser wallet" : "Connect browser wallet";
     const browserDetails = byId("browser-wallet-options");
@@ -696,6 +702,8 @@ mountAgenticAddress();
 mountWalletPicker();
 updateWalletSelection();
 window.addEventListener("reep-agentic-address", updateWalletSelection);
+// Recheck ownership when Wallet opens, for example after signing in to Messages.
+window.addEventListener("hashchange", () => { if (location.hash === "#wallet") updateWalletSelection(); });
 onWalletAccount(account => {
     connectedAccount = account;
     updateWalletSelection();

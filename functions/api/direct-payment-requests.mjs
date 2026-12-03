@@ -1,6 +1,8 @@
 import { ADDRESS, HASH, formatBNB, rpc, toWei } from "../../dist/chain.mjs";
 import { resolveAgentId } from "../../dist/flow.mjs";
 import { DIRECT_REQUEST_ID, directPaymentData } from "../../dist/request-payment.mjs";
+import { areFriends } from "./friends.mjs";
+import { allow } from "./rate-limit.mjs";
 
 export const directPaymentSchema = `CREATE TABLE IF NOT EXISTS msg_payment_receipts (
     hash TEXT PRIMARY KEY, request_id TEXT UNIQUE NOT NULL, sender_seen INTEGER NOT NULL DEFAULT 0,
@@ -20,6 +22,14 @@ export async function createDirectRequest(db, wallet, {id, sender, payer, amount
     const [from, to] = await Promise.all([resolveAgentId(sender, rpc), resolveAgentId(payer, rpc)]);
     if (from.address !== wallet) return invalid("Sign in to Messages with the same Agent ID you’re requesting from.", 403);
     if (to.address === wallet) return invalid("Choose a different Agent ID to pay.");
+    // Only accepted friends can ask each other for money. This keeps strangers' requests out of inboxes.
+    if (!await areFriends(db, wallet, to.address)) {
+        return invalid("You can only send payment requests to accepted friends in REEP Messages. Add " + payer.toLowerCase() + " as a friend first.", 403);
+    }
+    const existing = await db.prepare(select).bind(id).first();
+    if (!existing && !await allow(db, "payment-create:" + wallet, 20, 86400, now)) {
+        return invalid("You've sent the maximum number of payment requests for today. Try again tomorrow.", 429);
+    }
     await db.prepare(`INSERT OR IGNORE INTO msg_payment_notifications
         (kind, invoice_id, sender, payer, amount, expires, created) VALUES ('direct', ?, ?, ?, ?, ?, ?)`)
         .bind(id, wallet, to.address, value, now + 86400, now).run();

@@ -1,4 +1,5 @@
 import { agentIdActionHelp, isAgentNameLookup, parseAction } from "../../dist/flow.mjs";
+import { allow, clientKey, rateLimitSchema } from "./rate-limit.mjs";
 
 const model = "@cf/ibm-granite/granite-4.0-h-micro";
 const system = [
@@ -8,6 +9,10 @@ const system = [
     "You cannot prepare, sign, authorize, send, or confirm a transaction. Direct action requests to REEP's interactive action buttons.",
     "Never solicit credentials, pairing codes, seed phrases or private keys. Do not recommend trades or invent addresses or transaction results. Direct Agent ID name queries to payments and opt-in messaging."
 ].join(" ");
+
+// Each visitor gets a share of the daily allocation, so one person can't use it all.
+const perVisitorDaily = 10;
+let schemaReady;
 
 function reply(status, body) {
     return Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
@@ -48,6 +53,14 @@ export async function onRequestPost({request, env}) {
     const prior = Array.isArray(payload.history) ? payload.history.slice(-6).filter(row =>
         (row?.role === "user" || row?.role === "assistant") && typeof row.content === "string" && row.content.length <= 850) : [];
     try {
+        schemaReady ??= env.REEP_DB.prepare(rateLimitSchema).run().catch(error => {
+            schemaReady = undefined;
+            throw error;
+        });
+        await schemaReady;
+        if (!await allow(env.REEP_DB, "ai:" + await clientKey(request), perVisitorDaily, 86400)) {
+            return reply(429,{error:"You’ve used today’s AI answers on this connection. The interactive action buttons are still available."});
+        }
         const day = new Date().toISOString().slice(0,10);
         const quota = await env.REEP_DB.prepare(
             "INSERT INTO ai_usage (day, calls) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET calls = calls + 1 WHERE calls < 100 RETURNING calls"

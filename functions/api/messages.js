@@ -1,6 +1,8 @@
 import { createPublicClient, http, parseAbi, recoverTypedDataAddress } from "viem";
 import { bsc } from "viem/chains";
 import { paymentNotificationSchema, paymentNotifications, paymentNotificationAction } from "./payment-notifications.mjs";
+import { allow, clientKey, rateLimitSchema } from "./rate-limit.mjs";
+import { pair } from "./friends.mjs";
 
 const bnb = createPublicClient({
     chain: bsc,
@@ -38,6 +40,12 @@ const schema = [
         ciphertext TEXT NOT NULL, created INTEGER NOT NULL
     )`,
     "CREATE INDEX IF NOT EXISTS msg_thread ON msg_messages(first_wallet, second_wallet, sequence)",
+    "CREATE INDEX IF NOT EXISTS msg_sender ON msg_messages(sender, created)",
+    `CREATE TABLE IF NOT EXISTS msg_blocks (
+        wallet TEXT NOT NULL, blocked TEXT NOT NULL, created INTEGER NOT NULL,
+        PRIMARY KEY (wallet, blocked)
+    )`,
+    rateLimitSchema,
     `CREATE TABLE IF NOT EXISTS msg_read_cursors (
         wallet TEXT NOT NULL, peer TEXT NOT NULL, sequence INTEGER NOT NULL,
         PRIMARY KEY (wallet, peer)
@@ -169,8 +177,10 @@ async function signIn(db, origin, body, now, previousToken) {
     }
     const existing = await db.prepare("SELECT public_key FROM msg_profiles WHERE wallet = ?")
         .bind(challenge.wallet).first();
-    if (existing && existing.public_key !== challenge.public_key) {
-        return fail("This profile is linked to its original browser. Open REEP there to read your messages.", 409);
+    const reset = Boolean(existing && existing.public_key !== challenge.public_key);
+    if (reset && body.reset !== true) {
+        return json({ error: "This profile is linked to its original browser. Open REEP there to read your messages, or reset your inbox on this browser.",
+            code: "device-mismatch" }, 409);
     }
     let handle = null;
     if (challenge.discoverable) {
@@ -183,6 +193,13 @@ async function signIn(db, origin, body, now, previousToken) {
     const token = randomToken();
     const expires = now + sessionSeconds;
     const statements = [
+        // A signed reset moves the profile to this browser's key and ends sessions on other browsers.
+        ...(reset ? [
+            db.prepare(`UPDATE msg_profiles SET public_key = (SELECT public_key FROM msg_challenges WHERE nonce = ? AND expires > ?)
+                WHERE wallet = ? AND EXISTS (SELECT 1 FROM msg_challenges WHERE nonce = ? AND expires > ?)`)
+                .bind(body.nonce, now, challenge.wallet, body.nonce, now),
+            db.prepare("DELETE FROM msg_sessions WHERE wallet = ?").bind(challenge.wallet)
+        ] : []),
         db.prepare(`INSERT INTO msg_profiles (wallet, handle, public_key)
             SELECT wallet, ?, public_key FROM msg_challenges WHERE nonce = ? AND expires > ?
             ON CONFLICT(wallet) DO UPDATE SET handle = excluded.handle WHERE public_key = excluded.public_key`)
@@ -202,12 +219,8 @@ async function signIn(db, origin, body, now, previousToken) {
         if (String(error).includes("msg_profiles.handle")) return fail("That Agent ID is already listed by another profile.", 409);
         throw error;
     }
-    if (!results[1].meta.changes) return fail("Sign-in changed or expired. Start a new sign-in.", 409);
+    if (!results[reset ? 3 : 1].meta.changes) return fail("Sign-in changed or expired. Start a new sign-in.", 409);
     return json({ profile: { wallet: challenge.wallet, handle } }, 200, { "Set-Cookie": sessionCookie(token, sessionSeconds) });
-}
-
-function pair(wallet, peer) {
-    return wallet < peer ? [wallet, peer] : [peer, wallet];
 }
 
 async function friendAgentId(wallet) {
@@ -260,6 +273,10 @@ async function invite(db, wallet, query, now) {
         .bind(target, target).first();
     if (!other) return fail("This friend needs to set up REEP Messages first. For .ai usernames, they also need to enable Agent ID discovery.", 404);
     if (wallet === other.wallet) return fail("This is your own messaging profile.");
+    const blocked = await db.prepare("SELECT 1 FROM msg_blocks WHERE (wallet = ? AND blocked = ?) OR (wallet = ? AND blocked = ?)")
+        .bind(wallet, other.wallet, other.wallet, wallet).first();
+    // Answer as if the profile doesn't exist, so a block isn't revealed.
+    if (blocked) return fail("This friend needs to set up REEP Messages first. For .ai usernames, they also need to enable Agent ID discovery.", 404);
     const [first, second] = pair(wallet, other.wallet);
     const result = await db.prepare(`INSERT INTO msg_friends (first_wallet, second_wallet, requester, created)
         SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM msg_friends WHERE requester = ?) < 100
@@ -274,8 +291,20 @@ async function invite(db, wallet, query, now) {
     return json({ ok: true });
 }
 
-async function friendAction(db, action, wallet, peer) {
+async function friendAction(db, action, wallet, peer, now) {
     const [first, second] = pair(wallet, peer);
+    if (action === "remove" || action === "block") {
+        const statements = [db.prepare("DELETE FROM msg_friends WHERE first_wallet = ? AND second_wallet = ?").bind(first, second)];
+        if (action === "block") {
+            statements.push(db.prepare("INSERT OR IGNORE INTO msg_blocks (wallet, blocked, created) VALUES (?, ?, ?)").bind(wallet, peer, now));
+        }
+        const results = await db.batch(statements);
+        return action === "block" || results[0].meta.changes ? json({ ok: true }) : fail("This contact is no longer available.", 404);
+    }
+    if (action === "unblock") {
+        await db.prepare("DELETE FROM msg_blocks WHERE wallet = ? AND blocked = ?").bind(wallet, peer).run();
+        return json({ ok: true });
+    }
     const sql = action === "accept"
         ? "UPDATE msg_friends SET accepted = 1 WHERE first_wallet = ? AND second_wallet = ? AND accepted = 0 AND requester <> ?"
         : "DELETE FROM msg_friends WHERE first_wallet = ? AND second_wallet = ? AND accepted = 0";
@@ -295,6 +324,13 @@ async function conversation(db, action, wallet, peer, body, now) {
             typeof body.ciphertext !== "string" || !/^[\w-]{23,5500}$/.test(body.ciphertext)) {
             return fail("Invalid encrypted message.");
         }
+        const existing = await db.prepare("SELECT first_wallet, second_wallet, sender FROM msg_messages WHERE id = ?").bind(body.id).first();
+        if (existing) {
+            // A retried send is fine. An ID taken by another conversation is not.
+            return existing.sender === wallet && existing.first_wallet === first && existing.second_wallet === second
+                ? json({ ok: true }) : fail("Send the message again.", 409);
+        }
+        if (!await allow(db, "send:" + wallet, 30, 60, now)) return fail("You're sending messages too quickly. Wait a minute and try again.", 429);
         await db.prepare(`INSERT INTO msg_messages (id, first_wallet, second_wallet, sender, nonce, ciphertext, created)
             VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
             .bind(body.id, first, second, wallet, body.iv, body.ciphertext, now).run();
@@ -357,6 +393,10 @@ export async function onRequestPost({ request, env }) {
             const wallet = walletAddress(body.wallet);
             const publicKey = await normalizeKey(body.publicKey);
             if (!wallet || !publicKey) return fail("Enter a valid wallet address and use a secure browser.");
+            // Limited per visitor, not per wallet, so nobody can lock another wallet out of signing in.
+            if (!await allow(db, "challenge:" + await clientKey(request), 20, 600, now)) {
+                return fail("Too many sign-in attempts. Wait a few minutes and try again.", 429);
+            }
             const challenge = {
                 nonce: randomToken(), wallet, public_key: publicKey,
                 discoverable: body.discoverable === true ? 1 : 0, expires: now + 600
@@ -387,7 +427,7 @@ export async function onRequestPost({ request, env }) {
         if (action === "invite") return await invite(db, user.wallet, body.query, now);
         const peer = walletAddress(body.peer);
         if (!peer || peer === user.wallet) return fail("Choose a valid friend.");
-        if (action === "accept" || action === "dismiss") return await friendAction(db, action, user.wallet, peer);
+        if (["accept", "dismiss", "remove", "block", "unblock"].includes(action)) return await friendAction(db, action, user.wallet, peer, now);
         if (action === "thread" || action === "send" || action === "read") return await conversation(db, action, user.wallet, peer, body, now);
         return fail("Unknown messaging action.");
     } catch (error) {

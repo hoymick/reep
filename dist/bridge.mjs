@@ -1,6 +1,6 @@
-import { ADDRESS, HASH, formatBNB, rpc, toWei } from "./chain.mjs";
-import { addAgenticPreview, agenticIdentity, agenticPreviewPrompt, resolveAgenticWallet } from "./agentic.mjs?v=ai-pro-1";
-import { confirmTransfer } from "./send.mjs?v=ai-pro-1";
+import { ADDRESS, HASH, formatBNB, rpc, shortAddress, toWei } from "./chain.mjs";
+import { addAgenticPreview, agenticIdentity, agenticPreviewPrompt, resolveAgenticWallet } from "./agentic.mjs";
+import { confirmTransfer } from "./send.mjs";
 
 const api = "https://1click.chaindefuser.com/v0/";
 const origin = "nep141:bnb.omdep.near";
@@ -11,6 +11,28 @@ const networks = {
 };
 const validAddress = value => ADDRESS.test(value ?? "") && !/^0x0+$/i.test(value);
 const uint = value => typeof value === "string" && /^\d{1,78}$/.test(value);
+const depositKey = "reep.bridge.deposit.v1";
+const keepDeposit = 7 * 86400_000;
+
+// The one-time deposit address is needed to track delivery, so keep it across reloads.
+function saveDeposit(record) {
+    try { localStorage.setItem(depositKey, JSON.stringify(record)); } catch { /* The page keeps it until it closes. */ }
+}
+
+function loadDeposit() {
+    try {
+        const record = JSON.parse(localStorage.getItem(depositKey) ?? "null");
+        const tx = record?.transaction;
+        if (!tx || !validAddress(tx.from) || !validAddress(tx.to) || !/^0x[0-9a-f]+$/i.test(tx.value ?? "") || tx.data !== "0x"
+            || typeof record.summary !== "string" || !(record.savedAt > Date.now() - keepDeposit)) {
+            localStorage.removeItem(depositKey);
+            return null;
+        }
+        return record;
+    } catch {
+        return null;
+    }
+}
 
 async function query(path, options, request = fetch) {
     const response = await request(api + path, {...options,signal:AbortSignal.timeout(12000)});
@@ -132,9 +154,9 @@ export function mountBridge() {
     }
     function describe(data) {
         const {intent,quote} = data;
-        return intent.amount+" BNB from "+intent.from+" · Expected "+formatBNB(quote.amountOut)
+        return intent.amount+" BNB from "+shortAddress(intent.from)+" · Expected "+formatBNB(quote.amountOut)
             +" ETH · Minimum "+formatBNB(quote.minAmountOut)+" ETH on "+networks[intent.chain].label
-            +" · Recipient "+intent.recipient+" · BNB refund to "+intent.from+" · Route fees are included in the quote. Refunds may incur fees.";
+            +" · Recipient "+intent.recipient+" · BNB refund to "+shortAddress(intent.from)+" · Route fees are included in the quote. Refunds may incur fees.";
     }
     form.addEventListener("submit",event => {
         event.preventDefault();
@@ -181,6 +203,7 @@ export function mountBridge() {
         if (deadline <= Date.now()) throw Error("The deposit expired. Request a fresh quote.");
         transaction = unsigned;
         review.textContent = describe(available)+" · Deposit address "+unsigned.to+" · Deposit deadline "+new Date(deadline).toLocaleString()+".";
+        saveDeposit({transaction:unsigned, summary:review.textContent, deadline, savedAt:Date.now()});
         deposit.value = unsigned.to;
         commit.hidden = true;
         preview.setCommand(agenticPreviewPrompt(unsigned));
@@ -189,6 +212,20 @@ export function mountBridge() {
         verify.hidden = false;
         status.textContent = "Run the preview and use this deposit only once, before the deadline. Reopen the quote if it expires.";
     }));
+    const saved = loadDeposit();
+    if (saved) {
+        transaction = saved.transaction;
+        review.textContent = saved.summary;
+        result.hidden = false;
+        commit.hidden = true;
+        deposit.value = transaction.to;
+        verify.hidden = false;
+        if (saved.deadline > Date.now()) {
+            preview.setCommand(agenticPreviewPrompt(transaction));
+            preview.details.hidden = false;
+        }
+        status.textContent = "Your last bridge deposit was restored. Check its delivery status or verify the deposit receipt.";
+    }
     track.addEventListener("submit",event => {
         event.preventDefault();
         run(async () => {

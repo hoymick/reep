@@ -108,9 +108,10 @@
     </section>
     <section id="memecoins" data-view hidden>
       <div class="meme-heading">
-        <h1>BNB Memecoins</h1>
+        <h1>Memecoins</h1>
         <a class="secondary" href="https://four.meme/" target="_blank" rel="noopener noreferrer">Four.meme launchpad</a>
       </div>
+      <p class="meme-risk" role="note"><strong>Risk warning:</strong> Memecoins are highly volatile and many lose most or all of their value. Prices, volume and bonding-curve data come from third parties and can be wrong or delayed. Nothing here is investment advice, and REEP never trades for you. Check token risk and only trade what you can afford to lose.</p>
       <section class="meme-board" aria-label="Discover memecoins">
         <div class="meme-board-controls">
         <div id="meme-feeds" class="meme-feeds" role="group" aria-label="Feed">
@@ -317,7 +318,7 @@
             </div>
             <label id="chain-payer-label" for="chain-payer">Ask this Agent ID to pay (optional)</label>
             <input id="chain-payer" class="numeric" placeholder="name.ai" maxlength="18" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="chain-payer-help">
-            <p id="chain-payer-help">A named payer gets an instant request. Leave this blank to create a shareable on-chain invoice.</p>
+            <p id="chain-payer-help">Optional. If this person is your friend in Messages, they get an alert once the request is confirmed on-chain. Anyone with an Agent ID and the link can pay. Leave blank for a shareable invoice.</p>
             <label for="chain-amount">Amount in BNB</label>
             <input id="chain-amount" class="numeric" inputmode="decimal" maxlength="31" required>
             <p>New requests expire after 24 hours.</p>
@@ -482,6 +483,8 @@
                 <div class="msg-actions msg-payment-actions">
                   <button id="msg-send-bnb" type="button" class="quiet">Send BNB</button>
                   <button id="msg-request-bnb" type="button" class="quiet">Request payment</button>
+                  <button id="msg-remove-friend" type="button" class="quiet">Remove friend</button>
+                  <button id="msg-block" type="button" class="quiet">Block</button>
                 </div>
               </header>
               <form id="msg-payment-form" class="msg-composer" hidden>
@@ -489,7 +492,7 @@
                   <label for="msg-payment-amount">Amount in BNB</label>
                   <input id="msg-payment-amount" inputmode="decimal" placeholder="0.01" maxlength="31" required>
                 </div>
-                <button id="msg-payment-send" class="primary">Send request</button>
+                <button id="msg-payment-send" class="primary">Continue to review</button>
               </form>
               <button type="button" class="quiet msg-older" id="msg-older" hidden>Load older messages</button>
               <ol id="msg-transcript" class="msg-transcript" aria-label="Conversation" tabindex="0"></ol>
