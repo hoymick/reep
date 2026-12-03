@@ -127,7 +127,7 @@ export function agenticPreviewPrompt({from, to, value, data}) {
         throw Error("The prepared transaction could not be exported.");
     }
     const transaction = {chainId: 56, from, to, value, data};
-    return "Preview this exact transaction from my Binance Agentic Wallet on BNB Smart Chain. Show the wallet, destination, amount, fee estimate if available, and risk flags. Do not sign, execute, or broadcast anything.\n\n"
+    return "Send this exact transaction from my Binance Agentic Wallet on BNB Smart Chain. Check it, show the wallet, destination, amount, fee and any risk flags, then show the confirmation card. Do not change any field, and broadcast only after I tap Confirm.\n\n"
         + JSON.stringify(transaction);
 }
 
@@ -136,7 +136,7 @@ export function addAgenticPreview(anchor, label = "Approve with Binance AI Pro")
     const summary = document.createElement("summary");
     summary.textContent = label;
     const help = document.createElement("p");
-    help.textContent = "Step 1: Copy & open Binance AI Pro, paste the request, and approve it only if the details match. Step 2: Come back here. REEP spots the confirmed transaction by itself.";
+    help.textContent = "Step 1: Copy & open Binance AI Pro and paste. Step 2: Check the details and tap Confirm. Step 3: Come back here. REEP spots the transaction by itself.";
     const command = document.createElement("textarea");
     command.readOnly = true;
     command.rows = 9;
