@@ -12,6 +12,7 @@ import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs";
 import { mountDeployment } from "./deploy.mjs";
 import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
+import { mountReady } from "./ready.mjs";
 import { ADDRESS, MAINNET, formatBNB, rpc, shortAddress, toWei } from "./chain.mjs";
 import { ownershipHelp, ownsWallet } from "./ownership.mjs";
 import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs";
@@ -912,6 +913,7 @@ for (const tag of document.querySelectorAll("[data-payment-status]")) {
     tag.textContent = REEP_CONTRACT ? "Mainnet" : "Awaiting activation";
 }
 mountOnchain();
+mountReady(document.getElementById("ready"));
 mountWatchlist();
 
 mountDeployment();

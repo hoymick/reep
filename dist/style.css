@@ -530,3 +530,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .agentic-waiting[hidden] { display:none }
 .approve-option { margin:1rem 0 .4rem; color:var(--text) } .approve-note { margin:.4rem 0 0; font-size:.95rem }
 #send-review details > summary, #chain-review details > summary { font-weight:700; margin-top:1rem; color:var(--text) }
+.ready { margin-bottom:1rem } .ready-list { margin:.5rem 0 0; padding-left:1.2rem; display:grid; gap:.6rem }
+.ready-tick { display:inline-block; width:1.1em; height:1.1em; border:1px solid var(--line, #ccc); border-radius:4px; text-align:center; line-height:1.1em; vertical-align:-.15em }
+.agentic-errors { margin-top:.6rem } .agentic-errors dt { font-weight:700; margin-top:.4rem } .agentic-errors dd { margin:0 }

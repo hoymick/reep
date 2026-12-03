@@ -342,10 +342,7 @@ export function mountOnchain() {
             await messagesRequest("payment-notify", {hash, payer});
             status.textContent = "Payment notification sent to " + payer + ".";
         } catch (error) {
-            if (error.status === 401) {
-                status.textContent = "Open Messages and sign in with the invoice creator’s Agent ID. Then return here and retry. ";
-                link(status, "Open Activity", "#activity");
-            } else {
+            {
                 status.textContent = "The invoice is confirmed. " + error.message + " ";
             }
             const retry = append(status, "button", "Retry notification");
