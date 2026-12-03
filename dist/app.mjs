@@ -849,7 +849,7 @@ const screens = {
     memecoins: "BNB Memecoins",
     wallet: "Wallet",
     walkthrough: "Start here",
-    onchain: "Request payment",
+    onchain: "Split or request",
     watchlist: "Watchlist",
     messages: "Inbox",
     deploy: "Deploy REEP",
@@ -875,7 +875,7 @@ function showScreen() {
         if (link.dataset.screen === current) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
     }
-    byId("current-screen").textContent = activity ? "Activity" : screens[activeScreen];
+    byId("current-screen").textContent = activity ? "Activity" : route === "split" ? "Split a bill" : screens[activeScreen];
     const openedFromMini = activeScreen === "assistant" && !miniChat.hidden;
     if (activeScreen === "assistant") setMiniChat(false);
     else if (miniChat.hidden) {
