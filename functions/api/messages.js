@@ -408,6 +408,17 @@ export async function onRequestPost({ request, env }) {
             ]);
             return json({ nonce: challenge.nonce, typedData: await typedData(origin, challenge) });
         }
+        if (action === "payment-notify") {
+            // The creation transaction itself proves who made the request, so the creator needs no inbox sign-in.
+            if (!await allow(db, "notify:" + await clientKey(request), 30, 600, now)) {
+                return fail("Too many notifications. Wait a few minutes and try again.", 429);
+            }
+            const hash = typeof body.hash === "string" && /^0x[0-9a-f]{64}$/i.test(body.hash) ? body.hash : null;
+            const transaction = hash && await bnb.request({ method: "eth_getTransactionByHash", params: [hash] }).catch(() => null);
+            const creator = walletAddress(transaction?.from);
+            if (!creator) return fail("Wait for the request to confirm on-chain, then retry.", 409);
+            return json(...await paymentNotificationAction(db, creator, action, body, now));
+        }
         const token = sessionToken(request);
         if (action === "verify") return await signIn(db, origin, body, now, token);
         if (action === "signout") {

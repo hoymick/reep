@@ -308,6 +308,14 @@
     </section>
     <section id="onchain" data-view hidden>
       <div class="section-heading"><h1>Request payment</h1><p>Send a request to an Agent ID or create a shareable on-chain invoice.</p></div>
+      <section id="ready" class="panel ready" aria-labelledby="ready-title">
+        <h2 id="ready-title">Get ready (once)</h2>
+        <ol id="ready-list" class="ready-list">
+          <li><label><input id="ready-devmode" type="checkbox"> <strong>Turn on Developer Mode</strong> in the Binance app: open your Agentic Wallet, tap Settings (top right), turn on Developer Mode and confirm. Binance needs it for payment requests. It lasts 7 days and renews each time you use it.</label></li>
+          <li><span id="ready-inbox" class="ready-tick" aria-label="Not done yet"></span> <strong>Open your inbox</strong> so friends’ requests reach you. <a href="#messages">Open Inbox</a> (once a week).</li>
+        </ol>
+        <p id="ready-done" hidden>✓ You’re ready. Every payment is now: copy, paste, Confirm. <button id="ready-show" type="button" class="quiet">Show steps</button></p>
+      </section>
       <div class="notice"><strong>BNB Smart Chain</strong><span id="chain-deployment">Waiting for the verified mainnet contract.</span><a href="#deploy">Set up deployment</a></div>
       <div id="chain-workspace" hidden>
         <div class="resource-grid">

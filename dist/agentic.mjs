@@ -223,7 +223,27 @@ export function addAgenticPreview(anchor, label = "Approve with Binance AI Pro")
         setWaiting("");
     }
     open.textContent = "Open Binance AI Pro without copying";
-    details.append(summary, help, book, command, copy, open, feedback, waiting);
+    const errors = document.createElement("details");
+    errors.className = "agentic-errors";
+    const errorsTitle = document.createElement("summary");
+    errorsTitle.textContent = "Binance AI Pro showed an error?";
+    const list = document.createElement("dl");
+    for (const [code, fix] of [
+        ["351703 · address not in your address book", "Add the address in the Binance App: Wallet → Settings → Address Book (BNB Smart Chain), then type \"retry\" in Binance AI Pro."],
+        ["Developer Mode off, or 351802 · expired", "In the Binance App, open your Agentic Wallet → Settings → turn on Developer Mode, then paste again."],
+        ["351804 · balance over the Developer Mode cap", "Move some funds out of the Agentic Wallet so its balance is under Binance’s limit, then turn Developer Mode on."],
+        ["351803 · blocked as too risky", "Binance refused this one for safety. Nothing was sent. Don’t retry it the same way."],
+        ["351805 · simulation failed", "The payment would fail. Check you have enough BNB for the amount and the fee, and that the request is still open."],
+        ["Preview expired", "Type \"preview again\" in Binance AI Pro, then tap Confirm."]
+    ]) {
+        const dt = document.createElement("dt");
+        dt.textContent = code;
+        const dd = document.createElement("dd");
+        dd.textContent = fix;
+        list.append(dt, dd);
+    }
+    errors.append(errorsTitle, list);
+    details.append(summary, help, book, command, copy, open, feedback, waiting, errors);
     anchor.after(details);
     setCommand("");
     return {details, setCommand, setWaiting};
