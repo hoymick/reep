@@ -1,9 +1,10 @@
 import { findTokenPool } from "./meme-chart.mjs";
 import { resolveAgentId } from "./flow.mjs";
-import { selectedProvider } from "./wallet.mjs";
+import { onWalletAccount, selectedProvider } from "./wallet.mjs";
 import { addAgenticPreview, agenticIdentity, agenticPreviewPrompt, resolveAgenticWallet } from "./agentic.mjs";
 import { ADDRESS, HASH, MAINNET, STAKE_HUB, rpc, shortAddress } from "./chain.mjs";
 import { watchNextTransaction } from "./watch.mjs";
+import { browserOption } from "./approval-options.mjs";
 const undelegatedTopic = "0x3aace7340547de7b9156593a7652dc07ee900cea3fd8f82cb6c9d38b40829802";
 const claimedTopic = "0xf7a40077ff7a04c7e61f6f26fb13774259ddf1b6bce9ecf26a8276cdd3992683";
 const delegatedTopic = "0x24d7bda8602b916d64417f0dbfe2e2e88ec9b1157bd9f596dfdb91ba26624e04";
@@ -346,7 +347,7 @@ export function mountSend() {
     addEventListener("reep-agentic-address", () => {
         signer.value = agenticIdentity();
     });
-    const preview = addAgenticPreview(el("confirm"));
+    const preview = addAgenticPreview(el("wallet-note"), "Option 2 · Approve with Binance AI Pro");
     const reverse = document.createElement("option");
     reverse.value = "sell";
     reverse.textContent = "Swap token to BNB";
@@ -369,6 +370,7 @@ export function mountSend() {
     let busy = false;
     let minimumRequested = false;
     let watcher;
+    let walletOption;
 
     // After approval in Binance AI Pro, REEP spots the transaction on-chain, so no hash needs pasting.
     function watchForApproval() {
@@ -435,8 +437,10 @@ export function mountSend() {
 
     function controls() {
         el("prepare").disabled = busy || awaitingWallet || Boolean(hash);
-        el("confirm").hidden = !(review?.browserAvailable ?? (review && !review.agentic));
+        el("confirm").hidden = !review || Boolean(hash);
+        el("wallet-note").hidden = el("confirm").hidden;
         el("confirm").disabled = busy || !review || awaitingWallet || Boolean(hash);
+        void walletOption?.refresh();
         el("recover").hidden = !(awaitingWallet || (review?.agentic && !hash));
         el("recover-submit").disabled = busy;
         el("recover-submit").textContent = review?.agentic ? "Check receipt" : "Recover receipt";
@@ -636,7 +640,7 @@ export function mountSend() {
         }, (message, error) => ["swap","sell"].includes(el("kind").value) && error.code !== 4001
             ? reportSwapError(error, swapToken) : reportPreparation(message));
     });
-    el("confirm").addEventListener("click", () => run(async () => {
+    const approveInWallet = () => run(async () => {
         if (!review || hash || awaitingWallet) return;
         if (review.expiry && review.expiry <= Date.now()/1000) throw Error("The swap quote expired. Prepare a new review.");
         const {provider,from} = await walletAccount();
@@ -657,7 +661,10 @@ export function mountSend() {
         save(hash);
         exposeReceipt();
         report("Submitted. Check the receipt to confirm what happened.");
-    }));
+    });
+    walletOption = browserOption({ button: el("confirm"), note: el("wallet-note"), onApprove: approveInWallet,
+        getReview: () => review && { from: review.transaction.from, name: review.senderName || shortAddress(review.transaction.from) } });
+    onWalletAccount(() => void walletOption.refresh());
     el("recover").addEventListener("submit", event => {
         event.preventDefault();
         run(async () => {

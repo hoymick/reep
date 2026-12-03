@@ -528,3 +528,4 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 @keyframes agentic-pulse { 50% { opacity:.25; transform:scale(.8) } }
 @media (prefers-reduced-motion: reduce) { .agentic-waiting::before { animation:none } }
 .agentic-waiting[hidden] { display:none }
+.approve-option { margin:1rem 0 .4rem; color:var(--text) } .approve-note { margin:.4rem 0 0; font-size:.95rem }

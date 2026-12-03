@@ -2,10 +2,11 @@ import { messagesRequest } from "./messages.mjs";
 import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs";
 import { resolveAgentId } from "./flow.mjs";
 import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewPrompt, saveAgenticAddress } from "./agentic.mjs";
-import { selectedProvider } from "./wallet.mjs";
+import { onWalletAccount, selectedProvider } from "./wallet.mjs";
 import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, shortAddress, toWei } from "./chain.mjs";
 import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs";
 import { watchNextTransaction } from "./watch.mjs";
+import { browserOption } from "./approval-options.mjs";
 
 export function mountOnchain() {
     const el = id => document.getElementById("chain-" + id);
@@ -23,7 +24,7 @@ export function mountOnchain() {
     const linkWallet = el("link-wallet");
     const linkReviewedWallet = el("link-reviewed-wallet");
     const controls = [...el("workspace").querySelectorAll("button")];
-    const agenticPreview = addAgenticPreview(el("copy").parentElement);
+    const agenticPreview = addAgenticPreview(el("wallet-note"), "Option 2 · Approve with Binance AI Pro");
     el("sender").required = false;
     el("create").querySelector("button[type=submit], button:not([type])").textContent = "Create request";
     const verified = new Set();
@@ -170,7 +171,8 @@ export function mountOnchain() {
             ? await provider.request({method: "eth_accounts"}) : [];
         const direct = accounts?.[0]?.toLowerCase() === signer.address;
         await showReview(kind, data, signer);
-        el("approve").hidden = !direct && !provider;
+        el("approve").hidden = false;
+        void walletOption.refresh();
         agenticPreview.details.open = !direct;
         if (direct) await submitToWallet(provider);
         else watchForApproval(review);
@@ -315,7 +317,10 @@ export function mountOnchain() {
         }, 2500);
     }
 
-    el("approve").addEventListener("click", () => run(() => submitToWallet(selectedProvider())));
+    const walletOption = browserOption({ button: el("approve"), note: el("wallet-note"),
+        onApprove: () => run(() => submitToWallet(selectedProvider())),
+        getReview: () => review && { from: review.transaction.from, name: review.agentId || shortAddress(review.transaction.from) } });
+    onWalletAccount(() => void walletOption.refresh());
     el("copy").addEventListener("click", async () => {
         if (!review || busy) return;
         const copiedReview = review;
