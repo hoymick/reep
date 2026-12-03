@@ -136,7 +136,7 @@ export function addAgenticPreview(anchor) {
     const summary = document.createElement("summary");
     summary.textContent = "Review in Binance AI Pro";
     const help = document.createElement("p");
-    help.textContent = "Copy the request into Binance AI Pro while signed in to the same Agentic Wallet. Review the details and explicitly approve only if they match. Return here with the transaction hash when available.";
+    help.textContent = "Step 1: Copy & open Binance AI Pro, paste the request, and approve it only if the details match. Step 2: Come back here. REEP spots the confirmed transaction by itself.";
     const command = document.createElement("textarea");
     command.readOnly = true;
     command.rows = 4;
@@ -146,7 +146,7 @@ export function addAgenticPreview(anchor) {
     const copy = document.createElement("button");
     copy.type = "button";
     copy.className = "secondary";
-    copy.textContent = "Copy for Binance AI Pro";
+    copy.textContent = "Copy & open Binance AI Pro";
     const open = document.createElement("a");
     open.className = "quiet";
     open.textContent = "Open Binance AI Pro";
@@ -159,7 +159,9 @@ export function addAgenticPreview(anchor) {
         const value = command.value;
         try {
             await navigator.clipboard.writeText(value);
-            if (command.value === value) feedback.textContent = "Preview request copied.";
+            // Opened right after copying, while the click still counts as the person's own action.
+            window.open("https://ai.binance.com", "_blank", "noopener,noreferrer");
+            if (command.value === value) feedback.textContent = "Copied. Paste it into Binance AI Pro, which just opened in a new tab.";
         } catch {
             if (command.value !== value) return;
             command.focus();
@@ -172,6 +174,7 @@ export function addAgenticPreview(anchor) {
         copy.disabled = !value;
         feedback.textContent = "";
     }
+    open.textContent = "Open Binance AI Pro without copying";
     details.append(summary, help, command, copy, open, feedback);
     anchor.after(details);
     setCommand("");

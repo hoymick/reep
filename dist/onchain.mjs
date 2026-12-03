@@ -5,6 +5,7 @@ import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewPromp
 import { selectedProvider } from "./wallet.mjs";
 import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, shortAddress, toWei } from "./chain.mjs";
 import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs";
+import { watchNextTransaction } from "./watch.mjs";
 
 export function mountOnchain() {
     const el = id => document.getElementById("chain-" + id);
@@ -29,6 +30,7 @@ export function mountOnchain() {
     let busy = false;
     let pendingSharedRequest = false;
     let review;
+    let watcher;
     let submittedHash;
     let receiptUrl;
     let confirmedHash;
@@ -171,9 +173,27 @@ export function mountOnchain() {
         el("approve").hidden = !direct && !provider;
         agenticPreview.details.open = !direct;
         if (direct) await submitToWallet(provider);
+        else watchForApproval(review);
+    }
+
+    // After approval in Binance AI Pro, REEP spots the transaction on-chain, so no hash needs pasting.
+    function watchForApproval(action) {
+        watcher?.stop();
+        watcher = watchNextTransaction(action.transaction.from, async hash => {
+            if (review !== action || submittedHash) return true;
+            try { await confirmAction(action, hash); } catch { return false; }
+            el("hash").value = hash;
+            const check = () => busy ? setTimeout(check, 500) : run(() => checkReceipt(hash));
+            check();
+            return true;
+        }, {onGiveUp: () => {
+            if (review === action && !submittedHash) report("Paste the transaction hash below to check the receipt.");
+        }});
+        report("Approve it in Binance AI Pro. REEP is watching BNB Smart Chain and updates here by itself once it's confirmed.");
     }
 
     async function showReview(kind, data, signer) {
+        watcher?.stop();
         if (submittedHash && review) {
             const prior = await confirmAction(review, submittedHash);
             if (prior.state === "pending") throw Error("Check the pending transaction before preparing another action.");
