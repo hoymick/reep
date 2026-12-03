@@ -126,6 +126,11 @@ export function agenticPreviewPrompt({from, to, value, data}) {
         !/^0x[0-9a-f]+$/i.test(value ?? "") || !/^0x(?:[0-9a-f]{2})*$/i.test(data ?? "")) {
         throw Error("The prepared transaction could not be exported.");
     }
+    if (data !== "0x") {
+        // A contract call (create, pay or cancel a request). Binance runs these as an external contract call.
+        return "Run this exact contract call from my Binance Agentic Wallet on BNB Smart Chain. Preview it with the command below and show the wallet, contract, amount, fee and any risk flags. Then ask me to confirm, and execute that same preview without changing anything.\n\n"
+            + "baw contract-call preview --binanceChainId 56 --from " + from + " --to " + to + " --value " + BigInt(value).toString() + " --inputData " + data + " --json";
+    }
     const transaction = {chainId: 56, from, to, value, data};
     return "Send this exact transaction from my Binance Agentic Wallet on BNB Smart Chain. Check it, show the wallet, destination, amount, fee and any risk flags, then show the confirmation card. Do not change any field, and broadcast only after I tap Confirm.\n\n"
         + JSON.stringify(transaction);
@@ -186,8 +191,15 @@ export function addAgenticPreview(anchor, label = "Approve with Binance AI Pro")
     book.append(bookText, " ", bookCopy);
     function setBook(value) {
         let to = "";
-        try { to = JSON.parse(value.slice(value.lastIndexOf("\n\n") + 2)).to ?? ""; } catch { /* Not a transaction. */ }
+        try { to = JSON.parse(value.slice(value.lastIndexOf("\n\n") + 2)).to ?? ""; } catch { /* Not a plain transfer. */ }
         bookAddress = ADDRESS.test(to) ? to : "";
+        if (value.includes("baw contract-call preview")) {
+            book.hidden = false;
+            bookCopy.hidden = true;
+            bookText.textContent = "First time? Payment requests are contract calls, which Binance only allows with Developer Mode on. In the Binance App, open your Agentic Wallet, tap Settings (top right), turn on Developer Mode and confirm. It stays on for 7 days.";
+            return;
+        }
+        bookCopy.hidden = false;
         book.hidden = !bookAddress;
         bookCopy.textContent = "Copy address";
         bookText.textContent = "First time? Binance only sends to addresses in your address book. If it says the address isn't saved, add " +
