@@ -464,18 +464,18 @@ export function mountSend() {
     function showReview() {
         const fields = review.exitKind ? {
             Network:"BNB Smart Chain mainnet", Action:review.exitKind === "claim" ? "Claim unstaked BNB" : "Unstake BNB",
-            Wallet:review.transaction.from, Validator:review.validator, Contract:review.transaction.to,
+            Wallet:shortAddress(review.transaction.from), Validator:review.validator, Contract:review.transaction.to,
             "Expected BNB":review.amount,
             ...(review.exitKind === "claim" ? {"Mature withdrawals":review.parameter}
                 : {"Staking shares (base units)":review.parameter,"Current unbonding period":review.wait+" seconds"}),
             "Estimated gas units":BigInt(review.gas).toString()
         } : review.validator ? {
-            Network:"BNB Smart Chain mainnet", Action:"Delegate stake", Sender:review.transaction.from, Validator:review.validator,
+            Network:"BNB Smart Chain mainnet", Action:"Delegate stake", Sender:shortAddress(review.transaction.from), Validator:review.validator,
             Contract:review.transaction.to, "Amount staked":review.amount+" BNB", "Delegate voting power":"No",
             "Estimated gas units":BigInt(review.gas).toString()
         } : review.swapApproval ? {
             Network:"BNB Smart Chain mainnet", Action:"Set PancakeSwap V2 router allowance",
-            Wallet:review.transaction.from, Token:review.token, Spender:ROUTER,
+            Wallet:shortAddress(review.transaction.from), Token:review.token, Spender:ROUTER,
             "Exact token allowance":review.amount, "Estimated gas units":BigInt(review.gas).toString()
         } : review.minimum !== undefined ? {
             Network:"BNB Smart Chain mainnet", Route:review.route?.length === 3 ? "PancakeSwap V2 via Binance-Peg USDT" : "PancakeSwap V2 direct pool", Router:review.transaction.to,
@@ -484,7 +484,7 @@ export function mountSend() {
             "Quoted output":review.quoted, "Minimum received":review.minOutput, "Slippage limit":(review.slippage/100)+"%",
             "Expires at":new Date(review.expiry*1000).toLocaleTimeString(), "Estimated gas units":BigInt(review.gas).toString()
         } : {
-            Network:"BNB Smart Chain mainnet", Sender:review.transaction.from,
+            Network:"BNB Smart Chain mainnet", Sender:shortAddress(review.transaction.from),
             Recipient:review.recipientName ? shortAddress(review.recipient) : review.recipient,
             Asset:review.token || "BNB", Amount:review.amount, "Estimated gas units":BigInt(review.gas).toString()
         };
