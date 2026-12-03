@@ -14,6 +14,7 @@ import { mountWatchlist } from "./watchlist.mjs";
 import { mountOnchain } from "./onchain.mjs";
 import { mountReady } from "./ready.mjs";
 import { mountStart } from "./start.mjs";
+import { mountSplit } from "./split.mjs";
 import { ADDRESS, MAINNET, formatBNB, rpc, shortAddress, toWei } from "./chain.mjs";
 import { ownershipHelp, ownsWallet } from "./ownership.mjs";
 import { AGENT_ID, agentIdActionHelp, isAgentNameLookup, balanceCall, answerQuestion, parseAmount, parseAction, draftNamedPayment, resolveAgentId } from "./flow.mjs";
@@ -863,7 +864,7 @@ function showScreen() {
     const chatReceiptRoute = route.startsWith("chat-receipt?");
     const activity = route === "activity";
     if (route === "start") { route = "walkthrough"; history.replaceState(history.state, "", "#walkthrough"); }
-    const activeScreen = activity ? "messages" : chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : /^(?:request|invoice)-/.test(route) ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
+    const activeScreen = activity ? "messages" : chatReceiptRoute ? "assistant" : ["swap","stake","bridge"].includes(route) ? "send" : route === "split" ? "onchain" : /^(?:request|invoice)-/.test(route) ? "onchain" : /^memecoin-0x[0-9a-f]{40}$/i.test(route) ? "memecoins" : Object.hasOwn(screens, route) ? route : "overview";
     for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.id !== activeScreen;
     byId("msg-inbox-heading").hidden = activity;
     byId("msg-activity-heading").hidden = !activity;
@@ -883,6 +884,7 @@ function showScreen() {
     }
     if (openedFromMini) byId("prompt").focus();
     if (route === "bridge" && byId("bridge-panel")) byId("bridge-panel").scrollIntoView();
+    else if (route === "split" && byId("split")) byId("split").scrollIntoView();
     else window.scrollTo(0, 0);
     if (chatReceiptRoute) void verifyChatReceipt(route);
 }
@@ -917,6 +919,7 @@ for (const tag of document.querySelectorAll("[data-payment-status]")) {
 mountOnchain();
 mountReady(document.getElementById("ready"));
 mountStart(document.getElementById("walkthrough"));
+mountSplit(document.getElementById("split"));
 mountWatchlist();
 
 mountDeployment();

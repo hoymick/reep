@@ -38,11 +38,12 @@
       <div class="payments-home">
         <header class="payments-intro">
           <h1 id="overview-title">Request and settle <span>BNB payments.</span></h1>
-          <p>Send a request to a Binance Agent ID. The payer gets it in their inbox, and REEP alerts you when the payment confirms.</p>
+          <p><strong>REEP is where you ask for money. Binance AI Pro is where you pay.</strong> Request BNB from any .ai Agent ID or split a bill with friends. They get it in their inbox, every request is recorded on-chain, and you can see who has paid.</p>
           <div class="chain-actions">
             <a class="primary" href="#onchain">Request payment <span class="link-arrow" aria-hidden="true"></span></a>
-            <a class="secondary" href="#send">Send payment</a>
+            <a class="secondary" href="#split">Split a bill</a>
           </div>
+          <p class="start-hint">Just paying someone? <a href="#send">Send a payment</a>.</p>
           <p class="start-hint">New to REEP? <a href="#walkthrough">Start here</a>: 9 short steps, about 10 minutes.</p>
         </header>
         <section class="payment-example panel" aria-labelledby="example-payment-title">
@@ -320,6 +321,27 @@
       </section>
       <div class="notice"><strong>BNB Smart Chain</strong><span id="chain-deployment">Waiting for the verified mainnet contract.</span><a href="#deploy">Set up deployment</a></div>
       <div id="chain-workspace" hidden>
+        <section id="split" class="panel resource split" aria-labelledby="split-title">
+          <h2 id="split-title">Split a bill</h2>
+          <p>Dinner, rent or a trip: REEP asks each friend for an equal share, alerts them, and shows who has paid.</p>
+          <form id="split-form" class="chain-fields">
+            <label for="split-total">Bill total in BNB</label>
+            <input id="split-total" class="numeric" inputmode="decimal" maxlength="31" required placeholder="0.3">
+            <label for="split-names">Friends to ask (up to 10 .ai names)</label>
+            <textarea id="split-names" rows="2" required placeholder="lihua.ai, weiming.ai, xiaoyu.ai" spellcheck="false" autocapitalize="none"></textarea>
+            <label><input id="split-me" type="checkbox" checked> I’m paying a share too</label>
+            <button type="submit" class="primary">Prepare split</button>
+          </form>
+          <p id="split-status" role="status"></p>
+          <div id="split-result" hidden>
+            <table class="split-table"><thead><tr><th>Friend</th><th>Share</th><th>Status</th></tr></thead><tbody id="split-people"></tbody></table>
+            <div id="split-anchor"></div>
+            <div class="chain-actions">
+              <button id="split-wallet" type="button" class="secondary">Or approve in browser wallet</button>
+              <button id="split-refresh" type="button" class="secondary" hidden>Check who paid</button>
+            </div>
+          </div>
+        </section>
         <div class="resource-grid">
           <form id="chain-create" class="panel resource">
             <h2>Create a request</h2>

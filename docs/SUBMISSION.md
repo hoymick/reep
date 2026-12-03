@@ -27,7 +27,11 @@ https://github.com/hoymick/reep
 
 ## One-line description
 
-Pay and get paid by `.ai` name, and talk privately with the people you pay.
+REEP is where you ask for money; Binance AI Pro is where you pay. Request BNB from any `.ai` name or split a bill between friends, with every request and payment recorded on-chain.
+
+## Why REEP and not just Binance AI Pro
+
+Binance AI Pro can send BNB, but it only works in one direction. It can't ask someone to pay you, remember who owes you, or chase a group. REEP adds the request side: on-chain requests both people can trust, alerts in the payer's inbox, bill splitting between several Agent IDs, and a record of who has paid. Payments are still approved in Binance AI Pro or the payer's own wallet.
 
 ## How REEP uses Agent ID
 
@@ -36,7 +40,8 @@ REEP turns Agent ID into the identity behind payments between people and agents 
 1. **The contract requires it.** `ReepRequests.create` and `ReepRequests.pay` both call `balanceOf` on the Agent ID registry and revert for wallets without an Agent ID. The check runs on-chain on every create and pay, not only in the website.
 2. **Payments by name.** A requester enters their own `.ai` name and, optionally, the friend they're asking to pay. REEP resolves each name on-chain for that payment and shows a shortened address.
 3. **Identity for private chat.** REEP Messages ties an inbox to an Agent ID wallet with an EIP-712 signature. Friends can find each other by `.ai` name only if they opt in, and messages are encrypted end to end in the browser.
-4. **Requests inside chat.** **Request payment** in a chat creates an on-chain REEP request. Once it confirms, the friend gets an alert and pays it through the contract. Each request involves two Agent ID wallets on-chain: the creator and the payer.
+4. **Split a bill.** Enter a total and up to 10 friends' `.ai` names. REEP resolves each name, creates one on-chain request per friend for an equal share from a single Binance AI Pro hand-off, alerts each friend, and shows who has paid. Every split brings several Agent ID wallets to the contract.
+5. **Requests inside chat.** **Request payment** in a chat creates an on-chain REEP request. Once it confirms, the friend gets an alert and pays it through the contract. Each request involves two Agent ID wallets on-chain: the creator and the payer.
 
 ## How it works
 
@@ -64,6 +69,7 @@ REEP turns Agent ID into the identity behind payments between people and agents 
 3. In a second browser, open the shared request link as another Agent ID holder and pay it.
 4. Watch both sides show **Paid**, with the payer recorded on-chain.
 5. Open Messages, add the other Agent ID as a friend, and use **Request payment** in the chat.
+6. Open https://reep-axm.pages.dev/#split, split 0.0003 BNB with two friends, approve both requests in one Binance AI Pro chat, and tap **Check who paid** after they pay.
 
 ## Materials
 

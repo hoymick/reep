@@ -121,6 +121,13 @@ export function mountAgenticAddress() {
     });
 }
 
+/** One hand-off for the same contract call made several times, such as one request per person in a bill split. */
+export function agenticBatchPrompt(transaction, count) {
+    if (!Number.isSafeInteger(count) || count < 1 || count > 10 || transaction.data === "0x") throw Error("The prepared requests could not be exported.");
+    const command = agenticPreviewPrompt(transaction).split("\n\n").pop();
+    return "Run this exact contract call " + count + " times from my Binance Agentic Wallet on BNB Smart Chain, one after another. Each run creates one payment request in a bill split. For each run, preview it with the command below and show the wallet, contract, fee and any risk flags, then ask me to confirm and execute that same preview without changing anything.\n\n" + command;
+}
+
 export function agenticPreviewPrompt({from, to, value, data}) {
     if (!ADDRESS.test(from ?? "") || !ADDRESS.test(to ?? "") ||
         !/^0x[0-9a-f]+$/i.test(value ?? "") || !/^0x(?:[0-9a-f]{2})*$/i.test(data ?? "")) {
