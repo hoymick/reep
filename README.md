@@ -1,6 +1,6 @@
 # REEP
 
-**Split bills with friends by `.ai` name. REEP is where you ask for money; Binance AI Pro is where you pay.**
+**Split bills with friends by Agent ID. REEP is where you ask for money; Binance AI Pro is where you pay.**
 
 Ate together? Type the total and your friends' `.ai` names. REEP asks each friend for their share on-chain, alerts them in their inbox, and shows who has paid. Binance AI Pro can send BNB, but it can't ask anyone to pay you, remember who owes you, or split a bill. You can also request BNB from a single `.ai` name.
 

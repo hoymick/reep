@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0B0B0B">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=gold-1">
-  <meta name="description" content="Split bills with friends by .ai name. REEP asks each friend for their share, alerts them and shows who has paid, on BNB Smart Chain.">
-  <title>REEP | Split bills by .ai name on BNB Chain</title>
+  <meta name="description" content="Split bills with friends by Agent ID. REEP asks each friend for their share, alerts them and shows who has paid, on BNB Smart Chain.">
+  <title>REEP | Split bills by Agent ID on BNB Chain</title>
   <link rel="stylesheet" href="style.css?v=fusion-pixel-sitewide-3">
   <link rel="stylesheet" href="messages.css?v=gold-1">
   <link rel="stylesheet" href="memecoins.css?v=fusion-pixel-sitewide-1">
@@ -38,8 +38,8 @@
     <section id="overview" data-view aria-labelledby="overview-title">
       <div class="payments-home">
         <header class="payments-intro">
-          <h1 id="overview-title">Split bills <span>by .ai name.</span></h1>
-          <p>Ate together? Type the total and your friends’ .ai names. REEP asks each friend for their share, alerts them, and shows who has paid, all recorded on BNB Smart Chain. <strong>REEP is where you ask for money. Binance AI Pro is where you pay.</strong></p>
+          <h1 id="overview-title">Split bills <span>by Agent ID.</span></h1>
+          <p>Ate together? Type the total and your friends’ Agent IDs, like lihua.ai. REEP asks each friend for their share, alerts them, and shows who has paid, all recorded on BNB Smart Chain. <strong>REEP is where you ask for money. Binance AI Pro is where you pay.</strong></p>
           <div class="chain-actions">
             <a class="primary" href="#split">Split a bill <span class="link-arrow" aria-hidden="true"></span></a>
             <a class="secondary" href="#onchain">Request payment</a>
@@ -329,7 +329,7 @@
           <form id="split-form" class="chain-fields">
             <label for="split-total">Bill total in BNB</label>
             <input id="split-total" class="numeric" inputmode="decimal" maxlength="31" required placeholder="0.3">
-            <label for="split-names">Friends to ask (up to 10 .ai names)</label>
+            <label for="split-names">Friends’ Agent IDs (up to 10, like lihua.ai)</label>
             <textarea id="split-names" rows="2" required placeholder="lihua.ai, weiming.ai, xiaoyu.ai" spellcheck="false" autocapitalize="none"></textarea>
             <label><input id="split-me" type="checkbox" checked> I’m paying a share too</label>
             <button type="submit" class="primary">Prepare split</button>
@@ -446,7 +446,7 @@
             <div class="demo-card"><div class="demo-field"><span>Bill total</span><b>0.3 BNB</b></div><div class="demo-field"><span>Friends</span><b>lihua.ai, weiming.ai, xiaoyu.ai</b></div><div class="demo-field"><span>I’m paying a share too</span><b>✓</b></div><span class="demo-button">Prepare split</span></div>
           </article>
           <article class="demo-step" data-title="REEP works out the shares" hidden>
-            <p class="demo-say">REEP finds each friend by their .ai name and splits the bill four ways: <strong>0.075 BNB each</strong>.</p>
+            <p class="demo-say">REEP finds each friend by their Agent ID and splits the bill four ways: <strong>0.075 BNB each</strong>.</p>
             <div class="demo-card"><table class="split-table"><tr><th>Friend</th><th>Share</th><th>Status</th></tr><tr><td>lihua.ai</td><td>0.075 BNB</td><td>Waiting for approval</td></tr><tr><td>weiming.ai</td><td>0.075 BNB</td><td>Waiting for approval</td></tr><tr><td>xiaoyu.ai</td><td>0.075 BNB</td><td>Waiting for approval</td></tr></table></div>
           </article>
           <article class="demo-step" data-title="One paste in Binance AI Pro" hidden>
@@ -486,9 +486,9 @@
         <section class="panel resource" aria-labelledby="start-b">
           <h2 id="start-b">B · In REEP</h2>
           <ol class="start-list" start="6">
-            <li><label><input type="checkbox" data-start="name"> <strong>Enter your .ai name</strong> with <em>Use Agent ID</em> at the top right.</label></li>
+            <li><label><input type="checkbox" data-start="name"> <strong>Enter your Agent ID</strong> (your .ai name) with <em>Use Agent ID</em> at the top right.</label></li>
             <li><label><input type="checkbox" data-start="inbox"> <strong>Open your inbox.</strong> In <a href="#messages">Inbox</a>, tap <em>Copy &amp; open Binance AI Pro</em>, paste, Confirm, then tap <em>Paste signature</em>. It lasts 7 days.</label></li>
-            <li><label><input type="checkbox" data-start="friend"> <strong>Add a friend</strong> by their .ai name in the Inbox. Once they accept, your requests reach them.</label></li>
+            <li><label><input type="checkbox" data-start="friend"> <strong>Add a friend</strong> by their Agent ID in the Inbox. Once they accept, your requests reach them.</label></li>
             <li><label><input type="checkbox" data-start="first"> <strong>Split your first bill.</strong> In <a href="#split">Split a bill</a>, enter the total and your friends’ .ai names, tap <em>Prepare split</em>, then the yellow button. Paste into Binance AI Pro and confirm each request. REEP alerts your friends and shows who has paid.</label></li>
           </ol>
         </section>
