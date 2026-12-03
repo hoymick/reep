@@ -24,7 +24,9 @@ export function mountOnchain() {
     const linkWallet = el("link-wallet");
     const linkReviewedWallet = el("link-reviewed-wallet");
     const controls = [...el("workspace").querySelectorAll("button")];
-    const agenticPreview = addAgenticPreview(el("wallet-note"), "Option 2 · Approve with Binance AI Pro");
+    const agenticPreview = addAgenticPreview(el("wallet-note"), "Option 1 · Binance AI Pro (recommended)");
+    el("wallet-option").before(agenticPreview.details);
+    agenticPreview.details.open = true;
     el("sender").required = false;
     el("create").querySelector("button[type=submit], button:not([type])").textContent = "Create request";
     const verified = new Set();

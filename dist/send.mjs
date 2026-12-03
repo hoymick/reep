@@ -347,7 +347,9 @@ export function mountSend() {
     addEventListener("reep-agentic-address", () => {
         signer.value = agenticIdentity();
     });
-    const preview = addAgenticPreview(el("wallet-note"), "Option 2 · Approve with Binance AI Pro");
+    const preview = addAgenticPreview(el("wallet-note"), "Option 1 · Binance AI Pro (recommended)");
+    el("wallet-option").before(preview.details);
+    preview.details.open = true;
     const reverse = document.createElement("option");
     reverse.value = "sell";
     reverse.textContent = "Swap token to BNB";
@@ -512,7 +514,7 @@ export function mountSend() {
             details.append(name, value);
         }
         preview.details.hidden = !review.agentic;
-        preview.details.open = Boolean(review.agentic);
+        preview.details.open = true;
         preview.setCommand(review.agentic ? agenticPreviewPrompt(review.transaction) : "");
         el("review").hidden = false;
     }

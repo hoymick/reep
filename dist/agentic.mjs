@@ -136,7 +136,7 @@ export function addAgenticPreview(anchor, label = "Approve with Binance AI Pro")
     const summary = document.createElement("summary");
     summary.textContent = label;
     const help = document.createElement("p");
-    help.textContent = "Step 1: Copy & open Binance AI Pro and paste. Step 2: Check the details and tap Confirm. Step 3: Come back here. REEP spots the transaction by itself.";
+    help.textContent = "1. Tap the yellow button. REEP copies the request and opens Binance AI Pro. 2. Click the chat box, paste (Cmd+V or Ctrl+V) and press Enter. 3. Tap Confirm on the card. REEP spots the transaction by itself.";
     const command = document.createElement("textarea");
     command.readOnly = true;
     command.rows = 9;
@@ -161,7 +161,7 @@ export function addAgenticPreview(anchor, label = "Approve with Binance AI Pro")
             await navigator.clipboard.writeText(value);
             // Opened right after copying, while the click still counts as the person's own action.
             window.open("https://ai.binance.com", "_blank", "noopener,noreferrer");
-            if (command.value === value) feedback.textContent = "Copied. Paste it into Binance AI Pro, which just opened in a new tab.";
+            if (command.value === value) feedback.textContent = "Copied. In Binance AI Pro, click the chat box, paste and press Enter.";
         } catch {
             if (command.value !== value) return;
             command.focus();
