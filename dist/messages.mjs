@@ -866,7 +866,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
             for (const item of items) {
                 const pending = item.status === "pending";
                 const title = paymentTitle(item);
-                const state = {pending:"Awaiting payment", declined:"Declined by payer", cancelled:"Cancelled", paid:"Paid"}[item.status];
+                const state = {pending:"Awaiting payment", awaiting:"Waiting for them to accept your friend request", declined:"Declined by payer", cancelled:"Cancelled", paid:"Paid"}[item.status];
                 const received = label === "Received";
                 const other = received ? item.sender : item.payer;
                 const contact = friends.find(peer => peer.wallet === other);
@@ -880,7 +880,7 @@ export function mountMessages({ provider, wallet, agenticIdentity } = {}) {
                 row.querySelector(".payment-state").dataset.state = item.status;
                 if (item.kind !== "direct") row.title = title;
                 const actions = element("div", {className:"msg-actions"});
-                const canCancel = !received && (pending || item.status === "declined");
+                const canCancel = !received && (pending || item.status === "declined" || item.status === "awaiting");
                 if (received || item.kind !== "direct" || item.status === "paid") {
                     const open = button(received && pending ? "Review and pay" : canCancel ? "Open invoice to cancel" : item.kind === "direct" ? (item.status === "paid" ? "View receipt" : "View request") : "View invoice");
                     open.addEventListener("click", () => run(open, () => received || item.kind === "direct"

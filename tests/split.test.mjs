@@ -25,3 +25,20 @@ test("one Binance AI Pro hand-off asks for each request to be confirmed", () => 
     assert.throws(() => agenticBatchPrompt(transaction, 11));
     assert.throws(() => agenticBatchPrompt({...transaction, data: "0x"}, 2));
 });
+
+test("paying from a link lets Binance AI Pro fill in only its own wallet", async () => {
+    const { agenticPayPrompt } = await import("../dist/agentic.mjs");
+    const contract = "0x" + "2".repeat(40);
+    const data = "0xc290d691" + "4".padStart(64, "0");
+    const [instruction, command] = agenticPayPrompt({to: contract, value: "0x5af3107a4000", data}).split("\n\n");
+    assert.match(instruction, /replace MY_AGENTIC_WALLET with my own Agentic Wallet address/);
+    assert.match(instruction, /change nothing else/);
+    assert.equal(command, "baw contract-call preview --binanceChainId 56 --from MY_AGENTIC_WALLET --to " + contract + " --value 100000000000000 --inputData " + data + " --json");
+    assert.throws(() => agenticPayPrompt({to: contract, value: "0x1", data: "0xc55708ec" + "0".repeat(128)}));
+});
+
+test("the share message names the friend, their share and the request link", async () => {
+    const { shareText } = await import("../dist/split.mjs");
+    assert.equal(shareText("lihua.ai", "0.0001", "4", "https://reep-axm.pages.dev"),
+        "Hi lihua.ai, your share of the bill is 0.0001 BNB. Pay it in REEP: https://reep-axm.pages.dev/#request-4");
+});

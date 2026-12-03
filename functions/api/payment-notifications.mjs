@@ -3,7 +3,7 @@ import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "../../dist/deployment.mjs"
 import { resolveAgentId } from "../../dist/flow.mjs";
 import { invoiceId } from "../../dist/invoice.mjs";
 import { directPaymentAction, createDirectRequest, directPaymentSchema } from "./direct-payment-requests.mjs";
-import { areFriends } from "./friends.mjs";
+import { areFriends, pair } from "./friends.mjs";
 
 export const paymentNotificationSchema = [
     `CREATE TABLE IF NOT EXISTS msg_payment_notifications (
@@ -20,13 +20,35 @@ export const paymentNotificationSchema = [
 const contractFor = kind => kind === "invoice" ? REEP_INVOICE_CONTRACT : REEP_CONTRACT;
 const invalid = (error, status = 400) => [{error}, status];
 
+// An alert for someone who is not a friend yet waits as 'awaiting' with a friend request beside it.
+// Once they accept, it becomes a normal pending alert. Nothing reaches a wallet that blocked the creator.
+async function releaseAwaiting(db, wallet, now) {
+    const waiting = await db.prepare(`SELECT DISTINCT sender FROM msg_payment_notifications
+        WHERE payer = ? AND status = 'awaiting' AND expires > ?`).bind(wallet, now).all();
+    for (const {sender} of waiting.results ?? []) {
+        const [first, second] = pair(sender, wallet);
+        if (await areFriends(db, sender, wallet)) {
+            await db.prepare(`UPDATE msg_payment_notifications SET status = 'pending'
+                WHERE payer = ? AND sender = ? AND status = 'awaiting'`).bind(wallet, sender).run();
+            continue;
+        }
+        const blocked = await db.prepare("SELECT 1 FROM msg_blocks WHERE (wallet = ? AND blocked = ?) OR (wallet = ? AND blocked = ?)")
+            .bind(wallet, sender, sender, wallet).first();
+        const sender_profile = await db.prepare("SELECT 1 FROM msg_profiles WHERE wallet = ?").bind(sender).first();
+        if (blocked || !sender_profile) continue;
+        await db.prepare(`INSERT INTO msg_friends (first_wallet, second_wallet, requester, created) VALUES (?, ?, ?, ?)
+            ON CONFLICT(first_wallet, second_wallet) DO NOTHING`).bind(first, second, sender, now).run();
+    }
+}
+
 export async function paymentNotifications(db, wallet, now) {
+    await releaseAwaiting(db, wallet, now);
     const list = side => db.prepare(`SELECT n.kind, n.invoice_id, n.sender, n.payer, n.amount, n.expires, n.seen, n.status,
         r.hash, r.sender_seen, r.paid_at
         FROM msg_payment_notifications n LEFT JOIN msg_payment_receipts r
         ON n.kind = 'direct' AND r.request_id = n.invoice_id
-        WHERE n.${side} = ? AND (n.expires > ? OR r.paid_at > ?)
-        ORDER BY COALESCE(r.paid_at, n.created) DESC, n.invoice_id DESC LIMIT 30`).bind(wallet, now, now - 86400).all();
+        WHERE n.${side} = ? AND (n.expires > ? OR r.paid_at > ?) AND (n.status <> 'awaiting' OR ? = 'sender')
+        ORDER BY COALESCE(r.paid_at, n.created) DESC, n.invoice_id DESC LIMIT 30`).bind(wallet, now, now - 86400, side).all();
     const [incoming, outgoing] = await Promise.all([list("payer"), list("sender")]);
     return {incoming: incoming.results, outgoing: outgoing.results};
 }
@@ -58,17 +80,35 @@ export async function paymentNotificationAction(db, wallet, action, body, now) {
         if (payer.address === wallet || (restricted && request.designatedPayer !== payer.address)) {
             return invalid("This Agent ID cannot receive this invoice.", 403);
         }
-        if (!await areFriends(db, wallet, payer.address)) {
-            return invalid("Invoice alerts go only to accepted friends. Add " + body.payer.toLowerCase() + " as a friend in REEP Messages, or copy the invoice link and share it yourself.", 403);
-        }
         if (request.closed || request.expiry <= now) return invalid("This invoice is no longer open.", 409);
+        const friends = await areFriends(db, wallet, payer.address);
+        if (!friends) {
+            const blocked = await db.prepare("SELECT 1 FROM msg_blocks WHERE (wallet = ? AND blocked = ?) OR (wallet = ? AND blocked = ?)")
+                .bind(wallet, payer.address, payer.address, wallet).first();
+            if (blocked) return invalid("Copy the invoice link and share it yourself.", 403);
+            // Not friends yet: at most 20 waiting alerts per creator a day, so this can't be used to spam strangers.
+            const recent = await db.prepare(`SELECT COUNT(*) AS n FROM msg_payment_notifications
+                WHERE sender = ? AND status = 'awaiting' AND created > ?`).bind(wallet, now - 86400).first();
+            if ((recent?.n ?? 0) >= 20) return invalid("Too many requests to people who aren't your friends today. Share the links yourself.", 429);
+        }
         const kind = restricted ? "invoice" : "request";
         await db.prepare(`INSERT OR IGNORE INTO msg_payment_notifications
-            (kind, invoice_id, sender, payer, amount, expires, created) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-            .bind(kind, id.toString(), wallet, payer.address, formatBNB(request.amount), request.expiry, now).run();
+            (kind, invoice_id, sender, payer, amount, expires, created, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+            .bind(kind, id.toString(), wallet, payer.address, formatBNB(request.amount), request.expiry, now, friends ? "pending" : "awaiting").run();
         const saved = await db.prepare("SELECT payer FROM msg_payment_notifications WHERE kind = ? AND invoice_id = ?")
             .bind(kind, id.toString()).first();
-        return saved?.payer === payer.address ? [{ok: true}] : invalid("This invoice already has a different notified payer.", 409);
+        if (saved?.payer !== payer.address) return invalid("This invoice already has a different notified payer.", 409);
+        if (!friends) {
+            // Send the friend request now if both have REEP inboxes; otherwise it is sent when the payer first opens theirs.
+            const profiles = await db.prepare("SELECT COUNT(*) AS n FROM msg_profiles WHERE wallet IN (?, ?)").bind(wallet, payer.address).first();
+            if (profiles?.n === 2) {
+                const [first, second] = pair(wallet, payer.address);
+                await db.prepare(`INSERT INTO msg_friends (first_wallet, second_wallet, requester, created) VALUES (?, ?, ?, ?)
+                    ON CONFLICT(first_wallet, second_wallet) DO NOTHING`).bind(first, second, wallet, now).run();
+            }
+            return [{ok: true, invited: true}];
+        }
+        return [{ok: true}];
     }
     if (!["payment-read", "payment-decline", "payment-settle"].includes(action)) return invalid("Unknown messaging action.");
     const { kind, id } = body;

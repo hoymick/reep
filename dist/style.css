@@ -538,3 +538,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .start-list { align-content:start } .start-grid .panel { align-content:start } .start-hint a { text-decoration:underline; font-weight:700; color:inherit }
 .split { margin-bottom:1rem } .split-table { width:100%; border-collapse:collapse; margin:.8rem 0 } .split-table th, .split-table td { text-align:left; padding:.4rem .3rem; border-bottom:1px solid var(--line, #e3e3e3) }
 #split-names { width:100% }
+.split-card { border-top:1px solid var(--line, #e3e3e3); padding-top:.6rem; margin-top:.6rem }
+.demo-dots { display:flex; gap:.4rem; list-style:none; padding:0; margin:0 0 1rem } .demo-dots button { width:2.2rem; height:.45rem; border-radius:99px; border:0; background:var(--line, #ddd); padding:0; cursor:pointer } .demo-dots button[aria-current] { background:#f0b90b }
+.demo-step h2 { margin:0 0 .4rem } .demo-say { font-size:1.05rem; line-height:1.6; margin:.2rem 0 1rem }
+.demo-card { border:1px solid var(--line, #e3e3e3); border-radius:14px; padding:1rem; background:var(--surface, #fff); max-width:40rem }
+.demo-field { display:flex; justify-content:space-between; gap:1rem; padding:.45rem 0; border-bottom:1px solid var(--line, #eee) }
+.demo-button { display:inline-block; margin-top:.8rem; background:#f0b90b; color:#111; border-radius:10px; padding:.5rem .9rem; font-weight:700 } .demo-button.quiet { background:var(--line, #eee) }
+.demo-bubble { background:var(--line, #f1f1f1); border-radius:12px; padding:.6rem .8rem; margin:.4rem 0 } .demo-bubble.me { margin-left:3rem; background:#fff4c2; color:#111 }
+.demo-alert { margin:0 } .demo-controls { margin-top:1rem }
+.demo-step { animation: demo-in .35s ease } @keyframes demo-in { from { opacity:0; transform:translateY(6px) } to { opacity:1; transform:none } }
+@media (prefers-reduced-motion: reduce) { .demo-step { animation:none } }

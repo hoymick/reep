@@ -44,7 +44,7 @@
             <a class="primary" href="#split">Split a bill <span class="link-arrow" aria-hidden="true"></span></a>
             <a class="secondary" href="#onchain">Request payment</a>
           </div>
-          <p class="start-hint">Just paying someone? <a href="#send">Send a payment</a>.</p>
+          <p class="start-hint">New here? <a href="#demo">See it in 60 seconds</a>, no wallet needed. Just paying someone? <a href="#send">Send a payment</a>.</p>
           <p class="start-hint">New to REEP? <a href="#walkthrough">Start here</a>: 9 short steps, about 10 minutes.</p>
         </header>
         <section class="payment-example panel" aria-labelledby="example-payment-title">
@@ -336,12 +336,17 @@
           </form>
           <p id="split-status" role="status"></p>
           <div id="split-result" hidden>
-            <table class="split-table"><thead><tr><th>Friend</th><th>Share</th><th>Status</th></tr></thead><tbody id="split-people"></tbody></table>
+            <table class="split-table"><thead><tr><th>Friend</th><th>Share</th><th>Status</th><th><span class="sr-only">Share</span></th></tr></thead><tbody id="split-people"></tbody></table>
             <div id="split-anchor"></div>
             <div class="chain-actions">
               <button id="split-wallet" type="button" class="secondary">Or approve in browser wallet</button>
               <button id="split-refresh" type="button" class="secondary" hidden>Check who paid</button>
             </div>
+            <p class="approve-note">Tap <strong>Share</strong> to send a friend their link on WhatsApp or anywhere else. It’s the fastest way to get paid.</p>
+          </div>
+          <div id="split-history-section" hidden>
+            <h3>My splits</h3>
+            <div id="split-history"></div>
           </div>
         </section>
         <div class="resource-grid">
@@ -431,8 +436,42 @@
       </section>
       <p id="deploy-status" class="chain-status" role="status"></p>
     </section>
+    <section id="demo" data-view hidden aria-labelledby="demo-title">
+      <div class="section-heading"><h1 id="demo-title">See it in 60 seconds</h1><p>A dinner split from start to finish. Example data only: no wallet needed and no money moves.</p></div>
+      <div class="panel resource demo">
+        <ol class="demo-dots" aria-label="Demo steps"></ol>
+        <div class="demo-stage" aria-live="polite">
+          <article class="demo-step" data-title="You paid for dinner">
+            <p class="demo-say">Hoymick paid 0.3 BNB for dinner with three friends. He opens <strong>Split a bill</strong> in REEP.</p>
+            <div class="demo-card"><div class="demo-field"><span>Bill total</span><b>0.3 BNB</b></div><div class="demo-field"><span>Friends</span><b>lihua.ai, weiming.ai, xiaoyu.ai</b></div><div class="demo-field"><span>I’m paying a share too</span><b>✓</b></div><span class="demo-button">Prepare split</span></div>
+          </article>
+          <article class="demo-step" data-title="REEP works out the shares" hidden>
+            <p class="demo-say">REEP finds each friend by their .ai name and splits the bill four ways: <strong>0.075 BNB each</strong>.</p>
+            <div class="demo-card"><table class="split-table"><tr><th>Friend</th><th>Share</th><th>Status</th></tr><tr><td>lihua.ai</td><td>0.075 BNB</td><td>Waiting for approval</td></tr><tr><td>weiming.ai</td><td>0.075 BNB</td><td>Waiting for approval</td></tr><tr><td>xiaoyu.ai</td><td>0.075 BNB</td><td>Waiting for approval</td></tr></table></div>
+          </article>
+          <article class="demo-step" data-title="One paste in Binance AI Pro" hidden>
+            <p class="demo-say">He taps the yellow button and pastes once into Binance AI Pro, which checks each request. He taps <strong>Confirm</strong> three times. REEP never moves money by itself.</p>
+            <div class="demo-card demo-chat"><p class="demo-bubble me">Run this exact contract call 3 times… (copied from REEP)</p><p class="demo-bubble">Request 1 of 3 · REEP contract · 0 BNB sent · no risk flags</p><span class="demo-button">Confirm</span> <span class="demo-button quiet">Cancel</span></div>
+          </article>
+          <article class="demo-step" data-title="Friends get the request" hidden>
+            <p class="demo-say">Each request lands on BNB Smart Chain. REEP alerts each friend in their inbox, and Hoymick taps <strong>Share</strong> to send the link on WhatsApp too.</p>
+            <div class="demo-card"><p class="demo-alert"><b>hoymick.ai</b> asks you for <b>0.075 BNB</b> · Dinner split</p><span class="demo-button">Pay 0.075 BNB with Binance AI Pro</span></div>
+          </article>
+          <article class="demo-step" data-title="Everyone pays, REEP shows who" hidden>
+            <p class="demo-say">Friends open the link, paste, and Confirm. No name to type. The contract checks each payer’s Agent ID, pays Hoymick directly, and REEP shows who has paid.</p>
+            <div class="demo-card"><table class="split-table"><tr><th>Friend</th><th>Share</th><th>Status</th></tr><tr><td>lihua.ai</td><td>0.075 BNB</td><td>Paid ✓</td></tr><tr><td>weiming.ai</td><td>0.075 BNB</td><td>Paid ✓</td></tr><tr><td>xiaoyu.ai</td><td>0.075 BNB</td><td>Paid ✓</td></tr></table><p class="approve-note">Every request and payment is recorded on-chain.</p></div>
+          </article>
+        </div>
+        <div class="chain-actions demo-controls">
+          <button id="demo-back" type="button" class="secondary">Back</button>
+          <button id="demo-play" type="button" class="secondary">Pause</button>
+          <button id="demo-next" type="button" class="primary">Next</button>
+        </div>
+        <p class="start-hint">Ready to try it for real? <a href="#walkthrough">Start here</a> or <a href="#split">split a bill</a>.</p>
+      </div>
+    </section>
     <section id="walkthrough" data-view hidden aria-labelledby="start-title">
-      <div class="section-heading"><h1 id="start-title">Start here</h1><p>New to REEP? Do part A once in the Binance app, then part B here. About 10 minutes. Tick each step as you go.</p></div>
+      <div class="section-heading"><h1 id="start-title">Start here</h1><p>New to REEP? Do part A once in the Binance app, then part B here. About 10 minutes. Tick each step as you go. Want to see it first? <a href="#demo">Watch the 60-second demo</a>.</p></div>
       <div class="resource-grid start-grid">
         <section class="panel resource" aria-labelledby="start-a">
           <h2 id="start-a">A · In the Binance app (once)</h2>

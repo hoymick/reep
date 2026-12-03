@@ -121,6 +121,18 @@ export function mountAgenticAddress() {
     });
 }
 
+/**
+ * Pays a REEP request without the payer typing their name: Binance AI Pro fills in its own Agentic Wallet
+ * address. Only the sender changes; the contract, amount and request stay exactly as REEP prepared them.
+ */
+export function agenticPayPrompt({to, value, data}) {
+    if (!ADDRESS.test(to ?? "") || !/^0x[0-9a-f]+$/i.test(value ?? "") || !/^0xc290d691[0-9a-f]{64}$/i.test(data ?? "")) {
+        throw Error("The payment could not be prepared.");
+    }
+    return "Pay this REEP request from my Binance Agentic Wallet on BNB Smart Chain. In the command below, replace MY_AGENTIC_WALLET with my own Agentic Wallet address on BNB Smart Chain and change nothing else. Preview it and show the wallet, contract, amount, fee and any risk flags, then ask me to confirm and execute that same preview.\n\n"
+        + "baw contract-call preview --binanceChainId 56 --from MY_AGENTIC_WALLET --to " + to + " --value " + BigInt(value).toString() + " --inputData " + data + " --json";
+}
+
 /** One hand-off for the same contract call made several times, such as one request per person in a bill split. */
 export function agenticBatchPrompt(transaction, count) {
     if (!Number.isSafeInteger(count) || count < 1 || count > 10 || transaction.data === "0x") throw Error("The prepared requests could not be exported.");
