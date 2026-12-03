@@ -30,7 +30,11 @@ export function mountReady(root) {
         inbox.setAttribute("aria-label", ok ? "Done" : "Not done yet");
         update();
     }
-    window.addEventListener("hashchange", () => { if (location.hash === "#onchain") void checkInbox(); });
+    window.addEventListener("hashchange", () => {
+        if (location.hash !== "#onchain") return;
+        try { devMode.checked = localStorage.getItem(KEY) === "1"; } catch { /* Storage unavailable. */ }
+        void checkInbox();
+    });
     window.addEventListener("focus", () => { if (location.hash === "#onchain") void checkInbox(); });
     void checkInbox();
 }
