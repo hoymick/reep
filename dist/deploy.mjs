@@ -1,4 +1,4 @@
-import { selectedProvider, walletForReview } from "./wallet.mjs";
+import { selectedProvider, switchToMainnet, walletForReview } from "./wallet.mjs";
 import { ADDRESS, HASH, MAINNET, checkDeployment, formatBNB, rpc } from "./chain.mjs";
 
 export function mountDeployment() {
@@ -78,6 +78,11 @@ export function mountDeployment() {
     async function chainAccount(requestAccess) {
         const provider = requestAccess ? (await walletForReview()).provider : selectedProvider();
         if (!provider?.request) throw Error("Open this page in a browser with an injected BNB-compatible wallet.");
+        if (requestAccess) {
+            status("Checking the wallet network. Approve a switch to BNB Smart Chain if prompted.");
+            await switchToMainnet();
+            if (provider !== selectedProvider()) throw Error("The selected wallet changed. Prepare a fresh review.");
+        }
         const chain = await provider.request({method: "eth_chainId"});
         if (BigInt(chain) !== BigInt(MAINNET)) throw Error("Select BNB Smart Chain mainnet in your wallet.");
         const [account] = await provider.request({method: "eth_accounts"});
