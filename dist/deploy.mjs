@@ -101,13 +101,17 @@ export function mountDeployment() {
         const [gas, gasPrice, balance] = await Promise.all([
             rpc("eth_estimateGas", [tx]), rpc("eth_gasPrice", []), rpc("eth_getBalance", [account, "latest"])
         ]);
-        const estimate = BigInt(gas) * BigInt(gasPrice);
+        const estimatedGas = BigInt(gas);
+        const price = BigInt(gasPrice);
+        const gasLimit = (estimatedGas * 120n + 99n) / 100n;
+        const maxFee = gasLimit * price;
         el("account").textContent = account;
-        el("estimate").textContent = formatBNB(estimate) + " BNB estimated gas fee";
+        el("estimate").textContent = formatBNB(estimatedGas * price) + " BNB estimated · "
+            + formatBNB(maxFee) + " BNB maximum at the quoted gas price";
         el("compiler").textContent = compiled.compiler;
         el("details").hidden = false;
-        if (BigInt(balance) < estimate) throw Error("This wallet balance is below the estimated gas fee.");
-        review = tx;
+        if (BigInt(balance) < maxFee) throw Error("This wallet balance is below the reviewed maximum gas fee.");
+        review = {...tx, gas: "0x" + gasLimit.toString(16), gasPrice};
         status("Review the estimated fee here and the final fee in your wallet.");
     }));
 
