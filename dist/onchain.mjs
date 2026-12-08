@@ -1,7 +1,7 @@
 import { messagesRequest } from "./messages.mjs";
 import { invoiceActions, invoiceId, invoiceNumber } from "./invoice.mjs";
 import { resolveAgentId } from "./flow.mjs";
-import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPayPrompt, agenticPreviewPrompt, readAgenticName, saveAgenticAddress } from "./agentic.mjs";
+import { addAgenticPreview, agenticAddress, agenticIdentity, agenticPreviewPrompt, readAgenticName, saveAgenticAddress } from "./agentic.mjs";
 import { onWalletAccount, selectedProvider } from "./wallet.mjs";
 import { MAINNET, rpc, checkDeployment, confirmAction, formatBNB, prepareAction, readRequest, shortAddress, toWei } from "./chain.mjs";
 import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs";
@@ -11,15 +11,10 @@ import { browserOption } from "./approval-options.mjs";
 export function mountOnchain() {
     const el = id => document.getElementById("chain-" + id);
     const report = message => { el("status").textContent = message; };
-    const createContract = REEP_INVOICE_CONTRACT || REEP_CONTRACT;
+    const createContract = REEP_INVOICE_CONTRACT;
     const lookupVersion = el("invoice-version");
-    el("invoice-version-row").hidden = !REEP_INVOICE_CONTRACT;
-    if (REEP_INVOICE_CONTRACT) {
-        lookupVersion.value = "designated";
-        el("payer").required = true;
-        el("payer-label").textContent = "Designated payer’s Agent ID";
-        el("payer-help").textContent = "Approve creation of the designated-payer invoice in your wallet.";
-    }
+    el("invoice-version-row").hidden = !createContract;
+    if (createContract) lookupVersion.value = "designated";
     const sender = el("sender");
     const linkWallet = el("link-wallet");
     const linkReviewedWallet = el("link-reviewed-wallet");
@@ -28,7 +23,8 @@ export function mountOnchain() {
     el("wallet-option").before(agenticPreview.details);
     agenticPreview.details.open = true;
     el("sender").required = false;
-    el("create").querySelector("button[type=submit], button:not([type])").textContent = "Create request";
+    const createButton = el("create").querySelector("button[type=submit]");
+    createButton.textContent = "Create request";
     const verified = new Set();
     let busy = false;
     let pendingSharedRequest = false;
@@ -39,6 +35,7 @@ export function mountOnchain() {
     let confirmedHash;
     let intendedPayer;
     let displayedRequest;
+    let payWatch;
 
     const manualCopy = document.createElement("details");
     append(manualCopy, "summary", "Show unsigned transaction JSON");
@@ -72,6 +69,7 @@ export function mountOnchain() {
     function syncControls() {
         for (const control of controls) control.disabled = busy;
         for (const control of el("request").querySelectorAll("button")) control.disabled = busy;
+        createButton.disabled = busy || !createContract;
         el("approve").disabled = busy || Boolean(submittedHash);
         updateWalletLinks();
     }
@@ -115,6 +113,7 @@ export function mountOnchain() {
     }
 
     function renderRequest() {
+        clearInterval(payWatch);
         if (!displayedRequest) return;
         const {request:current, contract, restricted} = displayedRequest;
         const now = Date.now() / 1000;
@@ -126,13 +125,13 @@ export function mountOnchain() {
         void readAgenticName(current.recipient).then(name => {
             if (name && recipient.isConnected) recipient.textContent = "Requested by " + name + " · " + shortAddress(current.recipient);
         }).catch(() => {});
-        append(box, "p", restricted ? "Designated payer: " + current.designatedPayer : "Open to eligible Agent ID wallets.");
+        append(box, "p", restricted ? "Designated payer: " + shortAddress(current.designatedPayer) : "Legacy request. REEP has retired payment for this contract.");
         append(box, "p", "Expires: " + new Date(current.expiry * 1000).toLocaleString());
         append(box, "p", current.payer ? "Paid" : current.closed ? "Cancelled" : current.expiry <= now ? "Expired" : "Awaiting payment");
         const wallet = agenticAddress();
-        if (!current.closed && !wallet && !restricted && current.expiry > now) {
+        if (!current.closed && !wallet && restricted && current.expiry > now) {
             quickPay(box, current, contract);
-        } else if (!current.closed && !wallet) {
+        } else if (!current.closed && !wallet && current.expiry > now) {
             append(box, "p", "Link your Agent ID to take action on this invoice.");
         }
         for (const kind of invoiceActions(current, wallet, now)) {
@@ -147,34 +146,34 @@ export function mountOnchain() {
         }
     }
 
-    // Pay straight from a shared link: Binance AI Pro supplies the payer's own wallet, and REEP watches the request.
-    let payWatch;
+    // Shared links use the payer recorded on-chain, and REEP watches for settlement.
     function quickPay(box, current, contract) {
-        append(box, "p", "Pay with Binance AI Pro. No need to type your name: it pays from your own Agentic Wallet.");
+        append(box, "p", "Open Binance AI Pro with the Agentic Wallet designated for this invoice.");
         const anchor = append(box, "div", "");
         const pay = addAgenticPreview(anchor, "Pay " + formatBNB(current.amount) + " BNB with Binance AI Pro");
         pay.details.open = true;
-        pay.setCommand(agenticPayPrompt({to: contract, value: "0x" + current.amount.toString(16), data: "0xc290d691" + current.id.toString(16).padStart(64, "0")}));
+        pay.setCommand(agenticPreviewPrompt({from: current.designatedPayer, to: contract, value: "0x" + current.amount.toString(16), data: "0xc290d691" + current.id.toString(16).padStart(64, "0")}));
         pay.setWaiting("Waiting for your payment in Binance AI Pro. This updates by itself.");
         const other = append(box, "p", "Using MetaMask or another browser wallet? Tap Use Agent ID at the top right first.");
         other.className = "approve-note";
-        clearInterval(payWatch);
         payWatch = setInterval(async () => {
-            if (displayedRequest?.request.id !== current.id) { clearInterval(payWatch); return; }
+            if (displayedRequest?.request.id !== current.id || displayedRequest.contract !== contract) { clearInterval(payWatch); return; }
             try {
-                const fresh = await readRequest(contract, current.id, rpc, false);
-                if (!fresh.closed) return;
+                const fresh = await readRequest(contract, current.id, rpc, true);
+                if (displayedRequest?.request.id !== current.id || displayedRequest.contract !== contract) return;
+                if (!fresh.closed && fresh.expiry > Date.now() / 1000) return;
                 clearInterval(payWatch);
                 displayedRequest = {...displayedRequest, request: fresh};
                 renderRequest();
-                report(fresh.payer ? "Paid ✓ Invoice #" + invoiceNumber(fresh.id) + " is settled on-chain." : "This request was cancelled.");
-                void messagesRequest("payment-settle", {kind: "request", id: fresh.id.toString()}).catch(() => {});
+                report(fresh.payer ? "Paid ✓ Invoice #" + invoiceNumber(fresh.id) + " is settled on-chain." : fresh.closed ? "This request was cancelled." : "This invoice expired.");
+                if (fresh.closed) void messagesRequest("payment-settle", {kind: "invoice", id: fresh.id.toString()}).catch(() => {});
             } catch { /* Try again on the next tick. */ }
         }, 4000);
     }
 
     async function loadRequest(restricted = lookupVersion.value === "designated", id = invoiceId(el("id").value)) {
         displayedRequest = undefined;
+        clearInterval(payWatch);
         el("request").replaceChildren();
         const contract = restricted ? REEP_INVOICE_CONTRACT : REEP_CONTRACT;
         if (!contract) throw Error("Designated-payer invoices are awaiting mainnet activation.");
@@ -264,9 +263,9 @@ export function mountOnchain() {
         };
         if (signer.name) fields["Your Agent ID"] = signer.name;
         if (intendedPayer) {
-            fields[review.restricted ? "Designated payer" : "Ask to pay"] = intendedPayer.name
+            fields["Designated payer"] = intendedPayer.name
                 ? intendedPayer.name + " · " + shortAddress(intendedPayer.address) : shortAddress(intendedPayer.address);
-            fields["Payment access"] = review.restricted ? "Only the designated payer can pay." : "Any eligible wallet with the link can pay.";
+            fields["Payment access"] = "Only the designated payer can pay.";
         }
         for (const [label, value] of Object.entries(fields)) {
             append(details, "dt", label);
@@ -305,11 +304,12 @@ export function mountOnchain() {
     el("create").addEventListener("submit", event => {
         event.preventDefault();
         run(async () => {
+            if (!createContract) throw Error("Designated-payer invoices are awaiting mainnet activation.");
             const amount = toWei(el("amount").value.trim());
             const payer = el("payer").value.trim().toLowerCase();
-            // Every request is created on-chain, so both the requester and the payer use the REEP contract.
-            const destination = payer ? await resolveAgentId(payer, rpc) : undefined;
-            await startAction("create", {contract: createContract, restricted: Boolean(REEP_INVOICE_CONTRACT),
+            if (!payer) throw Error("Enter the designated payer’s Agent ID.");
+            const destination = await resolveAgentId(payer, rpc);
+            await startAction("create", {contract: createContract, restricted: true,
                 amount, intendedPayer: destination, expiry: Math.floor(Date.now() / 1000) + 86400});
         });
     });
@@ -436,14 +436,17 @@ export function mountOnchain() {
 
     function openSharedRequest() {
         const match = location.hash.match(/^#(request|invoice)-(\d{1,78})$/);
-        if (!createContract || !match) return;
+        if (!match) return;
         if (busy) { pendingSharedRequest = true; return; }
         run(() => loadRequest(match[1] === "invoice", invoiceId(match[2])));
     }
 
-    if (createContract) {
+    if (createContract || REEP_CONTRACT) {
         el("workspace").hidden = false;
-        el("deployment").textContent = "Use your Agent ID to prepare a request or payment. Approve it with your wallet, then check the receipt.";
+        el("deployment").textContent = createContract
+            ? "Each invoice can only be paid by its designated Agent ID wallet."
+            : "New on-chain requests will open when the designated-payer contract is activated.";
+        syncControls();
         addEventListener("hashchange", openSharedRequest);
         openSharedRequest();
     }

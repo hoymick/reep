@@ -1,10 +1,10 @@
 import { resolveAgentId } from "./flow.mjs";
 import { addAgenticPreview, agenticBatchPrompt, agenticIdentity } from "./agentic.mjs";
 import { selectedProvider } from "./wallet.mjs";
-import { confirmAction, formatBNB, prepareAction, readRequest, rpc, toWei } from "./chain.mjs";
+import { MAINNET, confirmAction, formatBNB, prepareAction, readRequest, rpc, toWei } from "./chain.mjs";
 import { invoiceNumber } from "./invoice.mjs";
 import { messagesRequest } from "./messages.mjs";
-import { REEP_CONTRACT } from "./deployment.mjs";
+import { REEP_CONTRACT, REEP_INVOICE_CONTRACT } from "./deployment.mjs";
 import { watchNextTransaction } from "./watch.mjs";
 
 const WEEK = 7 * 86400;
@@ -18,8 +18,8 @@ function saveSplits(splits) {
 }
 
 /** The message a friend gets: their share and the link that opens the request in REEP. */
-export function shareText(name, share, id, origin) {
-    return "Hi " + name + ", your share of the bill is " + share + " BNB. Pay it in REEP: " + origin + "/#request-" + id;
+export function shareText(name, share, id, origin, restricted) {
+    return "Hi " + name + ", your share of the bill is " + share + " BNB. Pay it in REEP: " + origin + "/#" + (restricted ? "invoice-" : "request-") + id;
 }
 
 /** Equal shares in wei. The organiser keeps the leftover wei, and a share of their own when they ate too. */
@@ -47,10 +47,15 @@ export function mountSplit(root) {
     if (!root || !REEP_CONTRACT) return;
     const get = id => root.querySelector("#split-" + id);
     const status = get("status");
+    const form = get("form");
+    const prepareButton = form.querySelector("button[type=submit]");
+    prepareButton.disabled = !REEP_INVOICE_CONTRACT;
+    if (!REEP_INVOICE_CONTRACT) status.textContent = "New splits will open when the designated-payer contract is activated.";
     const preview = addAgenticPreview(get("anchor"), "Approve with Binance AI Pro (recommended)");
     preview.details.hidden = true;
     let plan;
     let watcher;
+    let submitting = false;
 
     function setStatus(text) { status.textContent = text; }
 
@@ -60,7 +65,7 @@ export function mountSplit(root) {
         button.className = "secondary";
         button.textContent = "Share";
         button.addEventListener("click", async () => {
-            const text = shareText(row.name, share, row.id, location.origin);
+            const text = shareText(row.name, share, row.id, location.origin, row.restricted);
             try {
                 if (navigator.share) { await navigator.share({text}); return; }
             } catch (error) { if (error?.name === "AbortError") return; }
@@ -81,12 +86,12 @@ export function mountSplit(root) {
             const state = document.createElement("td");
             if (row.id) {
                 const link = document.createElement("a");
-                link.href = "#request-" + row.id;
+                link.href = (row.restricted ? "#invoice-" : "#request-") + row.id;
                 link.textContent = "#" + invoiceNumber(BigInt(row.id));
                 state.append(row.state + " · ", link);
             } else state.textContent = row.state;
             const action = document.createElement("td");
-            if (row.id && row.state !== "Paid ✓") action.append(shareButton(row, share));
+            if (row.id && row.restricted && !["Paid ✓", "Cancelled", "Expired"].includes(row.state)) action.append(shareButton(row, share));
             tr.append(name, amount, state, action);
             table.append(tr);
         }
@@ -96,7 +101,7 @@ export function mountSplit(root) {
         if (!plan) return;
         const splits = loadSplits().filter(split => split.created !== plan.created);
         splits.unshift({created: plan.created, share: formatBNB(plan.share), by: plan.signer.name,
-            rows: plan.rows.map(({name, id, state}) => ({name, id, state}))});
+            rows: plan.rows.map(({name, id, state, restricted}) => ({name, id, state, restricted}))});
         saveSplits(splits);
     }
 
@@ -138,7 +143,8 @@ export function mountSplit(root) {
         for (const row of rows) {
             if (!row.id) continue;
             try {
-                const request = await readRequest(REEP_CONTRACT, BigInt(row.id));
+                const contract = row.restricted ? REEP_INVOICE_CONTRACT : REEP_CONTRACT;
+                const request = await readRequest(contract, BigInt(row.id), rpc, row.restricted);
                 if (request.payer) row.state = "Paid ✓";
                 else if (request.closed) row.state = "Cancelled";
                 else if (request.expiry <= Date.now() / 1000) row.state = "Expired";
@@ -155,6 +161,8 @@ export function mountSplit(root) {
         const made = plan?.rows.filter(row => row.id).length ?? 0;
         get("refresh").hidden = made === 0;
         get("wallet").hidden = !plan || made === plan.rows.length;
+        get("wallet").disabled = submitting || !plan?.rows.some(row => !row.id && !row.hash);
+        prepareButton.disabled = submitting || !REEP_INVOICE_CONTRACT;
     }
 
     async function notify(row, hash) {
@@ -166,38 +174,52 @@ export function mountSplit(root) {
         }
     }
 
-    async function found(hash) {
-        if (!plan) return true;
+    async function found(activePlan, hash) {
+        if (plan !== activePlan) return true;
+        const sent = await rpc("eth_getTransactionByHash", [hash]);
+        const row = activePlan.rows.find(row => !row.id
+            && row.review.transaction.data.toLowerCase() === sent?.input?.toLowerCase());
+        if (!row) return false;
         let result;
-        try { result = await confirmAction(plan.review, hash); } catch { return false; }
+        try {
+            result = await confirmAction(row.review, hash, (method, params) =>
+                method === "eth_getTransactionByHash" ? sent : rpc(method, params));
+        } catch { return false; }
+        if (plan !== activePlan) return true;
+        if (result.state === "reverted") {
+            if (row.hash === hash) delete row.hash;
+            row.state = "Transaction reverted. Review and retry.";
+            render();
+            return false;
+        }
         if (result.state !== "confirmed") return false;
-        const row = plan.rows.find(row => !row.id);
-        if (!row) return true;
         row.id = result.id.toString();
         row.state = "Requested";
         render();
         await notify(row, hash);
+        if (plan !== activePlan) return true;
         render();
-        const left = plan.rows.filter(row => !row.id).length;
-        setStatus(left ? "Confirmed " + (plan.rows.length - left) + " of " + plan.rows.length + ". Keep confirming in Binance AI Pro." : "All " + plan.rows.length + " requests are on-chain. Tap Check who paid any time.");
+        const left = activePlan.rows.filter(row => !row.id).length;
+        setStatus(left ? "Confirmed " + (activePlan.rows.length - left) + " of " + activePlan.rows.length + ". Review the remaining requests." : "All requests are on-chain. Tap Check who paid any time.");
         if (!left) preview.setWaiting("");
         return left === 0;
     }
 
     function watch() {
         watcher?.stop();
-        preview.setWaiting("Waiting for your approvals in Binance AI Pro. This updates by itself.");
-        watcher = watchNextTransaction(plan.review.transaction.from, found, {onGiveUp: () => {
+        const activePlan = plan;
+        preview.setWaiting("Waiting for your approvals. This updates by itself.");
+        watcher = watchNextTransaction(activePlan.signer.address, hash => found(activePlan, hash), {onGiveUp: () => {
             preview.setWaiting("");
-            setStatus("REEP stopped watching. Prepare the split again for anyone still waiting.");
+            setStatus("REEP stopped watching. Check your wallet activity before preparing any requests again.");
         }});
     }
 
-    get("form").addEventListener("submit", event => {
+    form.addEventListener("submit", event => {
         event.preventDefault();
+        if (prepareButton.disabled) return;
         void (async () => {
-            const button = get("form").querySelector("button[type=submit]");
-            button.disabled = true;
+            prepareButton.disabled = true;
             setStatus("Checking names…");
             try {
                 const total = toWei(get("total").value.trim());
@@ -212,36 +234,54 @@ export function mountSplit(root) {
                     if (person.address === signer.address) throw Error("Leave your own name out. Tick “I’m paying a share too” instead.");
                     people.push(person);
                 }
-                const review = await prepareAction({contract: REEP_CONTRACT, from: signer.address, kind: "create",
-                    amount: share, expiry: Math.floor(Date.now() / 1000) + WEEK});
-                plan = {created: Date.now(), review, share, signer, rows: people.map(person => ({name: person.name, state: "Waiting for your approval"}))};
+                if (new Set(people.map(person => person.address)).size !== people.length) {
+                    throw Error("Each friend must have a different Agent ID wallet.");
+                }
+                const expiry = Math.floor(Date.now() / 1000) + WEEK;
+                const rows = await Promise.all(people.map(async person => ({
+                    name: person.name,
+                    restricted: true,
+                    state: "Waiting for your approval",
+                    review: await prepareAction({contract: REEP_INVOICE_CONTRACT, from: signer.address, kind: "create",
+                        restricted: true, intendedPayer: person, amount: share, expiry})
+                })));
+                plan = {created: Date.now(), share, signer, rows};
                 preview.details.hidden = false;
                 preview.details.open = true;
-                preview.setCommand(agenticBatchPrompt(review.transaction, people.length));
+                preview.setCommand(agenticBatchPrompt(rows.map(row => row.review.transaction)));
                 render();
-                setStatus("Each friend pays " + formatBNB(share) + " BNB. Copy & open Binance AI Pro, paste, and confirm " + people.length + (people.length === 1 ? " request" : " requests") + ". Requests last 7 days.");
+                setStatus("Each friend pays " + formatBNB(share) + " BNB. Confirm each designated-payer invoice in your wallet. Requests last 7 days.");
                 watch();
             } catch (error) {
                 setStatus(error.message);
             } finally {
-                button.disabled = false;
+                prepareButton.disabled = submitting || !REEP_INVOICE_CONTRACT;
             }
         })();
     });
 
     get("wallet").addEventListener("click", () => void (async () => {
-        if (!plan) return;
+        if (!plan || submitting) return;
+        submitting = true;
+        render();
         try {
             const provider = selectedProvider();
             const [account] = await provider?.request({method: "eth_requestAccounts"}) ?? [];
-            if (account?.toLowerCase() !== plan.review.transaction.from) throw Error("Your browser wallet is not the wallet for " + plan.signer.name + ". Use Binance AI Pro instead.");
-            for (const row of plan.rows.filter(row => !row.id)) {
+            if (account?.toLowerCase() !== plan.signer.address) throw Error("Your browser wallet is not the wallet for " + plan.signer.name + ". Use Binance AI Pro instead.");
+            const chain = await provider.request({method: "eth_chainId"});
+            if (BigInt(chain) !== BigInt(MAINNET)) throw Error("Select BNB Smart Chain mainnet in your wallet.");
+            for (const row of plan.rows) {
+                if (row.id || row.hash) continue;
                 setStatus("Confirm request for " + row.name + " in your wallet…");
-                await provider.request({method: "eth_sendTransaction", params: [{...plan.review.transaction, value: "0x0", gas: plan.review.gas}]});
+                const {transaction, gas} = row.review;
+                row.hash = await provider.request({method: "eth_sendTransaction", params: [{...transaction, gas}]});
             }
             setStatus("Sent. REEP confirms each one here by itself.");
         } catch (error) {
             setStatus(error.message || "The wallet did not send the requests.");
+        } finally {
+            submitting = false;
+            render();
         }
     })());
 

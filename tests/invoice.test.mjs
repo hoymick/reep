@@ -13,11 +13,11 @@ test("invoice numbers support padding without losing the original on-chain ID", 
     }
 });
 
-test("legacy invoice controls match the roles supported by the deployed contract", () => {
+test("legacy invoices remain visible and cancellable but REEP offers no payment action", () => {
     const invoice = {recipient:"0xa", expiry:200, closed:false};
     assert.deepEqual(invoiceActions(invoice, undefined, 100), []);
     assert.deepEqual(invoiceActions(invoice, "0xA", 100), ["cancel"]);
-    assert.deepEqual(invoiceActions(invoice, "0xb", 100), ["pay"]);
+    assert.deepEqual(invoiceActions(invoice, "0xb", 100), []);
     assert.deepEqual(invoiceActions(invoice, "0xb", 200), []);
     assert.deepEqual(invoiceActions({...invoice, closed:true}, "0xa", 100), []);
 });
