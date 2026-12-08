@@ -333,7 +333,7 @@
             <label for="split-names">Friends’ Agent IDs (up to 10, like lihua.ai)</label>
             <textarea id="split-names" rows="2" required placeholder="lihua.ai, weiming.ai, xiaoyu.ai" spellcheck="false" autocapitalize="none"></textarea>
             <label><input id="split-me" type="checkbox" checked> I’m paying a share too</label>
-            <button type="submit" class="primary">Prepare split</button>
+            <button type="submit" class="primary" disabled>Prepare split</button>
           </form>
           <p id="split-status" role="status"></p>
           <div id="split-result" hidden>
@@ -358,13 +358,13 @@
             <div class="chain-actions">
               <button type="button" class="secondary" id="chain-link-wallet">Link Agentic Wallet</button>
             </div>
-            <label id="chain-payer-label" for="chain-payer">Ask this Agent ID to pay (optional)</label>
-            <input id="chain-payer" class="numeric" placeholder="name.ai" maxlength="18" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="chain-payer-help">
-            <p id="chain-payer-help">Optional. If this person is your friend in Messages, they get an alert once the request is confirmed on-chain. Anyone with an Agent ID and the link can pay. Leave blank for a shareable invoice.</p>
+            <label id="chain-payer-label" for="chain-payer">Designated payer’s Agent ID</label>
+            <input id="chain-payer" class="numeric" placeholder="name.ai" maxlength="18" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="chain-payer-help" required>
+            <p id="chain-payer-help">Only this Agent ID wallet can pay. You can share the invoice link or notify the payer in Messages.</p>
             <label for="chain-amount">Amount in BNB</label>
             <input id="chain-amount" class="numeric" inputmode="decimal" maxlength="31" required>
             <p>New requests expire after 24 hours.</p>
-            <button class="primary">Review creation</button>
+            <button type="submit" class="primary" disabled>Review creation</button>
           </form>
           <div class="panel resource">
             <h2>Find an invoice</h2>

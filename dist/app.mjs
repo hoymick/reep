@@ -494,10 +494,10 @@ async function replyToAddress(address) {
 }
 
 function draftRequest(amount) {
-    const reply = message(REEP_CONTRACT
+    const reply = message(REEP_INVOICE_CONTRACT
         ? "Your draft is for " + amount + " BNB. Review it before approving in your wallet."
         : "Your draft is for " + amount + " BNB. Requests will be available when the mainnet contract is configured.");
-    actionLink(reply, REEP_CONTRACT ? "Review on-chain" : "View activation status", "#onchain", () => {
+    actionLink(reply, REEP_INVOICE_CONTRACT ? "Review on-chain" : "View activation status", "#onchain", () => {
         byId("chain-amount").value = amount;
     });
 }

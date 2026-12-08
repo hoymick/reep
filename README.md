@@ -5,7 +5,7 @@
 Ate together? Type the total and your friends' `.ai` names. REEP asks each friend for their share on-chain, alerts them in their inbox, and shows who has paid. Binance AI Pro can send BNB, but it can't ask anyone to pay you, remember who owes you, or split a bill. You can also request BNB from a single `.ai` name.
 
 - **No setup to see it:** [60-second demo](https://reep-axm.pages.dev/#demo) with example data. New users start at [Start here](https://reep-axm.pages.dev/#start).
-- **Friends pay from a link:** open it, paste into Binance AI Pro, Confirm. No name to type.
+- **Friends pay from a link:** the invoice records the designated wallet, so a forwarded link cannot be used to pay from a different wallet.
 - **Not friends yet?** REEP sends a friend request and delivers the alert once they accept.
 - **Your splits are saved,** with a Share button per friend and Check who paid.
 
@@ -37,7 +37,7 @@ REEP is a payments workspace for Agent ID holders on BNB Smart Chain. You ask a 
 
 ## Current release
 
-- [On-chain payments](https://reep-axm.pages.dev/#onchain): create a request with your Agent ID, optionally name the friend you're asking, and share the link. Any Agent ID holder with the link can pay before it expires.
+- [On-chain payments](https://reep-axm.pages.dev/#onchain): once designated-payer invoices are activated, name a registered Agent ID and share the link. The contract accepts payment only from that wallet before expiry.
 - [Messages](https://reep-axm.pages.dev/#messages): encrypted chat between Agent IDs, with **Send BNB** and **Request payment** in each chat, unread counts and in-app alerts.
 - [Send](https://reep-axm.pages.dev/#send): send BNB or tokens to a `.ai` name, with wallet review and receipt checks.
 - [Wallet](https://reep-axm.pages.dev/#wallet): choose your Agentic Wallet by Agent ID or connect a browser wallet.
@@ -85,7 +85,7 @@ Serve `dist/` over localhost or HTTPS. Open Ask REEP to draft a payment request 
 
 REEP displays invoice numbers padded to five digits, for example `00001`. Lookup accepts padded and unpadded numbers, and existing payment links use the original on-chain ID. A linked Agent ID is needed to act. The creator can cancel an open request and any other eligible Agent ID holder can pay it before expiry.
 
-`contracts/ReepInvoices.sol` is the proposed designated-payer contract. It records the payer at creation, restricts payment to that wallet, and keeps reads public. The app supports both contracts. Use [the designated-payer deployment review](https://reep-axm.pages.dev/?deploy=invoices#deploy) to estimate gas, approve deployment in a BNB Smart Chain wallet, check the receipt, and download the BscScan verification input. After verifying the source, set `REEP_INVOICE_CONTRACT` in `dist/deployment.mjs` and publish. New invoices will use the designated-payer contract, and links to original payment requests will continue to open their original contract.
+`contracts/ReepInvoices.sol` records the designated payer at creation, restricts payment to that wallet, and keeps reads public. New requests and split shares use this contract after activation. Use [the designated-payer deployment review](https://reep-axm.pages.dev/?deploy=invoices#deploy) to estimate gas, approve deployment in a BNB Smart Chain wallet, check the receipt, and download the BscScan verification input. After verifying the source, set `REEP_INVOICE_CONTRACT` in `dist/deployment.mjs` and publish. Original payment links remain available for lookup, and their creators can cancel unpaid requests from REEP. The original contract is immutable and still accepts payments directly according to its original rules.
 
 ## Reproduce the mainnet deployment
 

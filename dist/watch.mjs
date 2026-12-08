@@ -65,7 +65,7 @@ export function watchNextTransaction(from, onFound, { read = rpc, interval = 300
         schedule();
     }
 
-    schedule();
+    void tick();
     return {
         stop() {
             stopped = true;
